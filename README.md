@@ -11,8 +11,11 @@ A local-first digital platform for collective problem-solving, structured civic 
 | Backend | Django 5.1 (Python 3.13) | Modular monolithic architecture partitioned into domain apps (`accounts`, `geography`, `taxonomy`, `reports`, `challenges`, `collaboration`, `moderation`). |
 | Database | PostgreSQL 16 / SQLite | Primary relational storage with PostgreSQL full-text search and trigram indexing. SQLite supported for standalone local testing. |
 | Authentication | Django Auth (`accounts.User`) | Custom user model with unique email credentials, UUID public references, and pseudonymous display handles for citizen privacy. |
-| Frontend Interactivity | HTMX 2.0 | Partial DOM swapping for real-time duplicate checks, Kanban status transitions, filter updates, and modal workflows without a client-side SPA. |
-| Client UI State | Alpine.js 3.14 | Lightweight reactive state for multi-step report intake wizards, mobile navigation menus, and modal dialogs. |
+| Geographic Mapping | Leaflet + OpenStreetMap / CartoDB | Free open-source map engine with zero API key dependencies. Interactive pin picker for post creation, live neighbourhood radar map, and mini card map previews with automatic Dark/Light tile switching. |
+| UI Architecture | 3-Column Community Hub | Reddit/Twitter-inspired desktop layout: Left column for locality and domain navigation, Center column for quick composer and active feed stream, Right column for live civic map radar and skill opportunities. |
+| Dark / Light Theme | Custom Fogmorphism Engine | System preference auto-detection with instant toggle (`window.themeManager`), low surface-background contrast deltas, soft shadows, and translucent blurred surfaces. |
+| Frontend Interactivity | HTMX 2.0 | Partial DOM swapping for real-time duplicate checks, live stream filtering, endorsements, Kanban status transitions, and modal workflows without a client-side SPA. |
+| Client UI State | Alpine.js 3.14 | Lightweight reactive state for multi-step report intake wizards, mobile navigation menus, inline map preview drawers, and modal dialogs. |
 | Styling | Tailwind CSS v4 (`@tailwindcss/vite`) | CSS-first configuration using `@tailwindcss/vite` plugin without legacy config files. |
 | Motion & Transitions | GSAP 3 + ScrollTrigger + View Transitions | Coordinated animations leveraging the browser View Transitions API via HTMX `hx-boost` lifecycle events. |
 | Asset Bundler | Vite 6 + `django-vite` | Dual-mode asset pipeline: serves precompiled static assets by default and supports instant HMR via Vite dev server when configured. |
@@ -33,7 +36,7 @@ common-grounds/
 │   ├── challenges/        # Challenge briefs, contribution needs, milestones, outcomes
 │   ├── collaboration/     # Solution proposals, working teams, Kanban task management
 │   ├── moderation/        # Moderation queues, case review workflows, audit logging
-│   └── public/            # Landing page, participation guide, community guidelines
+│   └── public/            # 3-column feed hub, map marker API, participation guide
 ├── config/
 │   ├── settings/
 │   │   ├── base.py        # Shared configuration, app registry, storage backends
@@ -44,9 +47,10 @@ common-grounds/
 │   └── urls.py            # Global URL routing
 ├── frontend/
 │   ├── src/
-│   │   ├── css/main.css   # Tailwind v4 import and view transition keyframes
+│   │   ├── css/main.css   # Tailwind v4, fogmorphism tokens, and Leaflet dark/light styles
 │   │   └── js/
-│   │       ├── main.js    # Entry point initializing Alpine, HTMX, and GSAP
+│   │       ├── main.js    # Entry point initializing Alpine, HTMX, ThemeManager, and GSAP
+│   │       ├── map.js     # Leaflet map helpers: Radar overview, Pin picker, Mini card map
 │   │       ├── transitions.js # HTMX lifecycle integration with View Transitions API
 │   │       └── animations.js  # GSAP ScrollTrigger timeline definitions
 │   └── package.json
@@ -99,7 +103,7 @@ copy .env.example .env
 # Apply schema migrations
 python manage.py migrate
 
-# Populate sample demonstration data (Hauz Khas Park Lighting scenario)
+# Populate sample demonstration data (Hauz Khas Park Lighting scenario with coordinates)
 python manage.py seed_demo_data
 ```
 
@@ -198,4 +202,4 @@ Run the automated test suite with pytest:
 pytest
 ```
 
-Tests validate user authentication, privacy pseudonym generation, report lifecycle states, challenge stage transitions, team membership permissions, and moderation audit events.
+Tests validate user authentication, privacy pseudonym generation, report lifecycle states, challenge stage transitions, team membership permissions, moderation audit events, and map marker endpoints.

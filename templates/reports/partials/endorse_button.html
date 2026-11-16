@@ -1,0 +1,13 @@
+<button hx-post="{% url 'reports:endorse' ref=report.public_reference %}"
+        hx-swap="outerHTML"
+        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold transition-all group
+        {% if is_endorsed %}
+            bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/60
+        {% else %}
+            bg-neutral-100/70 text-neutral-600 dark:bg-neutral-800/70 dark:text-neutral-400 hover:bg-neutral-200/60 dark:hover:bg-neutral-700/60 border border-transparent
+        {% endif %}">
+    <svg class="w-3.5 h-3.5 {% if is_endorsed %}text-emerald-600 dark:text-emerald-400 fill-current{% else %}text-neutral-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors{% endif %}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 15l7-7 7 7"></path>
+    </svg>
+    <span>{{ count|default:report.endorsements.count }}</span>
+</button>

@@ -7,4 +7,5 @@ urlpatterns = [
     path("explore/", views.explore_view, name="explore"),
     path("<slug:slug>/", views.challenge_detail_view, name="challenge_detail"),
     path("<slug:slug>/follow/", views.follow_toggle_htmx, name="follow_toggle"),
+    path("<slug:slug>/endorse/", views.endorse_challenge_htmx, name="endorse"),
 ]

@@ -98,3 +98,21 @@ def follow_toggle_htmx(request, slug):
         "challenge": challenge,
         "is_following": is_following
     })
+
+def endorse_challenge_htmx(request, slug):
+    challenge = get_object_or_404(Challenge, slug=slug)
+    is_endorsed = False
+    
+    if request.user.is_authenticated:
+        if challenge.endorsements.filter(id=request.user.id).exists():
+            challenge.endorsements.remove(request.user)
+            is_endorsed = False
+        else:
+            challenge.endorsements.add(request.user)
+            is_endorsed = True
+
+    return render(request, "challenges/partials/endorse_button.html", {
+        "challenge": challenge,
+        "is_endorsed": is_endorsed,
+        "count": challenge.endorsements.count(),
+    })

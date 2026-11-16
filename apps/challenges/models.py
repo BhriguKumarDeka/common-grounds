@@ -53,6 +53,26 @@ class Challenge(models.Model):
         db_index=True
     )
     is_public = models.BooleanField(default=True)
+    latitude = models.DecimalField(
+        max_digits=9,
+        decimal_places=6,
+        null=True,
+        blank=True,
+        help_text="Optional geographic coordinate"
+    )
+    longitude = models.DecimalField(
+        max_digits=9,
+        decimal_places=6,
+        null=True,
+        blank=True,
+        help_text="Optional geographic coordinate"
+    )
+    has_map_pin = models.BooleanField(default=False)
+    endorsements = models.ManyToManyField(
+        settings.AUTH_USER_MODEL,
+        blank=True,
+        related_name="endorsed_challenges"
+    )
     published_at = models.DateTimeField(null=True, blank=True)
     review_date = models.DateField(null=True, blank=True, help_text="Target milestone review date")
     created_at = models.DateTimeField(auto_now_add=True)

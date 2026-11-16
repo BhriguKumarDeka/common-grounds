@@ -27,9 +27,15 @@ class ProblemReportWizardForm(forms.ModelForm):
             "affected_group",
             "recurrence",
             "approximate_location",
+            "latitude",
+            "longitude",
+            "has_map_pin",
             "public_alias",
         )
         widgets = {
+            "latitude": forms.HiddenInput(),
+            "longitude": forms.HiddenInput(),
+            "has_map_pin": forms.HiddenInput(),
             "category": forms.Select(attrs={
                 "class": "w-full px-4 py-2.5 rounded-lg border border-neutral-300 focus:ring-2 focus:ring-emerald-600 outline-none bg-white",
             }),

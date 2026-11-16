@@ -1,0 +1,94 @@
+<article class="fog-surface fog-card rounded-2xl p-5 space-y-3.5" x-data="{ showMap: false, mapInited: false }">
+    <!-- Card Header -->
+    <div class="flex items-center justify-between gap-3 text-xs">
+        <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-full bg-gradient-to-tr from-amber-500 to-amber-400 text-white font-bold flex items-center justify-center text-xs shadow-sm">
+                {{ item.get_attribution|slice:":1"|upper }}
+            </span>
+            <div>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="font-bold text-neutral-900 dark:text-neutral-100">{{ item.get_attribution }}</span>
+                    <span class="text-neutral-400 dark:text-neutral-500 text-[11px]">&middot; {{ item.submitted_at|timesince }} ago</span>
+                </div>
+                <div class="flex items-center gap-1.5 mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400">
+                    <span class="font-medium text-amber-600 dark:text-amber-400">Observation</span>
+                    <span>&middot;</span>
+                    <span>{{ item.locality.name }}</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <span class="pill-badge bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/40">
+                {{ item.category.name }}
+            </span>
+            <span class="pill-badge bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">
+                {{ item.get_status_display }}
+            </span>
+        </div>
+    </div>
+
+    <!-- Body Content -->
+    <div class="space-y-1.5">
+        <h3 class="text-[15px] font-bold text-neutral-950 dark:text-neutral-50 leading-snug">
+            <a href="{% url 'reports:report_tracking' ref=item.public_reference %}" class="hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors">
+                {{ item.title }}
+            </a>
+        </h3>
+        <p class="text-xs text-neutral-600 dark:text-neutral-300 leading-relaxed">
+            {{ item.description }}
+        </p>
+    </div>
+
+    <!-- Context Metadata (Affected & Landmark) -->
+    <div class="flex items-center gap-3 text-[11px] text-neutral-500 dark:text-neutral-400 flex-wrap pt-0.5">
+        {% if item.affected_group %}
+            <span class="inline-flex items-center gap-1">
+                <span class="opacity-60">Affects:</span>
+                <strong class="font-medium text-neutral-700 dark:text-neutral-300">{{ item.affected_group }}</strong>
+            </span>
+        {% endif %}
+        {% if item.approximate_location %}
+            <span class="inline-flex items-center gap-1">
+                <span class="opacity-60">Landmark:</span>
+                <span class="text-neutral-700 dark:text-neutral-300">{{ item.approximate_location }}</span>
+            </span>
+        {% endif %}
+    </div>
+
+    <!-- Optional Interactive Map Pin Preview -->
+    {% if item.has_map_pin and item.latitude and item.longitude %}
+        <div class="pt-1">
+            <button type="button" 
+                    @click="showMap = !showMap; if(showMap && !mapInited) { $nextTick(() => { window.initMiniMap($refs.miniMap, {{ item.latitude }}, {{ item.longitude }}); mapInited = true; }); }" 
+                    class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path></svg>
+                <span x-text="showMap ? 'Hide Pinned Location' : 'View Pinned Location (Map)'"></span>
+            </button>
+
+            <div x-show="showMap" x-collapse x-cloak class="mt-2.5 rounded-xl overflow-hidden border border-black/[0.08] dark:border-white/[0.08] shadow-sm">
+                <div x-ref="miniMap" class="w-full h-36"></div>
+                <div class="px-3 py-1.5 bg-neutral-50/90 dark:bg-neutral-900/90 text-[10px] text-neutral-500 dark:text-neutral-400 flex justify-between items-center">
+                    <span>Coordinates: {{ item.latitude|floatformat:4 }}, {{ item.longitude|floatformat:4 }}</span>
+                    <span class="font-medium text-emerald-600 dark:text-emerald-400">OpenStreetMap &middot; Carto</span>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+
+    <!-- Card Action Bar -->
+    <div class="pt-2.5 border-t border-black/[0.04] dark:border-white/[0.06] flex items-center justify-between text-xs">
+        <div class="flex items-center gap-2">
+            {% include "reports/partials/endorse_button.html" with report=item count=item.endorsements.count %}
+            
+            <a href="{% url 'reports:report_tracking' ref=item.public_reference %}" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-neutral-500 dark:text-neutral-400 hover:text-neutral-800 dark:hover:text-neutral-200 hover:bg-neutral-100/60 dark:hover:bg-neutral-800/60 transition-colors font-medium">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"></path></svg>
+                <span>Track & Clarify</span>
+            </a>
+        </div>
+
+        <span class="text-[11px] font-mono text-neutral-400 dark:text-neutral-500">
+            #{{ item.public_reference|stringformat:".8s" }}
+        </span>
+    </div>
+</article>

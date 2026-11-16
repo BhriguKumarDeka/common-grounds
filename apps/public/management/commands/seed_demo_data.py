@@ -108,10 +108,34 @@ class Command(BaseCommand):
                 "affected_group": "Evening walkers, commuters, and students",
                 "recurrence": ProblemReport.Recurrence.CONTINUOUS,
                 "approximate_location": "West pathway between gate 2 and the fitness area",
+                "latitude": 28.5535,
+                "longitude": 77.1942,
+                "has_map_pin": True,
                 "status": ProblemReport.Status.ACCEPTED,
                 "reviewed_at": timezone.now(),
             }
         )
+        report.endorsements.add(resident, steward)
+
+        # Additional community reports with map pins for the civic radar
+        report2, _ = ProblemReport.objects.get_or_create(
+            title="Stagnant Stormwater Accumulation Near Hauz Khas Village Market Entry",
+            defaults={
+                "submitted_by": resident,
+                "category": env_cat,
+                "locality": locality,
+                "description": "After heavy rains, stormwater pools at the market entry bottleneck for days. Creates mosquito breeding risks and blocks pedestrian access.",
+                "affected_group": "Local shoppers and restaurant staff",
+                "recurrence": ProblemReport.Recurrence.RECURRING,
+                "approximate_location": "Village entryway bend by parking zone",
+                "latitude": 28.5528,
+                "longitude": 77.1970,
+                "has_map_pin": True,
+                "status": ProblemReport.Status.UNDER_REVIEW,
+                "reviewed_at": timezone.now(),
+            }
+        )
+        report2.endorsements.add(resident)
 
         # 6. Public Challenge
         challenge, _ = Challenge.objects.get_or_create(
@@ -125,12 +149,38 @@ class Command(BaseCommand):
                 "desired_outcome": "Install reliable, low-cost solar-assisted path lighting along the 250m pathway, monitored by community stewards.",
                 "scope_in": "Path illumination assessment, community sensor audit, solar luminaire proposal, and coordination with park authorities.",
                 "scope_out": "Large-scale grid excavation or replacement of main municipal electrical transformers.",
+                "latitude": 28.5532,
+                "longitude": 77.1938,
+                "has_map_pin": True,
                 "stage": Challenge.Stage.PILOT_ACTIVE,
                 "is_public": True,
                 "published_at": timezone.now() - timedelta(days=14),
                 "review_date": (timezone.now() + timedelta(days=21)).date(),
             }
         )
+        challenge.endorsements.add(resident, steward, moderator)
+
+        challenge2, _ = Challenge.objects.get_or_create(
+            title="Decentralized Rainwater Recharge Pits at Green Park Public Squares",
+            defaults={
+                "category": env_cat,
+                "locality": locality,
+                "steward": steward,
+                "problem_statement": "Urban surface runoff flooding local lanes instead of replenishing the falling water table in South Delhi.",
+                "background": "Community measurements indicate ground water depletion of 1.2m annually in this sector.",
+                "desired_outcome": "Install 3 modular percolation gravel pits connected to park storm drains.",
+                "scope_in": "Site topography survey, local soil absorption testing, and community-built gravel soak pits.",
+                "scope_out": "Major city-wide storm conduit redesign.",
+                "latitude": 28.5588,
+                "longitude": 77.2028,
+                "has_map_pin": True,
+                "stage": Challenge.Stage.TEAM_FORMATION,
+                "is_public": True,
+                "published_at": timezone.now() - timedelta(days=7),
+                "review_date": (timezone.now() + timedelta(days=30)).date(),
+            }
+        )
+        challenge2.endorsements.add(steward)
 
         ChallengeSource.objects.get_or_create(
             challenge=challenge,

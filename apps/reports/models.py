@@ -54,6 +54,26 @@ class ProblemReport(models.Model):
         blank=True,
         help_text="Landmark or general neighbourhood description (exact home addresses avoided for privacy)"
     )
+    latitude = models.DecimalField(
+        max_digits=9,
+        decimal_places=6,
+        null=True,
+        blank=True,
+        help_text="Optional geographic coordinate"
+    )
+    longitude = models.DecimalField(
+        max_digits=9,
+        decimal_places=6,
+        null=True,
+        blank=True,
+        help_text="Optional geographic coordinate"
+    )
+    has_map_pin = models.BooleanField(default=False)
+    endorsements = models.ManyToManyField(
+        settings.AUTH_USER_MODEL,
+        blank=True,
+        related_name="endorsed_reports"
+    )
     public_alias = models.CharField(
         max_length=80,
         blank=True,
@@ -84,6 +104,9 @@ class ProblemReport(models.Model):
         if self.public_alias:
             return self.public_alias
         return self.submitted_by.get_public_name()
+
+    def get_endorsements_count(self):
+        return self.endorsements.count()
 
     def __str__(self):
         return f"[{self.get_status_display()}] {self.title}"

@@ -1,104 +1,129 @@
 {% load static django_vite %}
 <!DOCTYPE html>
-<html lang="en" class="h-full bg-neutral-50 text-neutral-900 antialiased">
+<html lang="en" class="h-full bg-[#f8f9fb] text-neutral-900 dark:bg-[#0c0d12] dark:text-neutral-100 antialiased selection:bg-emerald-500 selection:text-white">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Common Grounds — Local Civic Problem-Solving{% endblock %}</title>
     
+    <!-- Prevent theme flash -->
+    <script>
+        if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+        } else {
+            document.documentElement.classList.remove('dark');
+        }
+    </script>
+
     <!-- View Transitions API & HTMX Global Configuration -->
     <meta name="view-transition" content="same-origin">
     <meta name="htmx-config" content='{"globalViewTransitions": true, "scrollBehavior": "smooth"}'>
 
-    <!-- Fonts: Inter / Public Sans / Editorial -->
+    <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 
     <!-- Vite Assets -->
     {% vite_hmr_client %}
     {% vite_asset 'frontend/src/js/main.js' %}
 
-    <style>
-        body { font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif; }
-        .font-display { font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif; }
-    </style>
     {% block extra_head %}{% endblock %}
 </head>
-<body class="min-h-full flex flex-col justify-between selection:bg-emerald-500 selection:text-white" x-data="{ mobileMenuOpen: false }">
+<body class="min-h-full flex flex-col justify-between" x-data="{ mobileMenuOpen: false }">
 
-    <!-- Primary Civic Navigation -->
-    <header class="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-neutral-200/80 transition-all">
+    <!-- Primary Top Navigation Bar -->
+    <header class="sticky top-0 z-40 bg-white/75 dark:bg-[#0c0d12]/75 backdrop-blur-xl border-b border-black/[0.05] dark:border-white/[0.06] transition-colors">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex items-center justify-between h-16">
+            <div class="flex items-center justify-between h-14">
                 
                 <!-- Logo & Brand -->
                 <div class="flex items-center space-x-3">
                     <a href="{% url 'public:landing' %}" class="flex items-center gap-2.5 group">
-                        <span class="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-700 to-emerald-500 text-white flex items-center justify-center font-bold font-display shadow-sm group-hover:scale-105 transition-transform">
+                        <span class="w-8 h-8 rounded-xl bg-gradient-to-tr from-emerald-600 via-teal-500 to-emerald-400 text-white flex items-center justify-center font-bold font-display shadow-sm group-hover:scale-105 transition-transform text-xs">
                             CG
                         </span>
-                        <span class="text-xl font-bold tracking-tight text-neutral-900 font-display group-hover:text-emerald-700 transition-colors">
+                        <span class="text-base font-bold tracking-tight text-neutral-900 dark:text-neutral-50 font-display group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
                             Common Grounds
                         </span>
                     </a>
-                    <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200/60">
-                        Local-First
-                    </span>
                 </div>
 
-                <!-- Desktop Navigation Links -->
-                <nav class="hidden md:flex items-center space-x-8 text-sm font-medium text-neutral-600">
-                    <a href="{% url 'challenges:explore' %}" class="hover:text-neutral-900 transition-colors">Explore Challenges</a>
-                    <a href="{% url 'public:how_it_works' %}" class="hover:text-neutral-900 transition-colors">How It Works</a>
-                    <a href="{% url 'public:guidelines' %}" class="hover:text-neutral-900 transition-colors">Guidelines</a>
+                <!-- Desktop Center Navigation -->
+                <nav class="hidden md:flex items-center space-x-6 text-xs font-semibold text-neutral-600 dark:text-neutral-400">
+                    <a href="{% url 'public:landing' %}" class="hover:text-neutral-900 dark:hover:text-neutral-100 transition-colors">Community Feed</a>
+                    <a href="{% url 'challenges:explore' %}" class="hover:text-neutral-900 dark:hover:text-neutral-100 transition-colors">Challenges</a>
+                    <a href="{% url 'public:how_it_works' %}" class="hover:text-neutral-900 dark:hover:text-neutral-100 transition-colors">How It Works</a>
+                    <a href="{% url 'public:guidelines' %}" class="hover:text-neutral-900 dark:hover:text-neutral-100 transition-colors">Guidelines</a>
                     
                     {% if user.is_authenticated %}
-                        <a href="{% url 'accounts:home' %}" class="hover:text-emerald-700 font-semibold transition-colors">My Work</a>
+                        <a href="{% url 'accounts:home' %}" class="hover:text-emerald-600 dark:hover:text-emerald-400 font-bold transition-colors">My Work</a>
                         {% if user.is_staff or user.is_moderator %}
-                            <a href="{% url 'moderation:queue' %}" class="text-amber-700 hover:text-amber-800 font-semibold flex items-center gap-1.5 transition-colors">
-                                <span class="w-2 h-2 rounded-full bg-amber-500"></span> Moderation
+                            <a href="{% url 'moderation:queue' %}" class="text-amber-600 dark:text-amber-400 font-bold flex items-center gap-1.5 transition-colors">
+                                <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span> Moderation
                             </a>
                         {% endif %}
                     {% endif %}
                 </nav>
 
-                <!-- Actions & Auth -->
-                <div class="hidden md:flex items-center space-x-4">
-                    <!-- Persistent Problem Reporting CTA -->
-                    <a href="{% url 'reports:report_wizard' %}" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm hover:shadow transition-all">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                <!-- Actions: Theme Switcher & Auth -->
+                <div class="flex items-center space-x-3">
+                    
+                    <!-- Dark/Light Mode Toggle Button -->
+                    <button type="button" 
+                            @click="window.themeManager.toggle()" 
+                            class="p-2 rounded-xl text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 hover:bg-black/[0.04] dark:hover:bg-white/[0.05] transition-colors" 
+                            title="Toggle theme">
+                        <!-- Sun Icon (shown in dark mode) -->
+                        <svg class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path>
                         </svg>
-                        Share a Problem
+                        <!-- Moon Icon (shown in light mode) -->
+                        <svg class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>
+                        </svg>
+                    </button>
+
+                    <!-- Persistent Share a Problem Button -->
+                    <a href="{% url 'reports:report_wizard' %}" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm hover:shadow transition-all">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path>
+                        </svg>
+                        Share Problem
                     </a>
 
                     {% if user.is_authenticated %}
                         <!-- User Profile Menu -->
                         <div class="relative" x-data="{ open: false }">
-                            <button @click="open = !open" class="flex items-center gap-2 text-sm font-medium text-neutral-700 hover:text-neutral-900 focus:outline-none">
-                                <span class="w-8 h-8 rounded-full bg-neutral-200 text-neutral-700 flex items-center justify-center font-bold text-xs uppercase border border-neutral-300">
-                                    {{ user.get_public_name|slice:":2" }}
+                            <button @click="open = !open" class="flex items-center gap-2 text-xs font-medium text-neutral-700 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-neutral-100 focus:outline-none">
+                                <span class="w-7 h-7 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 flex items-center justify-center font-bold text-xs uppercase border border-emerald-200 dark:border-emerald-800/40">
+                                    {{ user.get_public_name|slice:":1" }}
                                 </span>
-                                <span class="max-w-[120px] truncate">{{ user.get_public_name }}</span>
+                                <span class="hidden md:inline max-w-[100px] truncate">{{ user.get_public_name }}</span>
                             </button>
-                            <div x-show="open" @click.away="open = false" x-transition class="absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-lg border border-neutral-100 py-1 z-50">
-                                <a href="{% url 'accounts:profile' %}" class="block px-4 py-2 text-xs text-neutral-700 hover:bg-neutral-50">Profile & Skills</a>
-                                <a href="{% url 'reports:my_reports' %}" class="block px-4 py-2 text-xs text-neutral-700 hover:bg-neutral-50">My Reports</a>
-                                <div class="border-t border-neutral-100 my-1"></div>
-                                <a href="{% url 'accounts:logout' %}" class="block px-4 py-2 text-xs text-rose-600 hover:bg-rose-50 font-medium">Sign out</a>
+                            <div x-show="open" @click.away="open = false" x-transition class="absolute right-0 mt-2 w-48 fog-surface rounded-2xl shadow-xl py-1 z-50">
+                                <div class="px-4 py-2 border-b border-black/[0.04] dark:border-white/[0.06]">
+                                    <p class="text-xs font-bold text-neutral-900 dark:text-neutral-100 truncate">{{ user.get_public_name }}</p>
+                                    <p class="text-[10px] text-neutral-500 dark:text-neutral-400 truncate">{{ user.email }}</p>
+                                </div>
+                                <a href="{% url 'accounts:home' %}" class="block px-4 py-2 text-xs text-neutral-700 dark:text-neutral-300 hover:bg-black/[0.04] dark:hover:bg-white/[0.05]">My Work & Tasks</a>
+                                <a href="{% url 'accounts:profile' %}" class="block px-4 py-2 text-xs text-neutral-700 dark:text-neutral-300 hover:bg-black/[0.04] dark:hover:bg-white/[0.05]">Profile & Skills</a>
+                                <a href="{% url 'reports:my_reports' %}" class="block px-4 py-2 text-xs text-neutral-700 dark:text-neutral-300 hover:bg-black/[0.04] dark:hover:bg-white/[0.05]">My Reports</a>
+                                <div class="border-t border-black/[0.04] dark:border-white/[0.06] my-1"></div>
+                                <a href="{% url 'accounts:logout' %}" class="block px-4 py-2 text-xs text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 font-medium">Sign out</a>
                             </div>
                         </div>
                     {% else %}
-                        <a href="{% url 'accounts:login' %}" class="text-sm font-semibold text-neutral-700 hover:text-neutral-900">Sign in</a>
-                        <a href="{% url 'accounts:signup' %}" class="px-3.5 py-1.5 rounded-lg text-sm font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 transition-colors">Join</a>
+                        <a href="{% url 'accounts:login' %}" class="text-xs font-semibold text-neutral-700 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-neutral-100">Sign in</a>
+                        <a href="{% url 'accounts:signup' %}" class="px-3 py-1.5 rounded-xl text-xs font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border border-emerald-200/60 dark:border-emerald-800/40 transition-colors">Join</a>
                     {% endif %}
-                </div>
 
-                <!-- Mobile Hamburger Button -->
-                <div class="flex md:hidden items-center">
-                    <button @click="mobileMenuOpen = !mobileMenuOpen" class="p-2 rounded-lg text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 focus:outline-none">
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <!-- Mobile Hamburger Button -->
+                    <button @click="mobileMenuOpen = !mobileMenuOpen" class="md:hidden p-2 rounded-xl text-neutral-600 dark:text-neutral-400 hover:bg-black/[0.04] dark:hover:bg-white/[0.05] focus:outline-none">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path x-show="!mobileMenuOpen" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
                             <path x-show="mobileMenuOpen" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
                         </svg>
@@ -108,26 +133,27 @@
         </div>
 
         <!-- Mobile Drawer Menu -->
-        <div x-show="mobileMenuOpen" x-transition class="md:hidden border-b border-neutral-200 bg-white px-4 pt-2 pb-6 space-y-3">
-            <a href="{% url 'challenges:explore' %}" class="block py-2 text-base font-medium text-neutral-700">Explore Challenges</a>
-            <a href="{% url 'public:how_it_works' %}" class="block py-2 text-base font-medium text-neutral-700">How It Works</a>
-            <a href="{% url 'public:guidelines' %}" class="block py-2 text-base font-medium text-neutral-700">Guidelines</a>
+        <div x-show="mobileMenuOpen" x-transition class="md:hidden border-b border-black/[0.05] dark:border-white/[0.06] bg-white/95 dark:bg-[#0c0d12]/95 backdrop-blur-xl px-4 pt-2 pb-6 space-y-3">
+            <a href="{% url 'public:landing' %}" class="block py-2 text-sm font-semibold text-neutral-800 dark:text-neutral-200">Community Feed</a>
+            <a href="{% url 'challenges:explore' %}" class="block py-2 text-sm font-semibold text-neutral-800 dark:text-neutral-200">Challenges</a>
+            <a href="{% url 'public:how_it_works' %}" class="block py-2 text-sm font-semibold text-neutral-800 dark:text-neutral-200">How It Works</a>
+            <a href="{% url 'public:guidelines' %}" class="block py-2 text-sm font-semibold text-neutral-800 dark:text-neutral-200">Guidelines</a>
             {% if user.is_authenticated %}
-                <a href="{% url 'accounts:home' %}" class="block py-2 text-base font-medium text-emerald-700 font-semibold">My Work</a>
-                <a href="{% url 'reports:my_reports' %}" class="block py-2 text-base font-medium text-neutral-700">My Reports</a>
-                <a href="{% url 'accounts:profile' %}" class="block py-2 text-base font-medium text-neutral-700">Profile</a>
+                <a href="{% url 'accounts:home' %}" class="block py-2 text-sm font-semibold text-emerald-600 dark:text-emerald-400">My Work</a>
+                <a href="{% url 'reports:my_reports' %}" class="block py-2 text-sm font-semibold text-neutral-700 dark:text-neutral-300">My Reports</a>
+                <a href="{% url 'accounts:profile' %}" class="block py-2 text-sm font-semibold text-neutral-700 dark:text-neutral-300">Profile</a>
                 {% if user.is_staff or user.is_moderator %}
-                    <a href="{% url 'moderation:queue' %}" class="block py-2 text-base font-medium text-amber-700">Moderation Queue</a>
+                    <a href="{% url 'moderation:queue' %}" class="block py-2 text-sm font-semibold text-amber-600 dark:text-amber-400">Moderation Queue</a>
                 {% endif %}
-                <a href="{% url 'accounts:logout' %}" class="block py-2 text-base font-medium text-rose-600">Sign out</a>
+                <a href="{% url 'accounts:logout' %}" class="block py-2 text-sm font-semibold text-rose-600 dark:text-rose-400">Sign out</a>
             {% else %}
-                <div class="pt-4 border-t border-neutral-100 flex items-center gap-3">
-                    <a href="{% url 'accounts:login' %}" class="flex-1 text-center py-2 text-sm font-semibold text-neutral-700 border border-neutral-300 rounded-lg">Sign in</a>
-                    <a href="{% url 'accounts:signup' %}" class="flex-1 text-center py-2 text-sm font-semibold text-white bg-emerald-600 rounded-lg">Join</a>
+                <div class="pt-3 border-t border-black/[0.04] dark:border-white/[0.06] flex items-center gap-3">
+                    <a href="{% url 'accounts:login' %}" class="flex-1 text-center py-2 text-xs font-semibold text-neutral-700 dark:text-neutral-300 border border-neutral-300 dark:border-neutral-700 rounded-xl">Sign in</a>
+                    <a href="{% url 'accounts:signup' %}" class="flex-1 text-center py-2 text-xs font-semibold text-white bg-emerald-600 rounded-xl">Join</a>
                 </div>
             {% endif %}
             <div class="pt-2">
-                <a href="{% url 'reports:report_wizard' %}" class="block w-full text-center py-2.5 rounded-lg text-sm font-semibold text-white bg-emerald-600">
+                <a href="{% url 'reports:report_wizard' %}" class="block w-full text-center py-2 rounded-xl text-xs font-semibold text-white bg-emerald-600">
                     + Share a Problem
                 </a>
             </div>
@@ -136,13 +162,13 @@
 
     <!-- Global Toast / Message Notification Banner -->
     {% if messages %}
-        <div class="max-w-4xl mx-auto px-4 mt-4 w-full space-y-2">
+        <div class="max-w-4xl mx-auto px-4 mt-3 w-full space-y-2">
             {% for message in messages %}
-                <div class="px-4 py-3 rounded-xl text-sm font-medium flex items-center justify-between shadow-sm
-                    {% if message.tags == 'success' %} bg-emerald-50 text-emerald-800 border border-emerald-200
-                    {% elif message.tags == 'warning' %} bg-amber-50 text-amber-800 border border-amber-200
-                    {% elif message.tags == 'error' %} bg-rose-50 text-rose-800 border border-rose-200
-                    {% else %} bg-sky-50 text-sky-800 border border-sky-200 {% endif %}">
+                <div class="px-4 py-2.5 rounded-xl text-xs font-medium flex items-center justify-between shadow-sm
+                    {% if message.tags == 'success' %} bg-emerald-50 text-emerald-900 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/40
+                    {% elif message.tags == 'warning' %} bg-amber-50 text-amber-900 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/40
+                    {% elif message.tags == 'error' %} bg-rose-50 text-rose-900 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800/40
+                    {% else %} bg-sky-50 text-sky-900 border border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800/40 {% endif %}">
                     <span>{{ message }}</span>
                     <button onclick="this.parentElement.remove()" class="text-neutral-400 hover:text-neutral-600 text-base leading-none">&times;</button>
                 </div>
@@ -155,43 +181,19 @@
         {% block content %}{% endblock %}
     </main>
 
-    <!-- Footer with Civic Referral and Ethical Guidelines -->
-    <footer class="bg-white border-t border-neutral-200/80 mt-16 py-12 text-sm text-neutral-500">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-4 gap-8">
-            <div class="md:col-span-2 space-y-3">
-                <div class="flex items-center gap-2">
-                    <span class="w-6 h-6 rounded bg-emerald-600 text-white flex items-center justify-center font-bold text-xs font-display">CG</span>
-                    <span class="font-bold text-neutral-900 font-display">Common Grounds</span>
-                </div>
-                <p class="text-xs text-neutral-600 max-w-md leading-relaxed">
-                    A local-first platform connecting people who notice community challenges with people who can contribute knowledge, skills, and practical collective action.
-                </p>
-                <div class="p-3 bg-amber-50/70 border border-amber-200/60 rounded-lg text-xs text-amber-900 max-w-md">
-                    <strong>Important Notice:</strong> Common Grounds is a community collaboration layer, not an emergency dispatch or official municipal grievance line. In urgent safety or medical situations, contact official local emergency services directly.
-                </div>
+    <!-- Subtle Footer with Civic Referral -->
+    <footer class="border-t border-black/[0.04] dark:border-white/[0.06] mt-16 py-8 text-xs text-neutral-500 dark:text-neutral-400">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-2">
+                <span class="w-5 h-5 rounded-md bg-emerald-600 text-white flex items-center justify-center font-bold text-[10px] font-display">CG</span>
+                <span class="font-bold text-neutral-900 dark:text-neutral-200 font-display">Common Grounds</span>
+                <span class="text-neutral-400 dark:text-neutral-500">&middot; A local-first platform for collective action</span>
             </div>
-            <div>
-                <h4 class="font-semibold text-neutral-900 mb-3 text-xs uppercase tracking-wider">Navigation</h4>
-                <ul class="space-y-2 text-xs">
-                    <li><a href="{% url 'challenges:explore' %}" class="hover:text-emerald-700">Explore Challenges</a></li>
-                    <li><a href="{% url 'reports:report_wizard' %}" class="hover:text-emerald-700">Report an Observation</a></li>
-                    <li><a href="{% url 'public:how_it_works' %}" class="hover:text-emerald-700">How It Works</a></li>
-                    <li><a href="{% url 'public:guidelines' %}" class="hover:text-emerald-700">Community Guidelines</a></li>
-                </ul>
+            <div class="flex items-center gap-4 text-neutral-500 dark:text-neutral-400 text-[11px]">
+                <a href="{% url 'public:how_it_works' %}" class="hover:text-emerald-600 dark:hover:text-emerald-400">How It Works</a>
+                <a href="{% url 'public:guidelines' %}" class="hover:text-emerald-600 dark:hover:text-emerald-400">Guidelines</a>
+                <span>&copy; 2026 Common Grounds</span>
             </div>
-            <div>
-                <h4 class="font-semibold text-neutral-900 mb-3 text-xs uppercase tracking-wider">Principles</h4>
-                <ul class="space-y-2 text-xs">
-                    <li>Evidence before assertion</li>
-                    <li>Human accountability for decisions</li>
-                    <li>Civic privacy & data minimization</li>
-                    <li>Transparent impact receipts</li>
-                </ul>
-            </div>
-        </div>
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 mt-8 border-t border-neutral-100 flex flex-col sm:flex-row justify-between items-center text-xs text-neutral-400 gap-2">
-            <p>&copy; 2026 Common Grounds. Local production baseline.</p>
-            <p>Designed for community-led action & collaborative problem-solving.</p>
         </div>
     </footer>
 

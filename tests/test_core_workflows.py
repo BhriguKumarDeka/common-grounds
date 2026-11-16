@@ -21,6 +21,11 @@ class TestCommonGroundsLifecycle:
         explore_resp = client.get(reverse("challenges:explore"))
         assert explore_resp.status_code == 200
 
+        # Verify map markers API
+        markers_resp = client.get(reverse("public:api_map_markers"))
+        assert markers_resp.status_code == 200
+        assert "markers" in markers_resp.json()
+
     def test_problem_report_intake_and_moderation_queue(self, resident_user, sample_category, sample_locality):
         report = ProblemReport.objects.create(
             submitted_by=resident_user,
@@ -28,10 +33,19 @@ class TestCommonGroundsLifecycle:
             locality=sample_locality,
             title="Dark unlit corner near park entrance",
             description="No lighting for over 100 meters.",
-            affected_group="Evening walkers"
+            affected_group="Evening walkers",
+            latitude=28.5535,
+            longitude=77.1942,
+            has_map_pin=True,
         )
         assert report.status == ProblemReport.Status.SUBMITTED
         assert report.public_reference is not None
+        assert report.has_map_pin is True
+        assert report.latitude == 28.5535
+
+        # Endorse report
+        report.endorsements.add(resident_user)
+        assert report.endorsements.count() == 1
 
         # Verify moderation case created
         case = ModerationCase.objects.create(report=report)

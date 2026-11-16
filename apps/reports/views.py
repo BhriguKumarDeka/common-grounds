@@ -86,3 +86,66 @@ def suggest_related_htmx(request):
         "suggestions": suggestions,
         "query": query
     })
+
+def endorse_report_htmx(request, ref):
+    report = get_object_or_404(ProblemReport, public_reference=ref)
+    is_endorsed = False
+    
+    if request.user.is_authenticated:
+        if report.endorsements.filter(id=request.user.id).exists():
+            report.endorsements.remove(request.user)
+            is_endorsed = False
+        else:
+            report.endorsements.add(request.user)
+            is_endorsed = True
+    else:
+        # Prompt login via header or state
+        pass
+
+    return render(request, "reports/partials/endorse_button.html", {
+        "report": report,
+        "is_endorsed": is_endorsed,
+        "count": report.endorsements.count(),
+    })
+
+@login_required
+def quick_create_report(request):
+    """Center-column quick composer for problem reports with optional map pin"""
+    if request.method == "POST":
+        title = request.POST.get("title", "").strip()
+        description = request.POST.get("description", "").strip()
+        category_id = request.POST.get("category_id")
+        locality_id = request.POST.get("locality_id")
+        lat = request.POST.get("latitude")
+        lng = request.POST.get("longitude")
+        location_desc = request.POST.get("approximate_location", "").strip()
+
+        if title and description and category_id and locality_id:
+            report = ProblemReport.objects.create(
+                submitted_by=request.user,
+                category_id=category_id,
+                locality_id=locality_id,
+                title=title,
+                description=description,
+                affected_group=request.POST.get("affected_group", "Community Members"),
+                approximate_location=location_desc,
+                latitude=float(lat) if lat else None,
+                longitude=float(lng) if lng else None,
+                has_map_pin=bool(lat and lng),
+                status=ProblemReport.Status.SUBMITTED,
+            )
+            ModerationCase.objects.create(
+                report=report,
+                status=ModerationCase.Status.OPEN,
+                priority=ModerationCase.Priority.MEDIUM,
+            )
+            messages.success(request, f"Observation '#{report.title}' posted for moderation review.")
+            
+            if request.headers.get("HX-Request"):
+                return render(request, "public/partials/feed_report_card.html", {
+                    "item": report,
+                    "is_just_posted": True,
+                })
+            return redirect("public:landing")
+            
+    return redirect("public:landing")
