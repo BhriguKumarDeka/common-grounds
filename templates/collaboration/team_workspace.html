@@ -1,0 +1,216 @@
+{% extends "base.html" %}
+
+{% block title %}Team Workspace: {{ team.name }} — Common Grounds{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8" x-data="{ taskModalOpen: false, joinModalOpen: false }">
+    
+    <!-- Workspace Banner -->
+    <div class="bg-white rounded-3xl border border-neutral-200/90 p-6 sm:p-8 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+                <a href="{% url 'challenges:challenge_detail' slug=team.challenge.slug %}" class="text-xs font-semibold text-emerald-700 hover:underline">
+                    &larr; Challenge: {{ team.challenge.title }}
+                </a>
+                <h1 class="text-2xl sm:text-3xl font-extrabold text-neutral-950 font-display mt-1">{{ team.name }}</h1>
+                <p class="text-xs text-neutral-500 mt-0.5">Coordinated by {{ team.lead.get_public_name }} &middot; Status: {{ team.get_status_display }}</p>
+            </div>
+
+            <div class="flex items-center gap-3">
+                {% if not is_active_member and not is_lead %}
+                    {% if membership and membership.status == 'requested' %}
+                        <span class="px-3 py-1.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-xs font-semibold">
+                            Membership Request Pending
+                        </span>
+                    {% else %}
+                        <button @click="joinModalOpen = true" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm">
+                            Request to Join Team
+                        </button>
+                    {% endif %}
+                {% endif %}
+
+                {% if is_lead %}
+                    <button @click="taskModalOpen = true" class="px-4 py-2 rounded-xl text-xs font-bold text-neutral-800 bg-neutral-100 hover:bg-neutral-200">
+                        + Add Task
+                    </button>
+                {% endif %}
+            </div>
+        </div>
+
+        <p class="text-xs sm:text-sm text-neutral-600 max-w-4xl leading-relaxed pt-2 border-t border-neutral-100">
+            {{ team.description }}
+        </p>
+    </div>
+
+    <!-- Active Collaborators & Pending Join Requests -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        
+        <!-- Main Area: 4-Column Kanban Task Board -->
+        <div class="lg:col-span-2 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-lg font-bold text-neutral-900 font-display">Team Tasks Board</h3>
+                <span class="text-xs text-neutral-500">Live Status Transitions</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                
+                <!-- Column: Open -->
+                <div class="bg-neutral-100/70 rounded-2xl p-4 space-y-3">
+                    <div class="flex items-center justify-between text-xs font-bold text-neutral-700 px-1">
+                        <span>Open / To-Do</span>
+                        <span class="w-5 h-5 rounded-full bg-white flex items-center justify-center text-[10px]">{{ tasks_open|length }}</span>
+                    </div>
+                    <div class="space-y-3">
+                        {% for task in tasks_open %}
+                            {% include "collaboration/partials/task_card.html" with task=task %}
+                        {% empty %}
+                            <p class="text-xs text-neutral-400 py-6 text-center italic">No open tasks.</p>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- Column: In Progress -->
+                <div class="bg-neutral-100/70 rounded-2xl p-4 space-y-3">
+                    <div class="flex items-center justify-between text-xs font-bold text-amber-800 px-1">
+                        <span>In Progress</span>
+                        <span class="w-5 h-5 rounded-full bg-white flex items-center justify-center text-[10px]">{{ tasks_in_progress|length }}</span>
+                    </div>
+                    <div class="space-y-3">
+                        {% for task in tasks_in_progress %}
+                            {% include "collaboration/partials/task_card.html" with task=task %}
+                        {% empty %}
+                            <p class="text-xs text-neutral-400 py-6 text-center italic">No tasks in progress.</p>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- Column: In Review -->
+                <div class="bg-neutral-100/70 rounded-2xl p-4 space-y-3">
+                    <div class="flex items-center justify-between text-xs font-bold text-sky-800 px-1">
+                        <span>In Review</span>
+                        <span class="w-5 h-5 rounded-full bg-white flex items-center justify-center text-[10px]">{{ tasks_in_review|length }}</span>
+                    </div>
+                    <div class="space-y-3">
+                        {% for task in tasks_in_review %}
+                            {% include "collaboration/partials/task_card.html" with task=task %}
+                        {% empty %}
+                            <p class="text-xs text-neutral-400 py-6 text-center italic">No tasks in review.</p>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- Column: Completed -->
+                <div class="bg-neutral-100/70 rounded-2xl p-4 space-y-3">
+                    <div class="flex items-center justify-between text-xs font-bold text-emerald-800 px-1">
+                        <span>Completed</span>
+                        <span class="w-5 h-5 rounded-full bg-white flex items-center justify-center text-[10px]">{{ tasks_completed|length }}</span>
+                    </div>
+                    <div class="space-y-3">
+                        {% for task in tasks_completed %}
+                            {% include "collaboration/partials/task_card.html" with task=task %}
+                        {% empty %}
+                            <p class="text-xs text-neutral-400 py-6 text-center italic">No completed tasks yet.</p>
+                        {% endfor %}
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- Sidebar: Team Roster & Requests -->
+        <div class="space-y-6">
+            
+            <!-- Pending Requests (For Leads) -->
+            {% if is_lead and pending_requests %}
+                <div class="bg-amber-50/70 border border-amber-200 rounded-2xl p-5 space-y-3">
+                    <h4 class="text-xs font-bold text-amber-900 uppercase tracking-wider">Pending Membership Requests</h4>
+                    <div class="space-y-2">
+                        {% for req in pending_requests %}
+                            {% include "collaboration/partials/member_item.html" with member=req is_lead=is_lead %}
+                        {% endfor %}
+                    </div>
+                </div>
+            {% endif %}
+
+            <!-- Team Members -->
+            <div class="bg-white rounded-2xl border border-neutral-200/90 p-5 space-y-3 shadow-sm">
+                <div class="flex items-center justify-between">
+                    <h4 class="text-xs font-bold text-neutral-900 uppercase tracking-wider">Team Roster</h4>
+                    <span class="text-xs text-neutral-500">{{ team.active_members_count }} / {{ team.capacity }}</span>
+                </div>
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between p-3 bg-neutral-50 rounded-xl text-xs">
+                        <div class="flex items-center gap-2">
+                            <span class="w-7 h-7 rounded-full bg-emerald-700 text-white font-bold flex items-center justify-center text-[11px]">
+                                {{ team.lead.get_public_name|slice:":2" }}
+                            </span>
+                            <div>
+                                <span class="font-bold text-neutral-900 block">{{ team.lead.get_public_name }}</span>
+                                <span class="text-emerald-700 text-[10px] font-semibold">Team Lead</span>
+                            </div>
+                        </div>
+                    </div>
+                    {% for member in team.memberships.all %}
+                        {% if member.status == 'accepted' and member.user != team.lead %}
+                            {% include "collaboration/partials/member_item.html" with member=member is_lead=is_lead %}
+                        {% endif %}
+                    {% endfor %}
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- Modal: Request to Join -->
+    <div x-show="joinModalOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-neutral-900/40 backdrop-blur-sm p-4">
+        <div @click.away="joinModalOpen = false" class="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl space-y-4">
+            <h3 class="text-lg font-bold text-neutral-900 font-display">Join Team: {{ team.name }}</h3>
+            <p class="text-xs text-neutral-600">Explain briefly how you can contribute or what skills you bring to this initiative.</p>
+            <form method="post" action="{% url 'collaboration:request_membership' ref=team.public_reference %}" class="space-y-4">
+                {% csrf_token %}
+                <textarea name="motivation" rows="3" required placeholder="I have experience with community surveys / engineering..." class="w-full px-4 py-2.5 rounded-xl border border-neutral-300 text-xs focus:ring-2 focus:ring-emerald-600 outline-none"></textarea>
+                <div class="flex justify-end gap-2">
+                    <button type="button" @click="joinModalOpen = false" class="px-4 py-2 text-xs font-semibold text-neutral-600 hover:text-neutral-900">Cancel</button>
+                    <button type="submit" class="px-5 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg">Submit Request</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Create Task (Leads Only) -->
+    {% if is_lead %}
+        <div x-show="taskModalOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-neutral-900/40 backdrop-blur-sm p-4">
+            <div @click.away="taskModalOpen = false" class="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl space-y-4">
+                <h3 class="text-lg font-bold text-neutral-900 font-display">Create Team Task</h3>
+                <form method="post" action="{% url 'collaboration:create_task' ref=team.public_reference %}" class="space-y-4">
+                    {% csrf_token %}
+                    <div>
+                        <label class="block text-xs font-semibold text-neutral-700 mb-1">Task Title</label>
+                        {{ task_form.title }}
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-neutral-700 mb-1">Description</label>
+                        {{ task_form.description }}
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-neutral-700 mb-1">Priority</label>
+                            {{ task_form.priority }}
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-neutral-700 mb-1">Due Date</label>
+                            {{ task_form.due_date }}
+                        </div>
+                    </div>
+                    <div class="flex justify-end gap-2 pt-2">
+                        <button type="button" @click="taskModalOpen = false" class="px-4 py-2 text-xs font-semibold text-neutral-600 hover:text-neutral-900">Cancel</button>
+                        <button type="submit" class="px-5 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg">Create Task</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    {% endif %}
+
+</div>
+{% endblock %}

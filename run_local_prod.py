@@ -1,0 +1,28 @@
+#!/usr/bin/env python
+"""
+Local Production Server for Common Grounds on Windows
+Runs Waitress WSGI with production settings and WhiteNoise static asset serving.
+"""
+import os
+import sys
+
+def run_prod():
+    os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings.production"
+    
+    print("=" * 70)
+    print("  COMMON GROUNDS - LOCAL PRODUCTION WSGI RUNNER (WAITRESS)")
+    print("  Serving on http://127.0.0.1:8000")
+    print("  Environment: DEBUG=False, Static: WhiteNoise Manifest")
+    print("=" * 70)
+    
+    try:
+        from waitress import serve
+        from config.wsgi import application
+        serve(application, host="127.0.0.1", port=8000, threads=4)
+    except ImportError as e:
+        print(f"Error starting Waitress: {e}")
+        print("Please ensure waitress is installed: pip install waitress")
+        sys.exit(1)
+
+if __name__ == "__main__":
+    run_prod()

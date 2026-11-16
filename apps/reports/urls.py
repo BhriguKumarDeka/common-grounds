@@ -1,0 +1,11 @@
+from django.urls import path
+from . import views
+
+app_name = "reports"
+
+urlpatterns = [
+    path("new/", views.report_wizard_view, name="report_wizard"),
+    path("my-reports/", views.my_reports_view, name="my_reports"),
+    path("track/<uuid:ref>/", views.report_tracking_view, name="report_tracking"),
+    path("suggest-related/", views.suggest_related_htmx, name="suggest_related"),
+]

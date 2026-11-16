@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block title %}Explore Community Challenges — Common Grounds{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+    
+    <!-- Header -->
+    <div class="max-w-3xl space-y-2">
+        <span class="text-xs font-bold uppercase tracking-wider text-emerald-700">Catalogue of Collective Action</span>
+        <h1 class="text-3xl sm:text-4xl font-extrabold text-neutral-950 font-display">Explore Community Challenges</h1>
+        <p class="text-sm text-neutral-600">Discover local problems, read evidence briefs, and find places to contribute your skills or join a team.</p>
+    </div>
+
+    <!-- Search & Filter Bar (HTMX live) -->
+    <div class="bg-white rounded-2xl border border-neutral-200/90 p-4 sm:p-6 shadow-sm space-y-4">
+        <form method="get" hx-get="{% url 'challenges:explore' %}" hx-target="#challenge-grid-container" hx-trigger="change, keyup delay:400ms from:#search-input" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            
+            <!-- Search Keyword -->
+            <div class="lg:col-span-1">
+                <input type="text" id="search-input" name="q" value="{{ query }}" placeholder="Search by keyword..." class="w-full px-3.5 py-2 rounded-lg border border-neutral-300 text-xs focus:ring-2 focus:ring-emerald-600 outline-none">
+            </div>
+
+            <!-- Category -->
+            <div>
+                <select name="category" class="w-full px-3.5 py-2 rounded-lg border border-neutral-300 text-xs focus:ring-2 focus:ring-emerald-600 outline-none bg-white">
+                    <option value="">All Categories</option>
+                    {% for cat in categories %}
+                        <option value="{{ cat.slug }}" {% if selected_category == cat.slug %}selected{% endif %}>{{ cat.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- Locality -->
+            <div>
+                <select name="locality" class="w-full px-3.5 py-2 rounded-lg border border-neutral-300 text-xs focus:ring-2 focus:ring-emerald-600 outline-none bg-white">
+                    <option value="">All Localities</option>
+                    {% for loc in localities %}
+                        <option value="{{ loc.id }}" {% if selected_locality == loc.id|stringformat:"s" %}selected{% endif %}>{{ loc.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- Stage -->
+            <div>
+                <select name="stage" class="w-full px-3.5 py-2 rounded-lg border border-neutral-300 text-xs focus:ring-2 focus:ring-emerald-600 outline-none bg-white">
+                    <option value="">All Stages</option>
+                    <option value="open_contributions" {% if selected_stage == 'open_contributions' %}selected{% endif %}>Open for Contributions</option>
+                    <option value="team_formation" {% if selected_stage == 'team_formation' %}selected{% endif %}>Team Formation</option>
+                    <option value="solution_development" {% if selected_stage == 'solution_development' %}selected{% endif %}>Solution Development</option>
+                    <option value="pilot_active" {% if selected_stage == 'pilot_active' %}selected{% endif %}>Pilot Active</option>
+                    <option value="outcome_published" {% if selected_stage == 'outcome_published' %}selected{% endif %}>Outcome Published</option>
+                </select>
+            </div>
+        </form>
+    </div>
+
+    <!-- Challenges Results Container -->
+    <div id="challenge-grid-container">
+        {% include "challenges/partials/challenge_grid.html" %}
+    </div>
+
+</div>
+{% endblock %}

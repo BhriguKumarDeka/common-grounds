@@ -1,0 +1,58 @@
+<div class="animate-stagger-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+    {% for challenge in challenges %}
+        <article class="vt-card bg-white rounded-2xl border border-neutral-200/90 shadow-sm hover:shadow-md transition-all flex flex-col justify-between overflow-hidden group">
+            <div class="p-6 space-y-4">
+                <div class="flex items-center justify-between gap-2 text-xs">
+                    <span class="px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-800 font-semibold border border-emerald-100">
+                        {{ challenge.category.name }}
+                    </span>
+                    <span class="text-neutral-500 font-medium flex items-center gap-1">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path></svg>
+                        {{ challenge.locality.name }}
+                    </span>
+                </div>
+
+                <div>
+                    <h3 class="text-base font-bold text-neutral-900 group-hover:text-emerald-700 transition-colors font-display line-clamp-2">
+                        <a href="{% url 'challenges:challenge_detail' slug=challenge.slug %}">
+                            {{ challenge.title }}
+                        </a>
+                    </h3>
+                    <p class="text-xs text-neutral-600 mt-2 line-clamp-3 leading-relaxed">
+                        {{ challenge.problem_statement }}
+                    </p>
+                </div>
+
+                <!-- Open Needs Pills -->
+                {% if challenge.contribution_needs.all %}
+                    <div class="flex flex-wrap gap-1.5 pt-1">
+                        {% for need in challenge.contribution_needs.all|slice:":2" %}
+                            <span class="px-2 py-0.5 rounded text-[10px] font-medium bg-neutral-100 text-neutral-700 border border-neutral-200">
+                                Need: {{ need.get_contribution_type_display }}
+                            </span>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            </div>
+
+            <div class="px-6 py-4 bg-neutral-50/70 border-t border-neutral-100 flex items-center justify-between text-xs">
+                <div class="flex items-center gap-1.5 text-neutral-600">
+                    <span class="w-2 h-2 rounded-full 
+                        {% if challenge.stage == 'outcome_published' %} bg-teal-500
+                        {% elif challenge.stage == 'pilot_active' %} bg-emerald-500
+                        {% else %} bg-amber-500 {% endif %}">
+                    </span>
+                    <span class="font-medium">{{ challenge.get_stage_display }}</span>
+                </div>
+                <a href="{% url 'challenges:challenge_detail' slug=challenge.slug %}" class="font-semibold text-emerald-700 hover:text-emerald-900">
+                    View brief &rarr;
+                </a>
+            </div>
+        </article>
+    {% empty %}
+        <div class="col-span-3 text-center py-16 bg-white rounded-3xl border border-dashed border-neutral-300 p-8">
+            <p class="text-neutral-500 text-sm">No community challenges match your current filter selection.</p>
+            <p class="text-xs text-neutral-400 mt-1">Try clearing filters or search query.</p>
+        </div>
+    {% endfor %}
+</div>

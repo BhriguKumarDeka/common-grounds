@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+
+{% block title %}Moderation Queue — Common Grounds{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-amber-700">Governance & Review</span>
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-neutral-950 font-display mt-0.5">Moderation Centre</h1>
+            <p class="text-xs sm:text-sm text-neutral-600 mt-1">Review incoming problem reports, verify evidence, consolidate duplicates, and synthesize challenges.</p>
+        </div>
+        <div class="flex items-center gap-2">
+            <a href="?status=open" class="px-3 py-1.5 rounded-lg text-xs font-bold {% if selected_status == 'open' %} bg-amber-500 text-white {% else %} bg-white text-neutral-700 border border-neutral-300 {% endif %}">Open Queue</a>
+            <a href="?status=under_review" class="px-3 py-1.5 rounded-lg text-xs font-bold {% if selected_status == 'under_review' %} bg-amber-500 text-white {% else %} bg-white text-neutral-700 border border-neutral-300 {% endif %}">Under Review</a>
+            <a href="?status=resolved" class="px-3 py-1.5 rounded-lg text-xs font-bold {% if selected_status == 'resolved' %} bg-amber-500 text-white {% else %} bg-white text-neutral-700 border border-neutral-300 {% endif %}">Resolved</a>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-neutral-200 divide-y divide-neutral-100 shadow-sm overflow-hidden">
+        {% for case in cases %}
+            <div class="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-neutral-50/50 transition-colors">
+                <div class="space-y-1">
+                    <div class="flex items-center gap-2">
+                        <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase
+                            {% if case.priority == 'urgent' %} bg-rose-100 text-rose-800
+                            {% elif case.priority == 'high' %} bg-amber-100 text-amber-800
+                            {% else %} bg-neutral-100 text-neutral-700 {% endif %}">
+                            {{ case.get_priority_display }} Priority
+                        </span>
+                        <span class="text-xs text-neutral-400 font-mono">Case #{{ case.id }}</span>
+                        <span class="text-xs text-neutral-500 font-medium">&middot; {{ case.report.category.name }} &middot; {{ case.report.locality.name }}</span>
+                    </div>
+                    <h3 class="text-base font-bold text-neutral-900 font-display">{{ case.report.title }}</h3>
+                    <p class="text-xs text-neutral-500">Submitted by {{ case.report.get_attribution }} &middot; {{ case.opened_at|timesince }} ago</p>
+                </div>
+
+                <div>
+                    <a href="{% url 'moderation:case_review' case_id=case.id %}" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold text-white bg-neutral-900 hover:bg-neutral-800 shadow-sm">
+                        Review Case &rarr;
+                    </a>
+                </div>
+            </div>
+        {% empty %}
+            <div class="p-12 text-center text-neutral-400 text-xs italic">
+                No moderation cases matching this filter.
+            </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

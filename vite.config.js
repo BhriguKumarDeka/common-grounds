@@ -1,0 +1,26 @@
+import { defineConfig } from 'vite';
+import { resolve } from 'path';
+import tailwindcss from '@tailwindcss/vite';
+
+export default defineConfig({
+  plugins: [
+    tailwindcss(),
+  ],
+  base: '/static/dist/',
+  build: {
+    manifest: 'manifest.json',
+    outDir: resolve(__dirname, 'static/dist'),
+    rollupOptions: {
+      input: {
+        main: resolve(__dirname, 'frontend/src/js/main.js'),
+      },
+    },
+    emptyOutDir: true,
+  },
+  server: {
+    host: '0.0.0.0',
+    port: 5173,
+    origin: 'http://localhost:5173',
+    cors: true,
+  },
+});

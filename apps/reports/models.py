@@ -1,0 +1,159 @@
+import uuid
+from django.db import models
+from django.conf import settings
+
+class ProblemReport(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        SUBMITTED = "submitted", "Submitted (Awaiting Review)"
+        UNDER_REVIEW = "under_review", "Under Review"
+        NEEDS_INFO = "needs_information", "Needs Clarification"
+        ACCEPTED = "accepted", "Accepted for Challenge Consideration"
+        LINKED = "linked", "Linked / Merged"
+        DECLINED = "declined", "Declined"
+
+    class Recurrence(models.TextChoices):
+        ONE_TIME = "one_time", "One-time incident"
+        RECURRING = "recurring", "Occurs periodically"
+        CONTINUOUS = "continuous", "Ongoing / Constant"
+
+    public_reference = models.UUIDField(
+        default=uuid.uuid4,
+        editable=False,
+        unique=True,
+        db_index=True
+    )
+    submitted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="problem_reports"
+    )
+    category = models.ForeignKey(
+        "taxonomy.Category",
+        on_delete=models.PROTECT,
+        related_name="reports"
+    )
+    locality = models.ForeignKey(
+        "geography.Locality",
+        on_delete=models.PROTECT,
+        related_name="reports"
+    )
+    title = models.CharField(max_length=200)
+    description = models.TextField(help_text="What have you noticed? Context and observations.")
+    affected_group = models.CharField(
+        max_length=200,
+        help_text="Who or what is most affected? (e.g. school children, local pedestrians)"
+    )
+    recurrence = models.CharField(
+        max_length=20,
+        choices=Recurrence.choices,
+        default=Recurrence.RECURRING
+    )
+    approximate_location = models.CharField(
+        max_length=255,
+        blank=True,
+        help_text="Landmark or general neighbourhood description (exact home addresses avoided for privacy)"
+    )
+    public_alias = models.CharField(
+        max_length=80,
+        blank=True,
+        help_text="Optional pseudonym for this report"
+    )
+    status = models.CharField(
+        max_length=30,
+        choices=Status.choices,
+        default=Status.SUBMITTED,
+        db_index=True
+    )
+    clarification_notes = models.TextField(blank=True, help_text="Moderator query or submitter clarification")
+    decline_reason = models.TextField(blank=True)
+    
+    submitted_at = models.DateTimeField(auto_now_add=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Problem Report"
+        verbose_name_plural = "Problem Reports"
+        ordering = ["-submitted_at"]
+        indexes = [
+            models.Index(fields=["status", "category", "locality", "submitted_at"]),
+        ]
+
+    def get_attribution(self):
+        if self.public_alias:
+            return self.public_alias
+        return self.submitted_by.get_public_name()
+
+    def __str__(self):
+        return f"[{self.get_status_display()}] {self.title}"
+
+class ReportEvidence(models.Model):
+    class Visibility(models.TextChoices):
+        PUBLIC = "public", "Publicly visible"
+        RESTRICTED = "restricted", "Restricted to reviewers & stewards"
+
+    problem_report = models.ForeignKey(
+        ProblemReport,
+        on_delete=models.CASCADE,
+        related_name="evidence"
+    )
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="uploaded_evidence"
+    )
+    file = models.FileField(upload_to="evidence/%Y/%m/")
+    description = models.CharField(max_length=255, blank=True)
+    media_type = models.CharField(max_length=50, blank=True)
+    visibility = models.CharField(
+        max_length=20,
+        choices=Visibility.choices,
+        default=Visibility.PUBLIC
+    )
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Report Evidence"
+        verbose_name_plural = "Report Evidence"
+        ordering = ["uploaded_at"]
+
+    def __str__(self):
+        return f"Evidence for #{self.problem_report.public_reference} ({self.file.name})"
+
+class ReportRelation(models.Model):
+    class RelationType(models.TextChoices):
+        DUPLICATE = "duplicate", "Duplicate report"
+        RELATED = "related", "Related issue in same locality/theme"
+        ADDITIONAL_EVIDENCE = "additional_evidence", "Provides additional evidence for"
+
+    source_report = models.ForeignKey(
+        ProblemReport,
+        on_delete=models.CASCADE,
+        related_name="outgoing_relations"
+    )
+    related_report = models.ForeignKey(
+        ProblemReport,
+        on_delete=models.CASCADE,
+        related_name="incoming_relations"
+    )
+    relation_type = models.CharField(
+        max_length=30,
+        choices=RelationType.choices,
+        default=RelationType.RELATED
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True
+    )
+    notes = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Report Relation"
+        verbose_name_plural = "Report Relations"
+        unique_together = ("source_report", "related_report")
+
+    def __str__(self):
+        return f"{self.source_report.title} -> {self.get_relation_type_display()} -> {self.related_report.title}"

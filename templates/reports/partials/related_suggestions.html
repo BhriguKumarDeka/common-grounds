@@ -1,0 +1,20 @@
+{% if suggestions %}
+<div class="p-4 bg-amber-50/80 rounded-xl border border-amber-200 space-y-2 mt-3 animate-on-swap">
+    <div class="flex items-center gap-1.5 text-xs font-bold text-amber-900">
+        <svg class="w-4 h-4 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+        <span>Similar reports already noticed in this area:</span>
+    </div>
+    <p class="text-[11px] text-amber-800">Review these to see if you can add supporting evidence to an existing report instead of creating a duplicate.</p>
+    <div class="space-y-1.5 pt-1">
+        {% for item in suggestions %}
+            <div class="p-2.5 bg-white rounded-lg border border-amber-100 flex items-center justify-between text-xs">
+                <div>
+                    <h5 class="font-semibold text-neutral-900">{{ item.title }}</h5>
+                    <p class="text-[11px] text-neutral-500">{{ item.locality.name }} &middot; Status: {{ item.get_status_display }}</p>
+                </div>
+                <a href="{% url 'reports:report_tracking' ref=item.public_reference %}" target="_blank" class="text-xs text-amber-800 hover:underline font-semibold">View &rarr;</a>
+            </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}

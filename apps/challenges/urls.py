@@ -1,0 +1,10 @@
+from django.urls import path
+from . import views
+
+app_name = "challenges"
+
+urlpatterns = [
+    path("explore/", views.explore_view, name="explore"),
+    path("<slug:slug>/", views.challenge_detail_view, name="challenge_detail"),
+    path("<slug:slug>/follow/", views.follow_toggle_htmx, name="follow_toggle"),
+]

@@ -1,0 +1,273 @@
+from django.core.management.base import BaseCommand
+from django.utils import timezone
+from datetime import timedelta
+from apps.accounts.models import User, Skill, Language
+from apps.geography.models import Locality
+from apps.taxonomy.models import Category, Tag
+from apps.reports.models import ProblemReport
+from apps.challenges.models import Challenge, ChallengeSource, ChallengeNeed, Milestone, ChallengeUpdate, OutcomeReport
+from apps.collaboration.models import SolutionProposal, Team, TeamMembership, TeamTask
+from apps.moderation.models import ModerationCase
+
+class Command(BaseCommand):
+    help = "Seeds comprehensive demo data for Common Grounds matching the PRD demonstration scenario."
+
+    def handle(self, *args, **options):
+        self.stdout.write("Seeding Common Grounds database...")
+
+        # 1. Localities
+        country, _ = Locality.objects.get_or_create(
+            name="India",
+            locality_type=Locality.LocalityType.COUNTRY,
+            defaults={"description": "National jurisdiction"}
+        )
+        state, _ = Locality.objects.get_or_create(
+            name="Delhi NCR",
+            locality_type=Locality.LocalityType.STATE,
+            parent=country
+        )
+        city, _ = Locality.objects.get_or_create(
+            name="New Delhi",
+            locality_type=Locality.LocalityType.CITY,
+            parent=state
+        )
+        ward, _ = Locality.objects.get_or_create(
+            name="South Delhi Ward 14",
+            locality_type=Locality.LocalityType.WARD,
+            parent=city
+        )
+        locality, _ = Locality.objects.get_or_create(
+            name="Hauz Khas & Deer Park Area",
+            locality_type=Locality.LocalityType.NEIGHBOURHOOD,
+            parent=ward,
+            defaults={"description": "Residential neighbourhood and public park perimeter"}
+        )
+
+        # 2. Categories
+        env_cat, _ = Category.objects.get_or_create(name="Environment & Greenery", defaults={"order": 1})
+        infra_cat, _ = Category.objects.get_or_create(name="Public Infrastructure & Lighting", defaults={"order": 2})
+        edu_cat, _ = Category.objects.get_or_create(name="Education & Skill Sharing", defaults={"order": 3})
+        access_cat, _ = Category.objects.get_or_create(name="Accessibility & Safe Spaces", defaults={"order": 4})
+        health_cat, _ = Category.objects.get_or_create(name="Community Health & Hygiene", defaults={"order": 5})
+
+        # 3. Skills
+        skill_res, _ = Skill.objects.get_or_create(name="Field Research & Surveys")
+        skill_eng, _ = Skill.objects.get_or_create(name="Electrical / Renewable Engineering")
+        skill_out, _ = Skill.objects.get_or_create(name="Community Outreach & Organizing")
+        skill_data, _ = Skill.objects.get_or_create(name="Data Analysis & Documentation")
+
+        # 4. Demo Users
+        moderator, _ = User.objects.get_or_create(
+            email="moderator@commongrounds.local",
+            defaults={
+                "display_name": "Amina Khan (Moderator)",
+                "is_moderator": True,
+                "is_staff": True,
+            }
+        )
+        moderator.set_password("pass1234")
+        moderator.save()
+
+        steward, _ = User.objects.get_or_create(
+            email="steward@commongrounds.local",
+            defaults={
+                "display_name": "Dr. Rajesh Verma",
+                "is_moderator": False,
+            }
+        )
+        steward.set_password("pass1234")
+        steward.save()
+
+        resident, _ = User.objects.get_or_create(
+            email="resident@commongrounds.local",
+            defaults={
+                "display_name": "Priya S.",
+                "is_moderator": False,
+            }
+        )
+        resident.set_password("pass1234")
+        resident.save()
+
+        # Update profiles
+        resident.profile.locality = locality
+        resident.profile.skills.add(skill_res, skill_out)
+        resident.profile.save()
+
+        steward.profile.locality = locality
+        steward.profile.skills.add(skill_eng, skill_data)
+        steward.profile.save()
+
+        # 5. Problem Report (matching PRD Section 17.4 demonstration scenario)
+        report, _ = ProblemReport.objects.get_or_create(
+            title="Inadequate Lighting Along Hauz Khas Deer Park Perimeter Walkway",
+            defaults={
+                "submitted_by": resident,
+                "category": infra_cat,
+                "locality": locality,
+                "description": "The perimeter path near the western pond gate has three broken streetlights for over two months. After 6:30 PM, the stretch is in complete darkness, creating severe safety concerns for evening commuters, female pedestrians, and elderly morning walkers.",
+                "affected_group": "Evening walkers, commuters, and students",
+                "recurrence": ProblemReport.Recurrence.CONTINUOUS,
+                "approximate_location": "West pathway between gate 2 and the fitness area",
+                "status": ProblemReport.Status.ACCEPTED,
+                "reviewed_at": timezone.now(),
+            }
+        )
+
+        # 6. Public Challenge
+        challenge, _ = Challenge.objects.get_or_create(
+            title="Solar-Powered Safe Pedestrian Walkway in Hauz Khas Park",
+            defaults={
+                "category": infra_cat,
+                "locality": locality,
+                "steward": steward,
+                "problem_statement": "Pedestrians and park visitors experience unlit paths along the western perimeter, creating safety hazards and reducing accessible public space after sunset.",
+                "background": "Based on community observations submitted by residents and documented pedestrian counts, over 300 people traverse this unlit section daily during dusk hours.",
+                "desired_outcome": "Install reliable, low-cost solar-assisted path lighting along the 250m pathway, monitored by community stewards.",
+                "scope_in": "Path illumination assessment, community sensor audit, solar luminaire proposal, and coordination with park authorities.",
+                "scope_out": "Large-scale grid excavation or replacement of main municipal electrical transformers.",
+                "stage": Challenge.Stage.PILOT_ACTIVE,
+                "is_public": True,
+                "published_at": timezone.now() - timedelta(days=14),
+                "review_date": (timezone.now() + timedelta(days=21)).date(),
+            }
+        )
+
+        ChallengeSource.objects.get_or_create(
+            challenge=challenge,
+            problem_report=report,
+            defaults={"relationship_note": "Foundational observation report for walkway lighting."}
+        )
+
+        # Contribution Needs
+        need_tech, _ = ChallengeNeed.objects.get_or_create(
+            challenge=challenge,
+            title="Solar Luminaire Technical Assessment",
+            defaults={
+                "contribution_type": ChallengeNeed.ContributionType.TECHNICAL,
+                "description": "Help calculate lumen requirements and evaluate off-grid solar LED kits suitable for tree canopy conditions.",
+                "commitment": "3 hours total",
+                "is_open": True,
+            }
+        )
+        need_tech.required_skills.add(skill_eng)
+
+        need_vol, _ = ChallengeNeed.objects.get_or_create(
+            challenge=challenge,
+            title="Evening Pedestrian Usage Survey",
+            defaults={
+                "contribution_type": ChallengeNeed.ContributionType.VOLUNTEER,
+                "description": "Spend one evening (6:30-7:30 PM) counting pedestrian traffic and collecting short feedback from park users.",
+                "commitment": "1-2 hours",
+                "is_open": True,
+            }
+        )
+        need_vol.required_skills.add(skill_res)
+
+        # 7. Proposal & Team
+        proposal, _ = SolutionProposal.objects.get_or_create(
+            challenge=challenge,
+            author=resident,
+            title="Autonomous Solar Bollard Pathway Test",
+            defaults={
+                "approach": "Deploy 4 standalone solar LED bollards on existing concrete foundations along the darkest 100m bend as a pilot proof-of-concept.",
+                "expected_benefits": "Immediate illumination for ~150 evening pedestrians daily without digging electrical trenches.",
+                "requirements": "4 solar bollard units, mounting brackets, permission letter from local park maintenance.",
+                "risks": "Tree shade reducing battery charging; vandalism risk during late night hours.",
+                "success_measure": "95% operational uptime over 30 test days with positive pedestrian survey feedback.",
+                "status": SolutionProposal.Status.PILOT_SELECTED,
+                "feedback_reason": "High feasibility, low disruption, directly measurable community impact.",
+            }
+        )
+
+        team, _ = Team.objects.get_or_create(
+            challenge=challenge,
+            name="Path Lighting Working Group",
+            defaults={
+                "proposal": proposal,
+                "lead": steward,
+                "description": "Collaborative group coordinating photometric measurement, hardware sourcing, and pilot installation.",
+                "status": Team.Status.ACTIVE,
+                "capacity": 6,
+            }
+        )
+
+        TeamMembership.objects.get_or_create(
+            team=team,
+            user=resident,
+            defaults={
+                "role": TeamMembership.Role.MEMBER,
+                "status": TeamMembership.Status.ACCEPTED,
+                "motivation": "Daily commuter and park user with local survey experience.",
+                "joined_at": timezone.now(),
+            }
+        )
+
+        # 8. Tasks
+        task1, _ = TeamTask.objects.get_or_create(
+            team=team,
+            title="Measure tree canopy lux levels at dusk",
+            defaults={
+                "description": "Record lux readings at 5 checkpoints between 6:30 PM and 7:15 PM.",
+                "priority": TeamTask.Priority.HIGH,
+                "status": TeamTask.Status.COMPLETED,
+                "created_by": steward,
+            }
+        )
+        task2, _ = TeamTask.objects.get_or_create(
+            team=team,
+            title="Draft formal pilot notification for Park Section Officer",
+            defaults={
+                "description": "Prepare a 1-page letter stating purpose, locations, and non-destructive mounting method.",
+                "priority": TeamTask.Priority.HIGH,
+                "status": TeamTask.Status.IN_PROGRESS,
+                "created_by": steward,
+            }
+        )
+        task3, _ = TeamTask.objects.get_or_create(
+            team=team,
+            title="Procure 4 sample IP65 solar LED bollards",
+            defaults={
+                "description": "Compare specifications for battery lifespan and dusk-to-dawn sensor sensitivity.",
+                "priority": TeamTask.Priority.MEDIUM,
+                "status": TeamTask.Status.OPEN,
+                "created_by": steward,
+            }
+        )
+
+        # 9. Milestones
+        Milestone.objects.get_or_create(
+            challenge=challenge,
+            title="Baseline pedestrian & lux audit completed",
+            defaults={
+                "status": Milestone.Status.COMPLETED,
+                "target_date": (timezone.now() - timedelta(days=3)).date(),
+                "completed_at": timezone.now() - timedelta(days=2),
+                "order": 1,
+            }
+        )
+        Milestone.objects.get_or_create(
+            challenge=challenge,
+            title="Pilot bollards deployed along 100m test bend",
+            defaults={
+                "status": Milestone.Status.IN_PROGRESS,
+                "target_date": (timezone.now() + timedelta(days=10)).date(),
+                "order": 2,
+            }
+        )
+
+        # 10. Progress Update
+        ChallengeUpdate.objects.get_or_create(
+            challenge=challenge,
+            title="Baseline Lighting Audit Concluded: 3 Lux Average",
+            defaults={
+                "author": steward,
+                "content": "The student & resident survey team documented average illumination of only 2.8-3.4 lux across the western pathway. Recommendations for 20-lux targeted bollards have been incorporated into the pilot proposal.",
+                "update_type": ChallengeUpdate.UpdateType.MILESTONE,
+            }
+        )
+
+        self.stdout.write(self.style.SUCCESS("Demo database successfully seeded!"))
+        self.stdout.write(self.style.SUCCESS("Demo accounts created:"))
+        self.stdout.write("  - Moderator: moderator@commongrounds.local / pass1234")
+        self.stdout.write("  - Steward:   steward@commongrounds.local   / pass1234")
+        self.stdout.write("  - Resident:  resident@commongrounds.local  / pass1234")

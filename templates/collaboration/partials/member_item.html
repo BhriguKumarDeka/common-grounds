@@ -1,0 +1,22 @@
+<div id="member-row-{{ member.id }}" class="flex items-center justify-between p-3 bg-neutral-50 rounded-xl text-xs">
+    <div class="flex items-center gap-2.5">
+        <span class="w-7 h-7 rounded-full bg-emerald-100 text-emerald-800 font-bold flex items-center justify-center text-[11px]">
+            {{ member.user.get_public_name|slice:":2" }}
+        </span>
+        <div>
+            <span class="font-bold text-neutral-900 block">{{ member.user.get_public_name }}</span>
+            <span class="text-neutral-500 text-[10px]">{{ member.get_role_display }} &middot; {{ member.get_status_display }}</span>
+        </div>
+    </div>
+
+    {% if is_lead and member.status == 'requested' %}
+        <div class="flex items-center gap-1.5">
+            <button hx-post="{% url 'collaboration:manage_membership' membership_id=member.id action='accept' %}" hx-target="#member-row-{{ member.id }}" hx-swap="outerHTML" class="px-2.5 py-1 bg-emerald-600 text-white rounded font-bold text-[10px] hover:bg-emerald-700">
+                Accept
+            </button>
+            <button hx-post="{% url 'collaboration:manage_membership' membership_id=member.id action='decline' %}" hx-target="#member-row-{{ member.id }}" hx-swap="outerHTML" class="px-2.5 py-1 bg-neutral-200 text-neutral-700 rounded font-bold text-[10px] hover:bg-neutral-300">
+                Decline
+            </button>
+        </div>
+    {% endif %}
+</div>
