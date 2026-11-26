@@ -26,6 +26,8 @@ A local-first digital platform for collective problem-solving, structured civic 
 
 ## Architecture and Directory Structure
 
+For complete architectural specifications, entity-relationship diagrams, information architecture, and technical details on the Django hypermedia implementation, see [ARCHITECTURE.md](ARCHITECTURE.md).
+
 ```text
 common-grounds/
 ├── apps/

@@ -74,6 +74,15 @@ class User(AbstractUser):
             masked = f"{name[0]}***@{domain}"
         return masked
 
+    def get_avatar_url(self):
+        profile = getattr(self, "profile", None)
+        if profile:
+            if profile.profile_image:
+                return profile.profile_image.url
+            if profile.avatar_url:
+                return profile.avatar_url
+        return ""
+
     def __str__(self):
         return self.get_public_name()
 
@@ -111,6 +120,7 @@ class Profile(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="profile")
     bio = models.TextField(blank=True, max_length=500)
     profile_image = models.ImageField(upload_to="profiles/", blank=True, null=True)
+    avatar_url = models.URLField(blank=True, help_text="External artwork/portrait avatar URL")
     locality = models.ForeignKey(
         "geography.Locality",
         on_delete=models.SET_NULL,
@@ -130,6 +140,75 @@ class Profile(models.Model):
 
     def __str__(self):
         return f"Profile of {self.user.get_public_name()}"
+
+class UserFollow(models.Model):
+    """Directional follow relationship between community members."""
+    follower = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="following_relations",
+    )
+    following = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="follower_relations",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("follower", "following")
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.follower.get_public_name()} -> {self.following.get_public_name()}"
+
+class Notification(models.Model):
+    """Activity notifications for replies, follows, endorsements, and civic updates."""
+    class Category(models.TextChoices):
+        SOCIAL = "social", "Social"
+        CIVIC = "civic", "Civic Workflow"
+        TEAM = "team", "Team & Tasks"
+        SYSTEM = "system", "System"
+
+    recipient = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="notifications",
+    )
+    actor = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="sent_notifications",
+    )
+    verb = models.CharField(max_length=160)
+    category = models.CharField(
+        max_length=20,
+        choices=Category.choices,
+        default=Category.SOCIAL,
+    )
+    target_url = models.CharField(max_length=300, blank=True)
+    is_read = models.BooleanField(default=False, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Notification for {self.recipient.get_public_name()}: {self.verb}"
+
+    @classmethod
+    def notify(cls, recipient, actor, verb, category=Category.SOCIAL, target_url=""):
+        if recipient and actor and recipient.id == actor.id:
+            return None
+        return cls.objects.create(
+            recipient=recipient,
+            actor=actor,
+            verb=verb,
+            category=category,
+            target_url=target_url,
+        )
 
 from django.db.models.signals import post_save
 from django.dispatch import receiver

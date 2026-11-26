@@ -14,21 +14,23 @@ window.initMiniMap = initMiniMap;
 
 // Theme Manager: Dark / Light Mode
 window.themeManager = {
-  theme: localStorage.theme || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
+  get theme() {
+    return localStorage.theme || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  },
+  set theme(val) {
+    localStorage.theme = val;
+  },
   init() {
     this.apply();
   },
   toggle() {
     this.theme = this.theme === 'dark' ? 'light' : 'dark';
-    localStorage.theme = this.theme;
     this.apply();
   },
   apply() {
-    if (this.theme === 'dark') {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
+    const isDark = this.theme === 'dark';
+    document.documentElement.classList.toggle('dark', isDark);
+    document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
   }
 };
 window.themeManager.init();

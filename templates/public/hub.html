@@ -1,0 +1,594 @@
+{% extends "base.html" %}
+{% load static hugeicons_stroke ui_tags %}
+
+{% block title %}Common Grounds — {{ current_locality.name|default:"Local Civic Feed" }}{% endblock %}
+
+{% block content %}
+<div class="hub-shell" x-data="{
+    activeTab: '{{ stream_type|default:'all' }}',
+    selectedCategory: '{{ selected_category|default:'' }}',
+    composeExpanded: false,
+    mapPickerActive: false,
+    mapInited: false,
+    localityDropdown: false,
+    imagePreview: null,
+    imageFileName: '',
+    toggleMapPicker() {
+        this.mapPickerActive = !this.mapPickerActive;
+        if (this.mapPickerActive && !this.mapInited) {
+            this.$nextTick(() => {
+                window.initLocationPicker('compose-map-picker', 'id_quick_lat', 'id_quick_lng');
+                this.mapInited = true;
+            });
+        }
+    },
+    handleImageSelect(event) {
+        const file = event.target.files[0];
+        if (file) {
+            this.imageFileName = file.name;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                this.imagePreview = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        } else {
+            this.clearImage();
+        }
+    },
+    clearImage() {
+        this.imagePreview = null;
+        this.imageFileName = '';
+        if (this.$refs.imageInput) {
+            this.$refs.imageInput.value = '';
+        }
+    }
+}">
+
+    <!-- 3-Column Full-Width Grid Layout -->
+    <div class="hub-grid">
+        
+        <!-- ================================================================= -->
+        <!-- LEFT COLUMN: Spaces & Civic Topics                                -->
+        <!-- ================================================================= -->
+        <aside class="hub-col space-y-3.5">
+
+            <!-- Spaces & Navigation (Cohesive, zero duplicate activity tabs) -->
+            <div class="frost-surface-layer rounded-3xl p-3 space-y-1">
+                <span class="px-3 py-1 text-[11px] font-bold text-zinc-400 dark:text-zinc-500 block">Explore spaces</span>
+
+                <a href="{% url 'social:communities_list' %}" 
+                   class="flex items-center justify-between px-3 py-2.5 rounded-2xl text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-[#E0F2FE]/60 dark:hover:bg-[#009FFD]/10 hover:text-[#0369A1] dark:hover:text-[#7DD3FC] transition-colors">
+                    <span class="flex items-center gap-2.5">
+                        <span class="hgi-inline w-4 h-4 text-[#0094FC]">{% hgi_stroke name="user-group" size="16" color="currentColor" stroke_width="1.8" %}</span>
+                        Civic communities
+                    </span>
+                </a>
+
+                <a href="{% url 'collaboration:forum_index' %}" 
+                   class="flex items-center justify-between px-3 py-2.5 rounded-2xl text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-[#E0F2FE]/60 dark:hover:bg-[#009FFD]/10 hover:text-[#0369A1] dark:hover:text-[#7DD3FC] transition-colors">
+                    <span class="flex items-center gap-2.5">
+                        <span class="hgi-inline w-4 h-4 text-[#00BCFD]">{% hgi_stroke name="bubble-chat" size="16" color="currentColor" stroke_width="1.8" %}</span>
+                        Community forum
+                    </span>
+                </a>
+
+                <a href="{% url 'challenges:explore' %}" 
+                   class="flex items-center justify-between px-3 py-2.5 rounded-2xl text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-emerald-50/80 dark:hover:bg-emerald-500/10 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors">
+                    <span class="flex items-center gap-2.5">
+                        <span class="hgi-inline w-4 h-4 text-emerald-600">{% hgi_stroke name="checkmark-circle-01" size="16" color="currentColor" stroke_width="1.8" %}</span>
+                        Active challenges
+                    </span>
+                </a>
+
+                <a href="{% url 'accounts:discover_people' %}" 
+                   class="flex items-center justify-between px-3 py-2.5 rounded-2xl text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-[#FEF9C3]/70 dark:hover:bg-[#FFD426]/10 hover:text-[#854D0E] dark:hover:text-[#FDE047] transition-colors">
+                    <span class="flex items-center gap-2.5">
+                        <span class="hgi-inline w-4 h-4 text-[#EAB308]">{% hgi_stroke name="search-01" size="16" color="currentColor" stroke_width="1.8" %}</span>
+                        Find neighbors
+                    </span>
+                </a>
+            </div>
+
+            <!-- Civic Domains (Colorful Playful Pills) -->
+            <div class="frost-surface-layer rounded-3xl p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-zinc-800 dark:text-zinc-200">Topics &amp; domains</span>
+                    {% if selected_category %}
+                        <a href="?locality={{ current_locality.id }}&stream={{ stream_type }}" hx-get="?locality={{ current_locality.id }}&stream={{ stream_type }}" hx-target="#feed-stream" @click="selectedCategory = ''" class="text-[11px] font-bold text-[#0094FC] hover:underline">Reset</a>
+                    {% endif %}
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                    {% for cat in categories %}
+                        <a href="?locality={{ current_locality.id }}&category={{ cat.slug }}"
+                           hx-get="?locality={{ current_locality.id }}&category={{ cat.slug }}&stream={{ stream_type }}"
+                           hx-target="#feed-stream"
+                           hx-push-url="true"
+                           @click="selectedCategory = '{{ cat.slug }}'"
+                           :class="selectedCategory === '{{ cat.slug }}' ? 'ring-2 ring-[#0094FC] font-bold' : 'opacity-90 hover:opacity-100'"
+                           class="post-category domain-pill transition-all cursor-pointer"
+                           style="--domain-hue: {{ cat.slug|domain_hue }}">
+                            {{ cat.name }}
+                        </a>
+                    {% endfor %}
+                </div>
+            </div>
+
+            {% if not user.is_authenticated %}
+                <div class="frost-surface-layer rounded-3xl p-4 text-center space-y-2.5">
+                    <h4 class="text-xs font-bold text-zinc-950 dark:text-zinc-50">Local Civic Community</h4>
+                    <p class="text-[11px] text-zinc-500 dark:text-zinc-400 leading-relaxed">
+                        Endorse reports, propose approaches, and join working teams with neighbors.
+                    </p>
+                    <div class="pt-1 flex gap-2">
+                        <a href="{% url 'accounts:login' %}" class="flex-1 py-1.5 text-xs font-bold rounded-full border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200">Sign in</a>
+                        <a href="{% url 'accounts:signup' %}" class="btn-warm flex-1 py-1.5 text-xs font-bold text-center">Join</a>
+                    </div>
+                </div>
+            {% endif %}
+
+        </aside>
+
+
+        <!-- ================================================================= -->
+        <!-- CENTER COLUMN: Search Bar, Quick Composer & Feed Cards Stream     -->
+        <!-- ================================================================= -->
+        <main class="hub-col hub-col-feed min-w-0 space-y-4">
+
+            <!-- Blur Backdrop for Locality Switcher -->
+            <div x-show="localityDropdown"
+                 x-cloak
+                 @click="localityDropdown = false"
+                 class="fixed inset-0 z-30 bg-black/15 dark:bg-black/35 backdrop-blur-xs"></div>
+
+            <!-- Active Neighbors & Single Locality Header -->
+            <div class="frost-surface-layer rounded-3xl p-4 sm:p-5 space-y-3.5 relative" :class="localityDropdown ? 'z-40' : 'z-10'">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <img src="{% static 'dist/assets/commongroundslogo.png' %}" alt="Common Grounds" class="w-10 h-10 rounded-xl shadow-xs object-cover shrink-0">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <h1 class="text-base sm:text-lg font-bold text-zinc-950 dark:text-zinc-50 tracking-tight truncate">
+                                    {{ current_locality.name|default:"Your neighborhood" }}
+                                </h1>
+                                <span class="highlight-yellow px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0">Live</span>
+                                <div class="relative">
+                                    <button type="button" @click="localityDropdown = !localityDropdown" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-zinc-100 dark:bg-white/[0.08] text-zinc-700 dark:text-zinc-300 hover:bg-[#E0F2FE] hover:text-[#0369A1] transition-colors cursor-pointer">
+                                        <span>Switch</span>
+                                        <span class="hgi-inline w-3 h-3">{% hgi_stroke name="arrow-down-01" size="12" color="currentColor" stroke_width="2" %}</span>
+                                    </button>
+                                    <!-- Locality Switcher Dropdown -->
+                                    <div x-show="localityDropdown" x-cloak @click.away="localityDropdown = false" x-transition:enter="anim-frost-enter" x-transition:leave="anim-frost-leave" class="frost-popover absolute left-0 top-full mt-2 w-56 p-2 z-50 space-y-1">
+                                        {% for loc in localities %}
+                                            <a href="?locality={{ loc.id }}&stream={{ stream_type }}&category={{ selected_category }}" class="block px-3 py-2 rounded-xl text-xs hover:bg-[#E0F2FE]/60 dark:hover:bg-white/[0.08] transition-colors {% if current_locality.id == loc.id %}font-bold text-[#006CE6] dark:text-[#7DD3FC] bg-[#E0F2FE]/50 dark:bg-[#009FFD]/15{% else %}text-zinc-700 dark:text-zinc-300{% endif %}">
+                                                {{ loc.name }}
+                                                <span class="block text-[10px] text-zinc-400 font-normal">{{ loc.get_locality_type_display }}</span>
+                                            </a>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                            </div>
+                            <p class="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">Neighbors, engineers, researchers &amp; students nearby</p>
+                        </div>
+                    </div>
+                    <a href="{% url 'accounts:discover_people' %}" class="btn-cool px-3.5 py-1.5 text-[11px] font-bold shrink-0">See all &rarr;</a>
+                </div>
+
+                {% if active_stewards %}
+                    <div class="flex items-center gap-4 overflow-x-auto py-2 px-1.5">
+                        {% for person in active_stewards %}
+                            <a href="{% url 'accounts:member_detail' user_id=person.id %}" class="flex flex-col items-center gap-1.5 min-w-[68px] group shrink-0">
+                                <span class="w-12 h-12 rounded-full overflow-hidden ring-2 ring-offset-2 ring-offset-white dark:ring-offset-[#141417] {% if forloop.counter0 == 0 %}ring-[#009FFD]/80{% elif forloop.counter0 == 1 %}ring-[#FFD426]/90{% elif forloop.counter0 == 2 %}ring-[#00BCFD]/80{% else %}ring-[#FFD426]/70{% endif %} shadow-xs bg-[#E0F2FE] dark:bg-[#0C4A6E] flex items-center justify-center text-xs font-bold text-[#0369A1] dark:text-[#E0F2FE] group-hover:ring-[#009FFD] transition-all">
+                                    {% if person.get_avatar_url %}
+                                        <img src="{{ person.get_avatar_url }}" alt="{{ person.get_public_name }}" class="w-full h-full object-cover" loading="lazy">
+                                    {% else %}
+                                        {{ person.get_public_name|slice:":1"|upper }}
+                                    {% endif %}
+                                </span>
+                                <span class="text-[11px] font-semibold text-zinc-800 dark:text-zinc-200 truncate max-w-[70px] group-hover:text-[#0088E8]">{{ person.get_public_name|truncatechars:11 }}</span>
+                                <span class="text-[10px] text-zinc-400 dark:text-zinc-500 truncate max-w-[70px]">
+                                    {% if person.is_moderator %}Moderator{% elif person.is_staff %}Steward{% else %}Neighbor{% endif %}
+                                </span>
+                            </a>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            </div>
+            
+            <!-- Top Search Bar -->
+            <form method="get" action="" class="relative">
+                <input type="hidden" name="locality" value="{{ current_locality.id }}">
+                <input type="hidden" name="stream" value="{{ stream_type }}">
+                <div class="frost-surface-layer rounded-2xl px-4 py-2.5 flex items-center gap-3">
+                    <span class="hgi-inline w-4 h-4 text-[#0094FC] shrink-0">{% hgi_stroke name="search-01" size="16" color="currentColor" stroke_width="1.8" %}</span>
+                    <input type="text" 
+                           name="q" 
+                           value="{{ query|default:'' }}"
+                           placeholder="Search posts, challenges, or topics..." 
+                           class="w-full bg-transparent text-xs text-zinc-900 dark:text-zinc-100 outline-none placeholder:text-zinc-400 dark:placeholder:text-zinc-500">
+                    {% if query %}
+                        <a href="?locality={{ current_locality.id }}&stream={{ stream_type }}" class="text-xs font-semibold text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200">
+                            Clear
+                        </a>
+                    {% else %}
+                        <span class="text-[10px] font-bold text-zinc-400 dark:text-zinc-500 border border-zinc-200 dark:border-zinc-800 rounded-md px-1.5 py-0.5">/</span>
+                    {% endif %}
+                </div>
+            </form>
+
+            {% if not user.is_authenticated %}
+                <div class="frost-surface-layer p-3.5 rounded-2xl text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-[#FFD426]"></span>
+                        <span class="text-zinc-600 dark:text-zinc-300">Browsing community feed as visitor. Sign in to post reports or collaborate.</span>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <a href="{% url 'accounts:login' %}?next={{ request.path }}" class="px-3.5 py-1.5 rounded-full text-xs font-bold text-zinc-900 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors">Sign In</a>
+                        <a href="{% url 'accounts:signup' %}" class="btn-warm px-3.5 py-1.5 text-xs font-bold">Join</a>
+                    </div>
+                </div>
+            {% endif %}
+
+            <!-- Quick Problem & Community Post Composer -->
+            <div class="frost-surface-layer rounded-3xl p-4 space-y-3" x-data="{ composerMode: 'post' }">
+                <div class="flex items-center gap-3">
+                    <span class="w-9 h-9 rounded-full overflow-hidden bg-[#E0F2FE] text-[#0369A1] dark:bg-[#0C4A6E] dark:text-[#E0F2FE] ring-2 ring-[#009FFD]/25 font-bold flex items-center justify-center text-xs shrink-0">
+                        {% if user.is_authenticated and user.get_avatar_url %}
+                            <img src="{{ user.get_avatar_url }}" alt="{{ user.get_public_name }}" class="w-full h-full object-cover">
+                        {% elif user.is_authenticated %}
+                            {{ user.get_public_name|slice:":1"|upper }}
+                        {% else %}
+                            ?
+                        {% endif %}
+                    </span>
+                    <button type="button" 
+                            @click="{% if user.is_authenticated %}composeExpanded = true{% else %}window.location.href='{% url 'accounts:login' %}?next={% url 'public:feed' %}';{% endif %}" 
+                            class="flex-1 text-left px-4 py-2.5 rounded-2xl bg-zinc-50/90 dark:bg-white/[0.03] border border-zinc-200/80 dark:border-white/[0.08] text-xs text-zinc-400 dark:text-zinc-500 hover:border-[#0094FC]/50 transition-colors cursor-text">
+                        What's happening in your area?
+                    </button>
+                </div>
+
+                <!-- Expanded Composer Drawer -->
+                <div x-show="composeExpanded" x-collapse x-cloak class="pt-3 border-t border-zinc-100 dark:border-white/[0.06] space-y-3">
+                    <!-- Mode Switcher Pill -->
+                    <div class="flex items-center gap-1.5 p-1 rounded-lg bg-zinc-100 dark:bg-white/[0.04] w-fit">
+                        <button type="button" @click="composerMode = 'post'" :class="composerMode === 'post' ? 'bg-white dark:bg-zinc-800 text-zinc-950 dark:text-white shadow-xs' : 'text-zinc-500 dark:text-zinc-400'" class="px-3 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer">
+                            Community Post
+                        </button>
+                        <button type="button" @click="composerMode = 'report'" :class="composerMode === 'report' ? 'bg-white dark:bg-zinc-800 text-zinc-950 dark:text-white shadow-xs' : 'text-zinc-500 dark:text-zinc-400'" class="px-3 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer">
+                            Formal Problem Report
+                        </button>
+                    </div>
+
+                    <form method="post" :action="composerMode === 'post' ? '{% url 'social:create_post' %}' : '{% url 'reports:quick_create' %}'" enctype="multipart/form-data" class="space-y-3 text-xs">
+                        {% csrf_token %}
+                        <input type="hidden" name="locality_id" value="{{ current_locality.id }}">
+                        <input type="hidden" id="id_quick_lat" name="latitude" value="">
+                        <input type="hidden" id="id_quick_lng" name="longitude" value="">
+
+                        <!-- Hidden File Input for Image Upload -->
+                        <input type="file" 
+                               name="image" 
+                               x-ref="imageInput" 
+                               accept="image/*" 
+                               class="hidden" 
+                               @change="handleImageSelect($event)">
+
+                        <div x-show="composerMode === 'post'" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <select name="post_type" class="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-white/[0.08] text-xs outline-none text-zinc-700 dark:text-zinc-300">
+                                {% for val, label in post_types %}
+                                    <option value="{{ val }}">{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                            <select name="community_id" class="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-white/[0.08] text-xs outline-none text-zinc-700 dark:text-zinc-300">
+                                <option value="">Public Locality Feed</option>
+                                {% for comm in featured_communities %}
+                                    <option value="{{ comm.id }}">{{ comm.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div>
+                            <input type="text" name="title" :required="composerMode === 'report'" :placeholder="composerMode === 'post' ? 'Headline (optional)' : 'Issue summary'" class="w-full px-3.5 py-2 rounded-xl bg-zinc-50 dark:bg-white/[0.03] border border-zinc-200 dark:border-white/[0.08] text-xs outline-none focus:border-[#0094FC] text-zinc-900 dark:text-zinc-100">
+                        </div>
+
+                        <div :class="composerMode === 'report' ? 'grid grid-cols-1 sm:grid-cols-2 gap-2.5' : 'grid grid-cols-1 gap-2.5'">
+                            <div>
+                                <select name="category_id" :required="composerMode === 'report'" class="w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-white/[0.08] text-xs outline-none focus:border-[#0094FC] text-zinc-700 dark:text-zinc-300">
+                                    <option value="">Select Category...</option>
+                                    {% for cat in categories %}
+                                        <option value="{{ cat.id }}">{{ cat.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div x-show="composerMode === 'report'">
+                                <input type="text" name="approximate_location" placeholder="Landmark (optional)" class="w-full px-3.5 py-2 rounded-xl bg-zinc-50 dark:bg-white/[0.03] border border-zinc-200 dark:border-white/[0.08] text-xs outline-none focus:border-[#0094FC] text-zinc-900 dark:text-zinc-100">
+                            </div>
+                        </div>
+
+                        <div x-show="composerMode === 'post'">
+                            <textarea name="content" rows="3" :required="composerMode === 'post'" :disabled="composerMode !== 'post'" placeholder="Share an observation or question..." class="w-full px-3.5 py-2 rounded-xl bg-zinc-50 dark:bg-white/[0.03] border border-zinc-200 dark:border-white/[0.08] text-xs outline-none focus:border-[#0094FC] text-zinc-900 dark:text-zinc-100 resize-none"></textarea>
+                        </div>
+                        <div x-show="composerMode === 'report'">
+                            <textarea name="description" rows="3" :required="composerMode === 'report'" :disabled="composerMode !== 'report'" placeholder="Describe what you observed..." class="w-full px-3.5 py-2 rounded-xl bg-zinc-50 dark:bg-white/[0.03] border border-zinc-200 dark:border-white/[0.08] text-xs outline-none focus:border-[#0094FC] text-zinc-900 dark:text-zinc-100 resize-none"></textarea>
+                        </div>
+
+                        <!-- Image Preview Box -->
+                        <div x-show="imagePreview" x-cloak class="p-2.5 rounded-lg bg-zinc-50 dark:bg-[#0e0e11] border border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-3">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <img :src="imagePreview" alt="Upload preview" class="w-12 h-12 rounded object-cover shrink-0 border border-zinc-200 dark:border-zinc-700">
+                                <div class="min-w-0">
+                                    <span class="text-xs font-semibold text-zinc-800 dark:text-zinc-200 block truncate" x-text="imageFileName"></span>
+                                    <span class="text-[10px] text-zinc-400">Photo attached to report</span>
+                                </div>
+                            </div>
+                            <button type="button" @click="clearImage()" class="p-1.5 rounded text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-200 dark:hover:bg-zinc-800 transition-colors" title="Remove photo">
+                                <span class="hgi-inline w-4 h-4">{% hgi_stroke name="cancel-01" size="16" color="currentColor" stroke_width="1.8" %}</span>
+                            </button>
+                        </div>
+
+                        <!-- Attachment Controls Toolbar: Photo Upload & Map Pin Picker -->
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <!-- Add Photo Button -->
+                            <button type="button" 
+                                    @click="$refs.imageInput.click()" 
+                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700 hover:bg-zinc-200 dark:hover:bg-zinc-700">
+                                <span class="hgi-inline w-3.5 h-3.5">{% hgi_stroke name="camera-01" size="14" color="currentColor" stroke_width="1.8" %}</span>
+                                <span x-text="imagePreview ? 'Change Photo' : 'Add Photo'"></span>
+                            </button>
+
+                            <!-- Add Map Pin Button -->
+                            <button type="button" 
+                                    @click="toggleMapPicker()" 
+                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700 hover:bg-zinc-200 dark:hover:bg-zinc-700">
+                                <span class="hgi-inline w-3.5 h-3.5">{% hgi_stroke name="pin-location-01" size="14" color="currentColor" stroke_width="1.8" %}</span>
+                                <span x-text="mapPickerActive ? 'Hide Map' : 'Pin Location'"></span>
+                            </button>
+                        </div>
+
+                        <!-- Optional Location Pinning Canvas -->
+                        <div x-show="mapPickerActive" x-cloak class="p-3 rounded-lg bg-zinc-50 dark:bg-[#0e0e11] border border-zinc-200 dark:border-zinc-800 space-y-1.5">
+                            <p class="text-[10px] text-zinc-500 dark:text-zinc-400">Click anywhere on the map to position the pin:</p>
+                            <div id="compose-map-picker" class="w-full h-44 rounded-lg border border-zinc-200 dark:border-zinc-800 overflow-hidden"></div>
+                        </div>
+
+                        <!-- Actions -->
+                        <div class="flex items-center justify-between pt-1">
+                            <button type="button" @click="composeExpanded = false" class="px-3 py-1.5 text-xs font-semibold text-zinc-500 hover:text-zinc-950 dark:hover:text-zinc-200 cursor-pointer">
+                                Cancel
+                            </button>
+                            <button type="submit" class="btn-warm px-5 py-2 font-bold text-xs cursor-pointer">
+                                Post Observation
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Feed Stream Controls & Pill Filter Tabs (Reference-Inspired) -->
+            <div class="flex items-center justify-between gap-2 text-xs flex-wrap">
+                <div class="inline-flex items-center gap-1 flex-wrap p-1 rounded-xl bg-zinc-100/90 dark:bg-white/[0.03] border border-zinc-200/80 dark:border-white/[0.06]">
+                    <a href="?locality={{ current_locality.id }}&stream=all"
+                       hx-get="?locality={{ current_locality.id }}&stream=all"
+                       hx-target="#feed-stream"
+                       hx-push-url="true"
+                       @click="activeTab = 'all'"
+                       :class="activeTab === 'all' ? 'is-active' : ''"
+                       class="pill-tab">
+                        <span>All Activity</span>
+                    </a>
+                    <a href="?locality={{ current_locality.id }}&stream=posts"
+                       hx-get="?locality={{ current_locality.id }}&stream=posts"
+                       hx-target="#feed-stream"
+                       hx-push-url="true"
+                       @click="activeTab = 'posts'"
+                       :class="activeTab === 'posts' ? 'is-active' : ''"
+                       class="pill-tab">
+                        <span>Posts</span>
+                    </a>
+                    <a href="?locality={{ current_locality.id }}&stream=reports"
+                       hx-get="?locality={{ current_locality.id }}&stream=reports"
+                       hx-target="#feed-stream"
+                       hx-push-url="true"
+                       @click="activeTab = 'reports'"
+                       :class="activeTab === 'reports' ? 'is-active' : ''"
+                       class="pill-tab">
+                        <span>Reports</span>
+                    </a>
+                    <a href="?locality={{ current_locality.id }}&stream=challenges"
+                       hx-get="?locality={{ current_locality.id }}&stream=challenges"
+                       hx-target="#feed-stream"
+                       hx-push-url="true"
+                       @click="activeTab = 'challenges'"
+                       :class="activeTab === 'challenges' ? 'is-active' : ''"
+                       class="pill-tab">
+                        <span>Challenges</span>
+                    </a>
+                    <a href="?locality={{ current_locality.id }}&stream=review"
+                       hx-get="?locality={{ current_locality.id }}&stream=review"
+                       hx-target="#feed-stream"
+                       hx-push-url="true"
+                       @click="activeTab = 'review'"
+                       :class="activeTab === 'review' ? 'is-active' : ''"
+                       class="pill-tab">
+                        <span>Needs Review</span>
+                    </a>
+                </div>
+
+                <!-- Toggle Map Pinned Filter -->
+                <div class="flex items-center gap-2">
+                    <a href="?locality={{ current_locality.id }}&stream={{ stream_type }}&pinned={% if pinned_only %}0{% else %}1{% endif %}"
+                       hx-get="?locality={{ current_locality.id }}&stream={{ stream_type }}&pinned={% if pinned_only %}0{% else %}1{% endif %}"
+                       hx-target="#feed-stream"
+                       class="pill-tab border border-zinc-200/80 dark:border-white/[0.08] {% if pinned_only %}is-active{% endif %}">
+                        <span class="hgi-inline w-3.5 h-3.5">{% hgi_stroke name="pin-location-01" size="14" color="currentColor" stroke_width="1.8" %}</span>
+                        <span>Pinned</span>
+                    </a>
+                </div>
+            </div>
+
+            <!-- The Swappable Posts Stream -->
+            {% include "public/partials/feed_stream.html" %}
+
+        </main>
+
+
+        <!-- ================================================================= -->
+        <!-- RIGHT COLUMN: Radar Map, Communities, Stewards & Opportunities    -->
+        <!-- ================================================================= -->
+        <aside class="hub-col space-y-4">
+            
+            <!-- Neighbourhood Radar Map Widget (Free Leaflet + OpenStreetMap/Carto) -->
+            <div class="frost-surface-layer rounded-3xl p-4 space-y-3">
+                <div class="flex items-center justify-between text-xs">
+                    <span class="text-sm font-bold text-zinc-900 dark:text-zinc-100">Neighbourhood radar</span>
+                    <span class="highlight-yellow inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                        Live map
+                    </span>
+                </div>
+
+                <!-- Live Map Canvas -->
+                <div id="radar-map-canvas" class="w-full h-48 rounded-2xl border border-zinc-200/80 dark:border-white/[0.08] overflow-hidden shadow-xs"></div>
+
+                <div class="flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400 pt-0.5">
+                    <div class="flex items-center gap-3">
+                        <span class="inline-flex items-center gap-1.5 font-medium">
+                            <span class="w-2.5 h-2.5 rounded-full bg-[#0094FC] ring-2 ring-[#0094FC]/25"></span> Challenge
+                        </span>
+                        <span class="inline-flex items-center gap-1.5 font-medium">
+                            <span class="w-2.5 h-2.5 rounded-full bg-[#FFD426] ring-2 ring-[#FFD426]/30"></span> Report
+                        </span>
+                    </div>
+                    <span class="text-[11px] opacity-75">Click pin for details</span>
+                </div>
+            </div>
+
+            <!-- Civic Communities -->
+            {% if featured_communities %}
+                <div class="frost-surface-layer rounded-3xl p-4 space-y-3">
+                    <div class="flex items-center justify-between text-xs">
+                        <span class="text-sm font-bold text-zinc-900 dark:text-zinc-100">Civic communities</span>
+                        <a href="{% url 'social:communities_list' %}" class="text-xs font-bold text-[#0094FC] hover:text-[#006CE6] transition-colors">All &rarr;</a>
+                    </div>
+                    <div class="space-y-2">
+                        {% for comm in featured_communities %}
+                            <a href="{% url 'social:community_detail' slug=comm.slug %}" class="group block p-3 rounded-2xl bg-zinc-50/90 dark:bg-white/[0.03] border border-zinc-200/70 dark:border-white/[0.06] hover:border-[#009FFD]/40 hover:bg-[#F0F9FF]/60 dark:hover:bg-[#009FFD]/10 transition-all">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-xs font-bold text-zinc-900 dark:text-zinc-50 group-hover:text-[#006CE6] dark:group-hover:text-[#7DD3FC] truncate transition-colors">{{ comm.name }}</span>
+                                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#E0F2FE] text-[#0369A1] dark:bg-[#009FFD]/20 dark:text-[#7DD3FC] tabular-nums shrink-0">{{ comm.member_count }}</span>
+                                </div>
+                                <p class="text-[11px] text-zinc-500 dark:text-zinc-400 line-clamp-1 mt-1">{{ comm.description }}</p>
+                            </a>
+                        {% endfor %}
+                    </div>
+                </div>
+            {% endif %}
+
+            <!-- Community Stewards & Leaders -->
+            <div class="frost-surface-layer rounded-3xl p-4 space-y-3">
+                <div class="flex items-center justify-between text-xs">
+                    <span class="text-sm font-bold text-zinc-900 dark:text-zinc-100">Community stewards</span>
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">Verified</span>
+                </div>
+
+                <div class="space-y-2.5">
+                    {% for steward in active_stewards %}
+                        <div class="flex items-center justify-between gap-3 text-xs p-1.5 -mx-1.5 rounded-2xl hover:bg-zinc-100/70 dark:hover:bg-white/[0.04] transition-colors">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <span class="w-9 h-9 rounded-full overflow-hidden bg-[#E0F2FE] dark:bg-[#0C4A6E] text-[#0369A1] dark:text-[#E0F2FE] font-bold flex items-center justify-center text-xs shrink-0 ring-2 ring-[#009FFD]/25">
+                                    {% if steward.get_avatar_url %}
+                                        <img src="{{ steward.get_avatar_url }}" alt="{{ steward.get_public_name }}" class="w-full h-full object-cover" loading="lazy">
+                                    {% else %}
+                                        {{ steward.get_public_name|slice:":1"|upper }}
+                                    {% endif %}
+                                </span>
+                                <div class="min-w-0">
+                                    <a href="{% url 'accounts:member_detail' user_id=steward.id %}" class="flex items-center gap-1 group">
+                                        <span class="font-bold text-zinc-950 dark:text-zinc-50 truncate text-xs group-hover:text-[#0094FC] transition-colors">{{ steward.get_public_name }}</span>
+                                        <span class="hgi-inline w-3.5 h-3.5 text-[#0094FC] shrink-0">{% hgi_stroke name="user-check-01" size="13" color="currentColor" stroke_width="2" %}</span>
+                                    </a>
+                                    <span class="text-[11px] text-zinc-400 truncate block">
+                                        {% if steward.is_moderator %}Moderator{% elif steward.is_staff %}Civic Lead{% else %}Contributor{% endif %}
+                                    </span>
+                                </div>
+                            </div>
+                            <a href="{% url 'accounts:member_detail' user_id=steward.id %}" class="px-3 py-1 rounded-full text-[11px] font-bold bg-[#E0F2FE] text-[#0369A1] hover:bg-[#0094FC] hover:text-white dark:bg-[#009FFD]/15 dark:text-[#7DD3FC] dark:hover:bg-[#0094FC] dark:hover:text-white transition-all shrink-0">
+                                Connect
+                            </a>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- Opportunities Needing Community Skills -->
+            <div class="frost-surface-layer rounded-3xl p-4 space-y-3">
+                <div class="flex items-center justify-between text-xs">
+                    <span class="text-sm font-bold text-zinc-900 dark:text-zinc-100">Skill opportunities</span>
+                    <a href="{% url 'challenges:explore' %}" class="text-xs font-bold text-[#0094FC] hover:text-[#006CE6] transition-colors">All &rarr;</a>
+                </div>
+
+                <div class="space-y-2.5">
+                    {% for need in open_needs %}
+                        <div class="p-3.5 rounded-2xl bg-zinc-50/90 dark:bg-white/[0.03] border border-zinc-200/70 dark:border-white/[0.06] text-xs space-y-2">
+                            <div class="flex items-start justify-between gap-2">
+                                <span class="font-bold text-zinc-950 dark:text-zinc-50 leading-snug">{{ need.title }}</span>
+                                <span class="highlight-yellow px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 whitespace-nowrap">{{ need.commitment|default:"Flexible" }}</span>
+                            </div>
+                            <p class="text-[11px] text-zinc-500 dark:text-zinc-400 line-clamp-1">{{ need.challenge.title }}</p>
+                            <div class="pt-0.5">
+                                <a href="{% url 'challenges:challenge_detail' slug=need.challenge.slug %}" class="btn-warm inline-flex items-center gap-1 px-3 py-1 text-[11px] font-bold">
+                                    Offer skill &rarr;
+                                </a>
+                            </div>
+                        </div>
+                    {% empty %}
+                        <p class="text-xs text-zinc-400 italic py-2">No open volunteer roles in this locality.</p>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- Active Teams Spotlight -->
+            <div class="frost-surface-layer rounded-3xl p-4 space-y-3">
+                <div class="flex items-center justify-between text-xs">
+                    <span class="text-sm font-bold text-zinc-900 dark:text-zinc-100">Active teams</span>
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#E0F2FE] text-[#0369A1] dark:bg-[#009FFD]/20 dark:text-[#7DD3FC]">{{ active_teams|length }}</span>
+                </div>
+                <div class="space-y-2">
+                    {% for team in active_teams %}
+                        <div class="p-3.5 rounded-2xl bg-zinc-50/90 dark:bg-white/[0.03] border border-zinc-200/70 dark:border-white/[0.06] text-xs flex items-center justify-between gap-3">
+                            <div class="min-w-0">
+                                <span class="font-bold text-zinc-950 dark:text-zinc-50 block truncate">{{ team.name }}</span>
+                                <span class="text-[11px] text-zinc-500 dark:text-zinc-400">{{ team.active_members_count }}/{{ team.capacity }} members &middot; {{ team.get_status_display }}</span>
+                            </div>
+                            <a href="{% url 'collaboration:team_workspace' ref=team.public_reference %}" class="px-3 py-1 rounded-full text-[11px] font-bold bg-white dark:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-700 text-zinc-800 dark:text-zinc-200 hover:border-[#0094FC] hover:text-[#0094FC] transition-colors shrink-0 shadow-2xs">
+                                Workspace
+                            </a>
+                        </div>
+                    {% empty %}
+                        <p class="text-xs text-zinc-400 italic py-2">No teams active yet.</p>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- Emergency / Trust Safety Card -->
+            <div class="p-3.5 rounded-2xl bg-[#FEF9C3]/70 dark:bg-[#FFD426]/10 border border-[#FDE047]/70 dark:border-[#FFD426]/20 text-[11px] text-[#854D0E] dark:text-[#FDE047]/90 leading-relaxed flex items-start gap-2.5">
+                <span class="hgi-inline shrink-0 mt-0.5">{% hgi_stroke name="information-circle" size="15" color="currentColor" stroke_width="2" %}</span>
+                <span>Common Grounds helps coordinate local initiatives. For urgent safety or medical situations, contact local emergency services.</span>
+            </div>
+
+        </aside>
+
+    </div>
+
+</div>
+
+<!-- Initialize Neighbourhood Radar Leaflet Map -->
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const radarData = {{ radar_markers_json|safe }};
+        if (window.initNeighborhoodRadar) {
+            window.initNeighborhoodRadar('radar-map-canvas', radarData);
+        }
+    });
+</script>
+{% endblock %}

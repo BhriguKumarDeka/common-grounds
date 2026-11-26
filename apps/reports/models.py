@@ -69,6 +69,18 @@ class ProblemReport(models.Model):
         help_text="Optional geographic coordinate"
     )
     has_map_pin = models.BooleanField(default=False)
+    image = models.ImageField(
+        upload_to="reports/%Y/%m/",
+        null=True,
+        blank=True,
+        help_text="Optional photo of the issue"
+    )
+    image_url = models.URLField(blank=True, help_text="Optional external artwork/photo URL")
+
+    def get_image_url(self):
+        if self.image:
+            return self.image.url
+        return self.image_url or ""
     endorsements = models.ManyToManyField(
         settings.AUTH_USER_MODEL,
         blank=True,

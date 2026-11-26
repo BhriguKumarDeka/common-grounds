@@ -1,0 +1,21 @@
+<div id="notification-popover-list" class="space-y-1 max-h-72 overflow-y-auto">
+    {% for notif in recent_notifications %}
+        <a href="{{ notif.target_url|default:'/accounts/notifications/' }}"
+           class="flex items-start gap-2.5 p-2 rounded-lg text-xs transition-colors hover:bg-black/[0.04] dark:hover:bg-white/[0.06] {% if not notif.is_read %}bg-black/[0.025] dark:bg-white/[0.04]{% endif %}">
+            <span class="w-6 h-6 rounded-full bg-zinc-200 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 font-bold flex items-center justify-center text-[10px] shrink-0">
+                {% if notif.actor %}{{ notif.actor.get_public_name|slice:":1"|upper }}{% else %}C{% endif %}
+            </span>
+            <div class="flex-1 min-w-0">
+                <p class="text-zinc-800 dark:text-zinc-200 leading-snug">
+                    {% if notif.actor %}<strong class="font-semibold">{{ notif.actor.get_public_name }}</strong> {% endif %}{{ notif.verb }}
+                </p>
+                <span class="text-[10px] text-zinc-400 dark:text-zinc-500 tabular-nums">{{ notif.created_at|timesince }} ago</span>
+            </div>
+            {% if not notif.is_read %}
+                <span class="w-1.5 h-1.5 rounded-full bg-zinc-900 dark:bg-white mt-1.5 shrink-0"></span>
+            {% endif %}
+        </a>
+    {% empty %}
+        <p class="text-xs text-zinc-400 dark:text-zinc-500 py-6 text-center">No recent notifications.</p>
+    {% endfor %}
+</div>

@@ -4,8 +4,9 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build"
+    "dev": "vite --configLoader runner",
+    "build": "vite build --configLoader runner",
+    "watch": "vite build --watch --configLoader runner"
   },
   "dependencies": {
     "alpinejs": "^3.14.8",

@@ -1,0 +1,180 @@
+{% load hugeicons_stroke ui_tags %}
+<article class="post-card relative"
+         x-data="{ menuOpen: false, showMap: false, mapInited: false, showComments: false }">
+
+    <!-- Top Author & Compact Metadata -->
+    <div class="flex items-start justify-between gap-3 mb-2.5">
+        <div class="flex items-center gap-2.5 min-w-0">
+            <a href="{% url 'accounts:member_detail' user_id=item.author.id %}" class="w-9 h-9 rounded-full overflow-hidden bg-zinc-200 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 font-bold flex items-center justify-center text-xs shrink-0">
+                {% if item.author.get_avatar_url %}
+                    <img src="{{ item.author.get_avatar_url }}" alt="{{ item.author.get_public_name }}" class="w-full h-full object-cover" loading="lazy">
+                {% else %}
+                    {{ item.author.get_public_name|slice:":1"|upper }}
+                {% endif %}
+            </a>
+            <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                    <a href="{% url 'accounts:member_detail' user_id=item.author.id %}" class="text-xs font-bold text-zinc-950 dark:text-zinc-50 hover:underline truncate">
+                        {{ item.author.get_public_name }}
+                    </a>
+                    {% if item.community %}
+                        <span class="text-zinc-300 dark:text-zinc-600">&middot;</span>
+                        <a href="{% url 'social:community_detail' slug=item.community.slug %}" class="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 hover:underline truncate">
+                            {{ item.community.name }}
+                        </a>
+                    {% endif %}
+                    <span class="text-zinc-300 dark:text-zinc-600">&middot;</span>
+                    <span class="text-[11px] text-zinc-400 dark:text-zinc-500 tabular-nums">{{ item.created_at|short_timesince }}</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0 relative">
+            <span class="at-badge cg-badge--{{ item.post_type }}">
+                @{{ item.get_post_type_display|lower }}
+            </span>
+
+            <!-- Frosted Context Menu Trigger -->
+            <button type="button"
+                    @click="menuOpen = !menuOpen"
+                    class="w-7 h-7 rounded-lg flex items-center justify-center text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+                    aria-label="Post options">
+                <span class="hgi-inline w-4 h-4">{% hgi_stroke name="more-vertical" size="16" color="currentColor" stroke_width="1.8" %}</span>
+            </button>
+
+            <!-- Frosted Glass Popover Menu (Optical Blur-Resolve Animation) -->
+            <div x-show="menuOpen"
+                 x-cloak
+                 @click.away="menuOpen = false"
+                 x-transition:enter="anim-frost-enter"
+                 x-transition:leave="anim-frost-leave"
+                 class="frost-popover absolute right-0 top-9 w-56 p-1.5 z-30">
+                <a href="{% url 'accounts:member_detail' user_id=item.author.id %}" class="frost-menu-item">
+                    <span class="hgi-inline w-3.5 h-3.5">{% hgi_stroke name="user-add-01" size="14" color="currentColor" stroke_width="1.8" %}</span>
+                    <span>View {{ item.author.get_public_name }}</span>
+                </a>
+                {% if user.is_authenticated and not item.escalated_report %}
+                    <form action="{% url 'social:escalate_post' ref=item.public_reference %}" method="POST">
+                        {% csrf_token %}
+                        <button type="submit" class="frost-menu-item text-left">
+                            <span class="hgi-inline w-3.5 h-3.5">{% hgi_stroke name="alert-02" size="14" color="currentColor" stroke_width="1.8" %}</span>
+                            <span>Escalate to Problem Report</span>
+                        </button>
+                    </form>
+                {% endif %}
+                {% if item.has_map_pin and item.latitude and item.longitude %}
+                    <button type="button"
+                            @click="menuOpen = false; showMap = !showMap; if(showMap && !mapInited) { $nextTick(() => { window.initMiniMap($refs.miniMap, {{ item.latitude }}, {{ item.longitude }}); mapInited = true; }); }"
+                            class="frost-menu-item">
+                        <span class="hgi-inline w-3.5 h-3.5">{% hgi_stroke name="pin-location-01" size="14" color="currentColor" stroke_width="1.8" %}</span>
+                        <span x-text="showMap ? 'Hide Map Pin' : 'Inspect Location Pin'"></span>
+                    </button>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Body Content -->
+    <div class="space-y-2.5 pl-10">
+        {% if item.title %}
+            <h3 class="text-sm sm:text-[15px] font-bold text-zinc-950 dark:text-zinc-50 leading-snug headline-balance">
+                {{ item.title }}
+            </h3>
+        {% endif %}
+        <p class="text-xs sm:text-[13px] text-zinc-700 dark:text-zinc-300 leading-relaxed text-pretty">
+            {{ item.content }}
+        </p>
+
+        {% if item.get_image_url %}
+            <div class="rounded-xl overflow-hidden border border-stone-200/80 dark:border-white/[0.08] max-h-72 bg-stone-100 dark:bg-[#0e0e11]">
+                <img src="{{ item.get_image_url }}" alt="{{ item.title|default:'Community observation' }}" class="w-full h-full max-h-72 object-cover" loading="lazy">
+            </div>
+        {% endif %}
+
+        <!-- Nested Escalated Problem Report Card (Matches Reference Nested Card) -->
+        {% if item.escalated_report %}
+            <a href="{% url 'reports:report_tracking' ref=item.escalated_report.public_reference %}" class="nested-preview-card block">
+                <div class="flex items-center justify-between gap-2 text-[11px] text-stone-500 dark:text-zinc-400 mb-1">
+                    <span class="font-semibold text-[#E05A2B]">Linked civic problem report</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-stone-200 dark:bg-zinc-800 text-stone-800 dark:text-zinc-200">{{ item.escalated_report.get_status_display }}</span>
+                </div>
+                <div class="text-xs font-bold text-zinc-900 dark:text-zinc-100 truncate">
+                    {{ item.escalated_report.title }}
+                </div>
+            </a>
+        {% endif %}
+
+        <!-- Collapsible Mini Map -->
+        {% if item.has_map_pin and item.latitude and item.longitude %}
+            <div x-show="showMap" x-cloak x-transition:enter="anim-curtain-enter" class="rounded-xl overflow-hidden border border-zinc-200 dark:border-white/[0.08]">
+                <div x-ref="miniMap" class="w-full h-36"></div>
+            </div>
+        {% endif %}
+
+        <!-- Action Row -->
+        <div class="pt-2 flex items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-1.5">
+                {% include "social/partials/post_like_btn.html" with post=item count=item.likes.count %}
+
+                <button type="button"
+                        @click="showComments = !showComments"
+                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-white/[0.06] hover:text-zinc-950 dark:hover:text-zinc-100 transition-colors cursor-pointer">
+                    <span class="hgi-inline w-3.5 h-3.5">{% hgi_stroke name="bubble-chat" size="14" color="currentColor" stroke_width="1.8" %}</span>
+                    <span class="tabular-nums">{{ item.comments.count }}</span>
+                </button>
+
+                {% if item.has_map_pin and item.latitude and item.longitude %}
+                    <button type="button"
+                            @click="showMap = !showMap; if(showMap && !mapInited) { $nextTick(() => { window.initMiniMap($refs.miniMap, {{ item.latitude }}, {{ item.longitude }}); mapInited = true; }); }"
+                            class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-white/[0.06] text-[11px] font-medium cursor-pointer">
+                        <span class="hgi-inline w-3 h-3">{% hgi_stroke name="pin-location-01" size="12" color="currentColor" stroke_width="1.8" %}</span>
+                        <span x-text="showMap ? 'Hide Map' : 'Map'"></span>
+                    </button>
+                {% endif %}
+            </div>
+
+            {% if user.is_authenticated and not item.escalated_report %}
+                <form action="{% url 'social:escalate_post' ref=item.public_reference %}" method="POST">
+                    {% csrf_token %}
+                    <button type="submit" class="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 hover:text-indigo-600 dark:hover:text-indigo-300 transition-colors cursor-pointer">
+                        Report issue
+                    </button>
+                </form>
+            {% elif item.escalated_report %}
+                <a href="{% url 'reports:report_tracking' ref=item.escalated_report.public_reference %}" class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-300 hover:underline">
+                    View report
+                </a>
+            {% endif %}
+        </div>
+
+        <!-- Inline Comments & Quick Reply Bar (Reference-inspired) -->
+        <div x-show="showComments" x-cloak class="pt-2 border-t border-zinc-100 dark:border-white/[0.06] space-y-2">
+            <div id="post-comments-{{ item.public_reference }}" class="divide-y divide-zinc-100 dark:divide-white/[0.05]">
+                {% for comment in item.comments.all|slice:":4" %}
+                    {% include "social/partials/post_comment_item.html" with comment=comment post=item %}
+                {% endfor %}
+            </div>
+
+            {% if user.is_authenticated %}
+                <form hx-post="{% url 'social:add_post_comment' ref=item.public_reference %}"
+                      hx-target="#post-comments-{{ item.public_reference }}"
+                      hx-swap="beforeend"
+                      @htmx:after-request="$el.reset()"
+                      class="flex items-center gap-2 pt-1">
+                    {% csrf_token %}
+                    <span class="w-6 h-6 rounded-full bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 font-bold flex items-center justify-center text-[10px] shrink-0">
+                        {{ user.get_public_name|slice:":1"|upper }}
+                    </span>
+                    <input type="text"
+                           name="content"
+                           required
+                           placeholder="Write a comment or field observation..."
+                           class="flex-1 bg-zinc-50 dark:bg-white/[0.04] border border-zinc-200 dark:border-white/[0.08] rounded-lg px-3 py-1.5 text-xs text-zinc-900 dark:text-zinc-100 outline-none focus:border-zinc-400 dark:focus:border-white/25 transition-colors">
+                    <button type="submit" class="px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 hover:opacity-90 transition-opacity cursor-pointer">
+                        Send
+                    </button>
+                </form>
+            {% endif %}
+        </div>
+    </div>
+</article>

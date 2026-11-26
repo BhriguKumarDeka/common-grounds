@@ -1,45 +1,40 @@
 {% extends "base.html" %}
+{% load hugeicons_stroke %}
 
 {% block title %}My Problem Reports — Common Grounds{% endblock %}
 
 {% block content %}
-<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
-    <div class="flex items-center justify-between">
+<div class="page-shell py-6 space-y-6">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-200 dark:border-zinc-800 pb-4">
         <div>
-            <h1 class="text-2xl sm:text-3xl font-bold text-neutral-950 font-display">My Submitted Reports</h1>
-            <p class="text-xs sm:text-sm text-neutral-600 mt-1">Track review status, moderator clarifications, and linked challenges.</p>
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-zinc-950 dark:text-zinc-50 font-display mt-0.5">My Submitted Reports</h1>
+            <p class="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-1">Track review status, moderator clarifications, and linked challenges.</p>
         </div>
-        <a href="{% url 'reports:report_wizard' %}" class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm">
+        <a href="{% url 'reports:report_wizard' %}" class="btn-warm inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold">
             + New Report
         </a>
     </div>
 
-    <div class="bg-white rounded-2xl border border-neutral-200 divide-y divide-neutral-100 shadow-sm overflow-hidden">
+    <div class="frost-surface-layer rounded-3xl divide-y divide-zinc-200/70 dark:divide-white/[0.06] shadow-xs overflow-hidden">
         {% for report in reports %}
-            <div class="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-neutral-50/50 transition-colors">
-                <div class="space-y-1">
-                    <div class="flex items-center gap-2">
-                        <span class="text-xs font-mono font-medium text-neutral-400">#{{ report.public_reference|stringformat:".8s" }}</span>
-                        <span class="px-2 py-0.5 rounded text-[11px] font-bold
-                            {% if report.status == 'accepted' %} bg-emerald-100 text-emerald-800
-                            {% elif report.status == 'needs_information' %} bg-rose-100 text-rose-800 animate-pulse
-                            {% elif report.status == 'under_review' %} bg-amber-100 text-amber-800
-                            {% else %} bg-neutral-200 text-neutral-700 {% endif %}">
-                            {{ report.get_status_display }}
-                        </span>
-                        <span class="text-xs text-neutral-500 font-medium">{{ report.category.name }} &middot; {{ report.locality.name }}</span>
+            <div class="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 transition-colors">
+                <div class="space-y-1.5">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        {% include "reports/partials/status_icon.html" with status=report.status status_label=report.get_status_display %}
+                        <span class="text-xs text-zinc-500 dark:text-zinc-400 font-medium">{{ report.category.name }} · {{ report.locality.name }}</span>
                     </div>
-                    <h3 class="text-base font-bold text-neutral-900 font-display">{{ report.title }}</h3>
-                    <p class="text-xs text-neutral-500">Submitted {{ report.submitted_at|timesince }} ago</p>
+                    <h3 class="text-base font-bold text-zinc-950 dark:text-zinc-50 font-display">{{ report.title }}</h3>
+                    <p class="text-xs text-zinc-500 dark:text-zinc-400">Submitted {{ report.submitted_at|timesince }} ago</p>
                 </div>
                 <div>
-                    <a href="{% url 'reports:report_tracking' ref=report.public_reference %}" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold text-neutral-800 bg-neutral-100 hover:bg-neutral-200 transition-colors">
-                        Track & Clarify &rarr;
+                    <a href="{% url 'reports:report_tracking' ref=report.public_reference %}" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold text-zinc-900 dark:text-zinc-100 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 border border-zinc-200 dark:border-zinc-700 transition-colors">
+                        <span>Track & Clarify</span>
+                        <span class="text-xs">&rarr;</span>
                     </a>
                 </div>
             </div>
         {% empty %}
-            <div class="p-12 text-center text-neutral-500 text-sm">
+            <div class="p-12 text-center text-zinc-400 dark:text-zinc-500 text-xs italic">
                 You haven't submitted any problem reports yet.
             </div>
         {% endfor %}

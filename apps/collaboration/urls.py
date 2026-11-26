@@ -10,4 +10,11 @@ urlpatterns = [
     path("teams/<uuid:ref>/tasks/create/", views.create_task_view, name="create_task"),
     path("memberships/<int:membership_id>/<str:action>/", views.manage_membership_htmx, name="manage_membership"),
     path("tasks/<int:task_id>/status/", views.update_task_status_htmx, name="update_task_status"),
+    
+    # Community Forum & Discussions
+    path("discussions/", views.forum_index_view, name="forum_index"),
+    path("discussions/create/", views.create_thread_view, name="create_thread"),
+    path("discussions/<int:thread_id>/", views.thread_detail_view, name="thread_detail"),
+    path("discussions/<int:thread_id>/comment/", views.post_comment_htmx, name="post_comment"),
+    path("comments/<int:comment_id>/upvote/", views.upvote_comment_htmx, name="upvote_comment"),
 ]

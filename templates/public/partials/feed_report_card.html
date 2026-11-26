@@ -1,94 +1,111 @@
-<article class="fog-surface fog-card rounded-2xl p-5 space-y-3.5" x-data="{ showMap: false, mapInited: false }">
-    <!-- Card Header -->
-    <div class="flex items-center justify-between gap-3 text-xs">
-        <div class="flex items-center gap-2.5">
-            <span class="w-8 h-8 rounded-full bg-gradient-to-tr from-amber-500 to-amber-400 text-white font-bold flex items-center justify-center text-xs shadow-sm">
-                {{ item.get_attribution|slice:":1"|upper }}
+{% load hugeicons_stroke ui_tags %}
+<article class="post-card" x-data="{ showTracking: false, showDiscussion: false, showMap: false, mapInited: false }">
+    <div class="post-card-head">
+        <div class="post-tags">
+            <span class="post-category" style="--domain-hue: {{ item.category.slug|domain_hue }}">{{ item.category.name }}</span>
+            <span class="cg-badge status-{{ item.status }}">
+                {% if item.status == 'submitted' %}
+                    <span class="hgi-inline">{% hgi_stroke name="time-01" size="14" color="currentColor" stroke_width="2" %}</span>
+                    <span>Needs review</span>
+                {% elif item.status == 'under_review' %}
+                    <span class="hgi-inline">{% hgi_stroke name="search-01" size="14" color="currentColor" stroke_width="2" %}</span>
+                    <span>Reviewing</span>
+                {% elif item.status == 'accepted' or item.status == 'linked' %}
+                    <span class="hgi-inline">{% hgi_stroke name="checkmark-badge-01" size="14" color="currentColor" stroke_width="2" %}</span>
+                    <span>Ready</span>
+                {% else %}
+                    <span class="hgi-inline">{% hgi_stroke name="alert-02" size="14" color="currentColor" stroke_width="2" %}</span>
+                    <span>{{ item.get_status_display }}</span>
+                {% endif %}
             </span>
-            <div>
-                <div class="flex items-center gap-1.5 flex-wrap">
-                    <span class="font-bold text-neutral-900 dark:text-neutral-100">{{ item.get_attribution }}</span>
-                    <span class="text-neutral-400 dark:text-neutral-500 text-[11px]">&middot; {{ item.submitted_at|timesince }} ago</span>
-                </div>
-                <div class="flex items-center gap-1.5 mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400">
-                    <span class="font-medium text-amber-600 dark:text-amber-400">Observation</span>
-                    <span>&middot;</span>
-                    <span>{{ item.locality.name }}</span>
-                </div>
-            </div>
         </div>
+        <time class="post-time tabular-nums" datetime="{{ item.submitted_at|date:'c' }}">{{ item.submitted_at|short_timesince }}</time>
+    </div>
 
-        <div class="flex items-center gap-2">
-            <span class="pill-badge bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/40">
-                {{ item.category.name }}
-            </span>
-            <span class="pill-badge bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">
-                {{ item.get_status_display }}
-            </span>
+    <div class="post-author"><span class="avatar-bubble avatar-bubble--report overflow-hidden">{% if item.submitted_by.get_avatar_url %}<img src="{{ item.submitted_by.get_avatar_url }}" alt="{{ item.get_attribution }}" class="w-full h-full object-cover" loading="lazy">{% else %}{{ item.get_attribution|slice:":1"|upper }}{% endif %}</span><a href="{% url 'accounts:member_detail' user_id=item.submitted_by.id %}" class="post-author-name hover:underline">{{ item.get_attribution }}</a><span class="post-author-handle">{{ item.locality.name }}</span></div>
+
+    <div class="post-copy-block">
+        <h2 class="post-title">
+            <a href="{% url 'reports:report_tracking' ref=item.public_reference %}">{{ item.title }}</a>
+        </h2>
+        <div x-data="{ expanded: false }">
+            <p class="post-copy" :class="expanded ? '' : 'line-clamp-4'">{{ item.description }}</p>
+            {% if item.description|length > 280 %}
+                <button type="button" @click="expanded = !expanded" class="post-read-toggle" x-text="expanded ? 'Show less' : 'Read more'"></button>
+            {% endif %}
         </div>
     </div>
 
-    <!-- Body Content -->
-    <div class="space-y-1.5">
-        <h3 class="text-[15px] font-bold text-neutral-950 dark:text-neutral-50 leading-snug">
-            <a href="{% url 'reports:report_tracking' ref=item.public_reference %}" class="hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors">
-                {{ item.title }}
-            </a>
-        </h3>
-        <p class="text-xs text-neutral-600 dark:text-neutral-300 leading-relaxed">
-            {{ item.description }}
-        </p>
-    </div>
-
-    <!-- Context Metadata (Affected & Landmark) -->
-    <div class="flex items-center gap-3 text-[11px] text-neutral-500 dark:text-neutral-400 flex-wrap pt-0.5">
-        {% if item.affected_group %}
-            <span class="inline-flex items-center gap-1">
-                <span class="opacity-60">Affects:</span>
-                <strong class="font-medium text-neutral-700 dark:text-neutral-300">{{ item.affected_group }}</strong>
-            </span>
-        {% endif %}
-        {% if item.approximate_location %}
-            <span class="inline-flex items-center gap-1">
-                <span class="opacity-60">Landmark:</span>
-                <span class="text-neutral-700 dark:text-neutral-300">{{ item.approximate_location }}</span>
-            </span>
-        {% endif %}
-    </div>
-
-    <!-- Optional Interactive Map Pin Preview -->
-    {% if item.has_map_pin and item.latitude and item.longitude %}
-        <div class="pt-1">
-            <button type="button" 
-                    @click="showMap = !showMap; if(showMap && !mapInited) { $nextTick(() => { window.initMiniMap($refs.miniMap, {{ item.latitude }}, {{ item.longitude }}); mapInited = true; }); }" 
-                    class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path></svg>
-                <span x-text="showMap ? 'Hide Pinned Location' : 'View Pinned Location (Map)'"></span>
-            </button>
-
-            <div x-show="showMap" x-collapse x-cloak class="mt-2.5 rounded-xl overflow-hidden border border-black/[0.08] dark:border-white/[0.08] shadow-sm">
-                <div x-ref="miniMap" class="w-full h-36"></div>
-                <div class="px-3 py-1.5 bg-neutral-50/90 dark:bg-neutral-900/90 text-[10px] text-neutral-500 dark:text-neutral-400 flex justify-between items-center">
-                    <span>Coordinates: {{ item.latitude|floatformat:4 }}, {{ item.longitude|floatformat:4 }}</span>
-                    <span class="font-medium text-emerald-600 dark:text-emerald-400">OpenStreetMap &middot; Carto</span>
-                </div>
-            </div>
-        </div>
+    {% if item.get_image_url %}
+        <a class="post-photo" href="{{ item.get_image_url }}" target="_blank" rel="noopener" aria-label="Open attached photo">
+            <img src="{{ item.get_image_url }}" alt="Photo attached to this community post" loading="lazy">
+        </a>
     {% endif %}
 
-    <!-- Card Action Bar -->
-    <div class="pt-2.5 border-t border-black/[0.04] dark:border-white/[0.06] flex items-center justify-between text-xs">
-        <div class="flex items-center gap-2">
-            {% include "reports/partials/endorse_button.html" with report=item count=item.endorsements.count %}
-            
-            <a href="{% url 'reports:report_tracking' ref=item.public_reference %}" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-neutral-500 dark:text-neutral-400 hover:text-neutral-800 dark:hover:text-neutral-200 hover:bg-neutral-100/60 dark:hover:bg-neutral-800/60 transition-colors font-medium">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"></path></svg>
-                <span>Track & Clarify</span>
-            </a>
-        </div>
-
-        <span class="text-[11px] font-mono text-neutral-400 dark:text-neutral-500">
-            #{{ item.public_reference|stringformat:".8s" }}
-        </span>
+    <div class="post-context">
+        <span>{% hgi_stroke name="pin-location-01" size="16" color="currentColor" stroke_width="1.8" %}</span>
+        <span>{% if item.approximate_location %}{{ item.approximate_location }} · {% endif %}{{ item.locality.name }}</span>
     </div>
+
+    <div class="post-actions">
+        <div class="post-action-group">
+            {% include "reports/partials/endorse_button.html" with report=item count=item.endorsements.count %}
+
+            <button type="button" class="post-action" @click="showTracking = !showTracking" :aria-expanded="showTracking">
+                {% hgi_stroke name="time-01" size="18" color="currentColor" stroke_width="1.8" %}
+                <span>Track status</span>
+            </button>
+
+            <button type="button" class="post-action" @click="showDiscussion = !showDiscussion" :aria-expanded="showDiscussion">
+                {% hgi_stroke name="bubble-chat" size="18" color="currentColor" stroke_width="1.8" %}
+                <span>Discuss</span>
+                <span class="post-action-count">{{ item.discussions.count }}</span>
+            </button>
+
+            {% if item.has_map_pin and item.latitude and item.longitude %}
+                <button type="button" class="post-action" @click="showMap = !showMap; if (showMap && !mapInited) { $nextTick(() => { window.initMiniMap($refs.miniMap, {{ item.latitude }}, {{ item.longitude }}); mapInited = true; }); }">
+                    {% hgi_stroke name="map-pinpoint-01" size="18" color="currentColor" stroke_width="1.8" %}
+                    <span>Map</span>
+                </button>
+            {% endif %}
+        </div>
+    </div>
+
+    <section x-show="showTracking" x-transition x-cloak class="post-detail-panel" aria-label="Report status">
+        <div class="post-panel-heading">
+            <span class="post-status status-{{ item.status }}"><span class="status-dot"></span>{{ item.get_status_display }}</span>
+            <span class="post-time">Submitted {{ item.submitted_at|date:"M j, Y" }}</span>
+        </div>
+        <div class="status-track" aria-hidden="true">
+            <span class="status-track-step is-complete"></span>
+            <span class="status-track-line {% if item.status != 'submitted' %}is-complete{% endif %}"></span>
+            <span class="status-track-step {% if item.status != 'submitted' %}is-current{% endif %}"></span>
+            <span class="status-track-line {% if item.status == 'accepted' or item.status == 'linked' or item.status == 'declined' %}is-complete{% endif %}"></span>
+            <span class="status-track-step {% if item.status == 'accepted' or item.status == 'linked' or item.status == 'declined' %}is-current{% endif %}"></span>
+        </div>
+        <div class="status-track-labels"><span>Submitted</span><span>Review</span><span>Outcome</span></div>
+        {% if item.reviewed_at %}<p class="post-panel-note">Last updated {{ item.reviewed_at|timesince }} ago</p>{% endif %}
+        <a href="{% url 'reports:report_tracking' ref=item.public_reference %}" class="post-panel-link">Open full status details <span aria-hidden="true">→</span></a>
+    </section>
+
+    <section x-show="showDiscussion" x-transition x-cloak class="post-detail-panel" aria-label="Discussions for this post">
+        {% for thread in item.discussions.all %}
+            <a href="{% url 'collaboration:thread_detail' thread_id=thread.id %}" class="discussion-row">
+                <span class="discussion-title">{{ thread.title }}</span>
+                <span class="discussion-replies">{{ thread.comments.count }} replies</span>
+            </a>
+        {% empty %}
+            <p class="post-panel-note">No discussion yet. Start one to gather ideas around this post.</p>
+        {% endfor %}
+        <div class="discussion-footer">
+            <a href="{% url 'collaboration:forum_index' %}?report={{ item.id }}" class="post-panel-link">Open in forum</a>
+            <a href="{% url 'collaboration:forum_index' %}?report={{ item.id }}&amp;create=1" class="post-panel-link">Start a discussion <span aria-hidden="true">→</span></a>
+        </div>
+    </section>
+
+    {% if item.has_map_pin and item.latitude and item.longitude %}
+        <div x-show="showMap" x-transition x-cloak class="post-map-panel">
+            <div x-ref="miniMap" class="w-full h-44"></div>
+        </div>
+    {% endif %}
 </article>

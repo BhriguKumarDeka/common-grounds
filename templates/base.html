@@ -1,28 +1,30 @@
+{% load hugeicons_stroke %}
 {% load static django_vite %}
 <!DOCTYPE html>
-<html lang="en" class="h-full bg-[#f8f9fb] text-neutral-900 dark:bg-[#0c0d12] dark:text-neutral-100 antialiased selection:bg-emerald-500 selection:text-white">
+<html lang="en" class="h-full bg-[#FAFAFA] text-zinc-900 dark:bg-[#0B0B0D] dark:text-zinc-100 antialiased selection:bg-[#009FFD] selection:text-white">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/png" href="{% static 'dist/assets/commongroundslogo.png' %}">
     <title>{% block title %}Common Grounds — Local Civic Problem-Solving{% endblock %}</title>
     
-    <!-- Prevent theme flash -->
+    <!-- Prevent theme flash & Config -->
     <script>
-        if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-            document.documentElement.classList.add('dark');
-        } else {
-            document.documentElement.classList.remove('dark');
-        }
+        window.CARTO_API_KEY = "{{ CARTO_API_KEY|default:''|escapejs }}";
+        (function() {
+            var isDark = localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches);
+            document.documentElement.classList.toggle('dark', isDark);
+            document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+        })();
     </script>
 
-    <!-- View Transitions API & HTMX Global Configuration -->
-    <meta name="view-transition" content="same-origin">
-    <meta name="htmx-config" content='{"globalViewTransitions": true, "scrollBehavior": "smooth"}'>
+    <!-- HTMX Global Configuration -->
+    <meta name="htmx-config" content='{"globalViewTransitions": false, "scrollBehavior": "smooth"}'>
 
-    <!-- Fonts -->
+    <!-- Fonts: Quicksand -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@300..700&display=swap" rel="stylesheet">
 
     <!-- Leaflet CSS -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -33,170 +35,188 @@
 
     {% block extra_head %}{% endblock %}
 </head>
-<body class="min-h-full flex flex-col justify-between" x-data="{ mobileMenuOpen: false }">
+<body class="min-h-screen" x-data="{ notifOpen: false, settingsOpen: false }" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}'>
+    {% block app_rail %}
+    <aside class="app-rail" aria-label="Main navigation">
+        <a href="{% url 'public:landing' %}" class="rail-link rail-brand group" aria-label="Common Grounds home">
+            <img src="{% static 'dist/assets/commongroundslogo.png' %}" alt="Common Grounds" class="w-9 h-9 rounded-xl object-cover shadow-xs">
+            <span class="rail-tooltip">Common Grounds</span>
+        </a>
 
-    <!-- Primary Top Navigation Bar -->
-    <header class="sticky top-0 z-40 bg-white/75 dark:bg-[#0c0d12]/75 backdrop-blur-xl border-b border-black/[0.05] dark:border-white/[0.06] transition-colors">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex items-center justify-between h-14">
-                
-                <!-- Logo & Brand -->
-                <div class="flex items-center space-x-3">
-                    <a href="{% url 'public:landing' %}" class="flex items-center gap-2.5 group">
-                        <span class="w-8 h-8 rounded-xl bg-gradient-to-tr from-emerald-600 via-teal-500 to-emerald-400 text-white flex items-center justify-center font-bold font-display shadow-sm group-hover:scale-105 transition-transform text-xs">
-                            CG
-                        </span>
-                        <span class="text-base font-bold tracking-tight text-neutral-900 dark:text-neutral-50 font-display group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
-                            Common Grounds
-                        </span>
-                    </a>
-                </div>
+        <nav class="rail-nav" aria-label="Community">
+            <a href="{% url 'public:feed' %}" class="rail-link group {% if request.resolver_match.url_name == 'feed' %}is-active{% endif %}" aria-label="Community feed">
+                <span class="hgi-inline rail-icon">{% hgi_stroke name="home-01" size="22" color="currentColor" stroke_width="1.8" %}</span>
+                <span class="rail-tooltip">Community feed</span>
+            </a>
+            <a href="{% url 'challenges:explore' %}" class="rail-link group {% if request.resolver_match.namespace == 'challenges' %}is-active{% endif %}" aria-label="Challenges">
+                <span class="hgi-inline rail-icon">{% hgi_stroke name="idea-01" size="22" color="currentColor" stroke_width="1.8" %}</span>
+                <span class="rail-tooltip">Challenges</span>
+            </a>
+            <a href="{% url 'collaboration:forum_index' %}" class="rail-link group {% if request.resolver_match.namespace == 'collaboration' and request.resolver_match.url_name == 'forum_index' or request.resolver_match.url_name == 'thread_detail' %}is-active{% endif %}" aria-label="Community forum">
+                <span class="hgi-inline rail-icon">{% hgi_stroke name="bubble-chat" size="22" color="currentColor" stroke_width="1.8" %}</span>
+                <span class="rail-tooltip">Community forum</span>
+            </a>
+            <a href="{% url 'social:communities_list' %}" class="rail-link group {% if request.resolver_match.namespace == 'social' %}is-active{% endif %}" aria-label="Communities">
+                <span class="hgi-inline rail-icon">{% hgi_stroke name="user-group" size="22" color="currentColor" stroke_width="1.8" %}</span>
+                <span class="rail-tooltip">Communities</span>
+            </a>
+            <a href="{% url 'accounts:discover_people' %}" class="rail-link group {% if request.resolver_match.url_name == 'discover_people' %}is-active{% endif %}" aria-label="Discover people">
+                <span class="hgi-inline rail-icon">{% hgi_stroke name="search-01" size="22" color="currentColor" stroke_width="1.8" %}</span>
+                <span class="rail-tooltip">Discover people</span>
+            </a>
 
-                <!-- Desktop Center Navigation -->
-                <nav class="hidden md:flex items-center space-x-6 text-xs font-semibold text-neutral-600 dark:text-neutral-400">
-                    <a href="{% url 'public:landing' %}" class="hover:text-neutral-900 dark:hover:text-neutral-100 transition-colors">Community Feed</a>
-                    <a href="{% url 'challenges:explore' %}" class="hover:text-neutral-900 dark:hover:text-neutral-100 transition-colors">Challenges</a>
-                    <a href="{% url 'public:how_it_works' %}" class="hover:text-neutral-900 dark:hover:text-neutral-100 transition-colors">How It Works</a>
-                    <a href="{% url 'public:guidelines' %}" class="hover:text-neutral-900 dark:hover:text-neutral-100 transition-colors">Guidelines</a>
-                    
-                    {% if user.is_authenticated %}
-                        <a href="{% url 'accounts:home' %}" class="hover:text-emerald-600 dark:hover:text-emerald-400 font-bold transition-colors">My Work</a>
-                        {% if user.is_staff or user.is_moderator %}
-                            <a href="{% url 'moderation:queue' %}" class="text-amber-600 dark:text-amber-400 font-bold flex items-center gap-1.5 transition-colors">
-                                <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span> Moderation
-                            </a>
-                        {% endif %}
-                    {% endif %}
-                </nav>
+            <div class="w-6 h-px bg-zinc-200/80 dark:bg-white/[0.08] my-1"></div>
 
-                <!-- Actions: Theme Switcher & Auth -->
-                <div class="flex items-center space-x-3">
-                    
-                    <!-- Dark/Light Mode Toggle Button -->
-                    <button type="button" 
-                            @click="window.themeManager.toggle()" 
-                            class="p-2 rounded-xl text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 hover:bg-black/[0.04] dark:hover:bg-white/[0.05] transition-colors" 
-                            title="Toggle theme">
-                        <!-- Sun Icon (shown in dark mode) -->
-                        <svg class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path>
-                        </svg>
-                        <!-- Moon Icon (shown in light mode) -->
-                        <svg class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>
-                        </svg>
-                    </button>
+            <a href="{% url 'reports:report_wizard' %}" class="rail-link group !bg-[#E0F2FE] !text-[#0284C7] hover:!bg-[#0094FC] hover:!text-white dark:!bg-[#009FFD]/20 dark:!text-[#7DD3FC] dark:hover:!bg-[#0094FC] dark:hover:!text-white" aria-label="Share a problem">
+                <span class="hgi-inline rail-icon">{% hgi_stroke name="add-circle" size="22" color="currentColor" stroke_width="2" %}</span>
+                <span class="rail-tooltip">Share a problem</span>
+            </a>
+        </nav>
 
-                    <!-- Persistent Share a Problem Button -->
-                    <a href="{% url 'reports:report_wizard' %}" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm hover:shadow transition-all">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path>
-                        </svg>
-                        Share Problem
-                    </a>
-
-                    {% if user.is_authenticated %}
-                        <!-- User Profile Menu -->
-                        <div class="relative" x-data="{ open: false }">
-                            <button @click="open = !open" class="flex items-center gap-2 text-xs font-medium text-neutral-700 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-neutral-100 focus:outline-none">
-                                <span class="w-7 h-7 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 flex items-center justify-center font-bold text-xs uppercase border border-emerald-200 dark:border-emerald-800/40">
-                                    {{ user.get_public_name|slice:":1" }}
-                                </span>
-                                <span class="hidden md:inline max-w-[100px] truncate">{{ user.get_public_name }}</span>
-                            </button>
-                            <div x-show="open" @click.away="open = false" x-transition class="absolute right-0 mt-2 w-48 fog-surface rounded-2xl shadow-xl py-1 z-50">
-                                <div class="px-4 py-2 border-b border-black/[0.04] dark:border-white/[0.06]">
-                                    <p class="text-xs font-bold text-neutral-900 dark:text-neutral-100 truncate">{{ user.get_public_name }}</p>
-                                    <p class="text-[10px] text-neutral-500 dark:text-neutral-400 truncate">{{ user.email }}</p>
-                                </div>
-                                <a href="{% url 'accounts:home' %}" class="block px-4 py-2 text-xs text-neutral-700 dark:text-neutral-300 hover:bg-black/[0.04] dark:hover:bg-white/[0.05]">My Work & Tasks</a>
-                                <a href="{% url 'accounts:profile' %}" class="block px-4 py-2 text-xs text-neutral-700 dark:text-neutral-300 hover:bg-black/[0.04] dark:hover:bg-white/[0.05]">Profile & Skills</a>
-                                <a href="{% url 'reports:my_reports' %}" class="block px-4 py-2 text-xs text-neutral-700 dark:text-neutral-300 hover:bg-black/[0.04] dark:hover:bg-white/[0.05]">My Reports</a>
-                                <div class="border-t border-black/[0.04] dark:border-white/[0.06] my-1"></div>
-                                <a href="{% url 'accounts:logout' %}" class="block px-4 py-2 text-xs text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 font-medium">Sign out</a>
-                            </div>
-                        </div>
-                    {% else %}
-                        <a href="{% url 'accounts:login' %}" class="text-xs font-semibold text-neutral-700 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-neutral-100">Sign in</a>
-                        <a href="{% url 'accounts:signup' %}" class="px-3 py-1.5 rounded-xl text-xs font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border border-emerald-200/60 dark:border-emerald-800/40 transition-colors">Join</a>
-                    {% endif %}
-
-                    <!-- Mobile Hamburger Button -->
-                    <button @click="mobileMenuOpen = !mobileMenuOpen" class="md:hidden p-2 rounded-xl text-neutral-600 dark:text-neutral-400 hover:bg-black/[0.04] dark:hover:bg-white/[0.05] focus:outline-none">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path x-show="!mobileMenuOpen" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
-                            <path x-show="mobileMenuOpen" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
-                        </svg>
-                    </button>
-                </div>
-            </div>
-        </div>
-
-        <!-- Mobile Drawer Menu -->
-        <div x-show="mobileMenuOpen" x-transition class="md:hidden border-b border-black/[0.05] dark:border-white/[0.06] bg-white/95 dark:bg-[#0c0d12]/95 backdrop-blur-xl px-4 pt-2 pb-6 space-y-3">
-            <a href="{% url 'public:landing' %}" class="block py-2 text-sm font-semibold text-neutral-800 dark:text-neutral-200">Community Feed</a>
-            <a href="{% url 'challenges:explore' %}" class="block py-2 text-sm font-semibold text-neutral-800 dark:text-neutral-200">Challenges</a>
-            <a href="{% url 'public:how_it_works' %}" class="block py-2 text-sm font-semibold text-neutral-800 dark:text-neutral-200">How It Works</a>
-            <a href="{% url 'public:guidelines' %}" class="block py-2 text-sm font-semibold text-neutral-800 dark:text-neutral-200">Guidelines</a>
+        <div class="rail-bottom">
             {% if user.is_authenticated %}
-                <a href="{% url 'accounts:home' %}" class="block py-2 text-sm font-semibold text-emerald-600 dark:text-emerald-400">My Work</a>
-                <a href="{% url 'reports:my_reports' %}" class="block py-2 text-sm font-semibold text-neutral-700 dark:text-neutral-300">My Reports</a>
-                <a href="{% url 'accounts:profile' %}" class="block py-2 text-sm font-semibold text-neutral-700 dark:text-neutral-300">Profile</a>
-                {% if user.is_staff or user.is_moderator %}
-                    <a href="{% url 'moderation:queue' %}" class="block py-2 text-sm font-semibold text-amber-600 dark:text-amber-400">Moderation Queue</a>
-                {% endif %}
-                <a href="{% url 'accounts:logout' %}" class="block py-2 text-sm font-semibold text-rose-600 dark:text-rose-400">Sign out</a>
-            {% else %}
-                <div class="pt-3 border-t border-black/[0.04] dark:border-white/[0.06] flex items-center gap-3">
-                    <a href="{% url 'accounts:login' %}" class="flex-1 text-center py-2 text-xs font-semibold text-neutral-700 dark:text-neutral-300 border border-neutral-300 dark:border-neutral-700 rounded-xl">Sign in</a>
-                    <a href="{% url 'accounts:signup' %}" class="flex-1 text-center py-2 text-xs font-semibold text-white bg-emerald-600 rounded-xl">Join</a>
-                </div>
-            {% endif %}
-            <div class="pt-2">
-                <a href="{% url 'reports:report_wizard' %}" class="block w-full text-center py-2 rounded-xl text-xs font-semibold text-white bg-emerald-600">
-                    + Share a Problem
+                <button type="button" @click="notifOpen = !notifOpen; settingsOpen = false" class="rail-link group {% if request.resolver_match.url_name == 'notifications' %}is-active{% endif %}" aria-label="Notifications">
+                    <span class="hgi-inline rail-icon">{% hgi_stroke name="notification-01" size="22" color="currentColor" stroke_width="1.8" %}</span>
+                    {% if unread_notifications_count %}
+                        <span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-red-500 ring-2 ring-white dark:ring-[#09090b]"></span>
+                    {% endif %}
+                    <span class="rail-tooltip">Notifications{% if unread_notifications_count %} ({{ unread_notifications_count }}){% endif %}</span>
+                </button>
+                <a href="{% url 'accounts:profile' %}" class="rail-link group {% if request.resolver_match.url_name == 'profile' %}ring-2 ring-[#0094FC]{% endif %}" aria-label="Profile">
+                    <span class="rail-avatar overflow-hidden">
+                        {% if user.get_avatar_url %}
+                            <img src="{{ user.get_avatar_url }}" alt="{{ user.get_public_name }}" class="w-full h-full object-cover">
+                        {% else %}
+                            {{ user.get_public_name|slice:":1"|upper }}
+                        {% endif %}
+                    </span>
+                    <span class="rail-tooltip">{{ user.get_public_name }}</span>
                 </a>
-            </div>
-        </div>
-    </header>
+            {% else %}
+                <a href="{% url 'accounts:login' %}" class="rail-link group" aria-label="Sign in">
+                    <span class="hgi-inline rail-icon">{% hgi_stroke name="login-01" size="22" color="currentColor" stroke_width="1.8" %}</span>
+                    <span class="rail-tooltip">Sign in</span>
+                </a>
+            {% endif %}
 
-    <!-- Global Toast / Message Notification Banner -->
-    {% if messages %}
-        <div class="max-w-4xl mx-auto px-4 mt-3 w-full space-y-2">
-            {% for message in messages %}
-                <div class="px-4 py-2.5 rounded-xl text-xs font-medium flex items-center justify-between shadow-sm
-                    {% if message.tags == 'success' %} bg-emerald-50 text-emerald-900 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/40
-                    {% elif message.tags == 'warning' %} bg-amber-50 text-amber-900 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/40
-                    {% elif message.tags == 'error' %} bg-rose-50 text-rose-900 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800/40
-                    {% else %} bg-sky-50 text-sky-900 border border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800/40 {% endif %}">
-                    <span>{{ message }}</span>
-                    <button onclick="this.parentElement.remove()" class="text-neutral-400 hover:text-neutral-600 text-base leading-none">&times;</button>
+            <button type="button" @click="settingsOpen = !settingsOpen; notifOpen = false" class="rail-link group" :class="settingsOpen ? 'is-active' : ''" aria-label="Settings and menu">
+                <span class="hgi-inline rail-icon">{% hgi_stroke name="settings-02" size="22" color="currentColor" stroke_width="1.8" %}</span>
+                <span class="rail-tooltip">Settings &amp; more</span>
+            </button>
+        </div>
+    </aside>
+
+    <!-- Blur Backdrop for Rail Popovers -->
+    <div x-show="notifOpen || settingsOpen"
+         x-cloak
+         @click="notifOpen = false; settingsOpen = false"
+         class="fixed inset-0 z-[65] bg-black/15 dark:bg-black/35 backdrop-blur-xs"></div>
+
+    <!-- Frosted Settings & More Popover -->
+    <div x-show="settingsOpen"
+         x-cloak
+         @click.away="settingsOpen = false"
+         x-transition:enter="anim-frost-enter"
+         x-transition:leave="anim-frost-leave"
+         class="frost-popover fixed left-20 bottom-4 w-64 p-2.5 z-[75] space-y-1">
+        <div class="px-2.5 py-1.5 flex items-center justify-between border-b border-zinc-200/70 dark:border-white/[0.08] mb-1">
+            <span class="text-xs font-bold text-zinc-900 dark:text-zinc-100">Settings &amp; tools</span>
+        </div>
+
+        <button type="button" @click="window.themeManager.toggle()" class="frost-menu-item justify-between cursor-pointer">
+            <span class="flex items-center gap-2.5">
+                <span class="hgi-inline w-4 h-4 text-[#0094FC]">{% hgi_stroke name="moon-02" size="16" color="currentColor" stroke_width="1.8" %}</span>
+                <span>Night mode</span>
+            </span>
+            <span class="w-9 h-5 rounded-full bg-zinc-200 dark:bg-[#0094FC] relative p-0.5 transition-colors inline-flex items-center">
+                <span class="w-4 h-4 rounded-full bg-white shadow-xs transform transition-transform dark:translate-x-4"></span>
+            </span>
+        </button>
+
+        {% if user.is_authenticated %}
+            <a href="{% url 'accounts:home' %}" class="frost-menu-item">
+                <span class="hgi-inline w-4 h-4 text-zinc-500">{% hgi_stroke name="briefcase-01" size="16" color="currentColor" stroke_width="1.8" %}</span>
+                <span>My work</span>
+            </a>
+            <a href="{% url 'reports:my_reports' %}" class="frost-menu-item">
+                <span class="hgi-inline w-4 h-4 text-zinc-500">{% hgi_stroke name="file-01" size="16" color="currentColor" stroke_width="1.8" %}</span>
+                <span>My reports</span>
+            </a>
+            {% if user.is_staff or user.is_moderator %}
+                <a href="{% url 'moderation:queue' %}" class="frost-menu-item">
+                    <span class="hgi-inline w-4 h-4 text-[#0094FC]">{% hgi_stroke name="user-shield-01" size="16" color="currentColor" stroke_width="1.8" %}</span>
+                    <span>Moderation queue</span>
+                </a>
+            {% endif %}
+        {% endif %}
+
+        <div class="h-px bg-zinc-200/70 dark:bg-white/[0.08] my-1"></div>
+
+        <a href="{% url 'public:how_it_works' %}" class="frost-menu-item">
+            <span class="hgi-inline w-4 h-4 text-zinc-500">{% hgi_stroke name="book-open-01" size="16" color="currentColor" stroke_width="1.8" %}</span>
+            <span>How it works</span>
+        </a>
+        <a href="{% url 'public:guidelines' %}" class="frost-menu-item">
+            <span class="hgi-inline w-4 h-4 text-zinc-500">{% hgi_stroke name="shield-01" size="16" color="currentColor" stroke_width="1.8" %}</span>
+            <span>Community guidelines</span>
+        </a>
+
+        <div class="h-px bg-zinc-200/70 dark:bg-white/[0.08] my-1"></div>
+
+        {% if user.is_authenticated %}
+            <a href="{% url 'accounts:logout' %}" class="frost-menu-item text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10">
+                <span class="hgi-inline w-4 h-4">{% hgi_stroke name="logout-01" size="16" color="currentColor" stroke_width="1.8" %}</span>
+                <span>Sign out</span>
+            </a>
+        {% else %}
+            <a href="{% url 'accounts:signup' %}" class="frost-menu-item text-[#0094FC] font-bold">
+                <span class="hgi-inline w-4 h-4">{% hgi_stroke name="user-add-01" size="16" color="currentColor" stroke_width="1.8" %}</span>
+                <span>Join Common Grounds</span>
+            </a>
+        {% endif %}
+    </div>
+
+    {% if user.is_authenticated %}
+        <!-- Frosted Notifications Popover (Outside .app-rail so overflow-y:auto never clips it) -->
+        <div x-show="notifOpen"
+             x-cloak
+             @click.away="notifOpen = false"
+             x-transition:enter="anim-frost-enter"
+             x-transition:leave="anim-frost-leave"
+             class="frost-popover fixed left-20 bottom-6 w-80 sm:w-96 p-3.5 z-[70]">
+            <div class="flex items-center justify-between pb-2.5 mb-2 border-b border-zinc-200/70 dark:border-white/[0.08]">
+                <span class="text-xs font-bold text-zinc-900 dark:text-zinc-100 font-display">Activity</span>
+                <div class="flex items-center gap-3 text-[11px]">
+                    <button type="button"
+                            hx-post="{% url 'accounts:mark_notifications_read' %}"
+                            hx-target="#notification-popover-list"
+                            hx-swap="outerHTML"
+                            class="text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer">
+                        Mark read
+                    </button>
+                    <a href="{% url 'accounts:notifications' %}" class="font-semibold text-zinc-900 dark:text-zinc-100 hover:underline">View all</a>
                 </div>
-            {% endfor %}
+            </div>
+            {% include "accounts/partials/notification_popover_list.html" %}
         </div>
     {% endif %}
+    {% endblock %}
 
-    <!-- Main Content Shell (Target for HTMX and View Transitions) -->
-    <main id="main-content" class="flex-grow" hx-boost="true">
-        {% block content %}{% endblock %}
-    </main>
-
-    <!-- Subtle Footer with Civic Referral -->
-    <footer class="border-t border-black/[0.04] dark:border-white/[0.06] mt-16 py-8 text-xs text-neutral-500 dark:text-neutral-400">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row justify-between items-center gap-4">
-            <div class="flex items-center gap-2">
-                <span class="w-5 h-5 rounded-md bg-emerald-600 text-white flex items-center justify-center font-bold text-[10px] font-display">CG</span>
-                <span class="font-bold text-neutral-900 dark:text-neutral-200 font-display">Common Grounds</span>
-                <span class="text-neutral-400 dark:text-neutral-500">&middot; A local-first platform for collective action</span>
-            </div>
-            <div class="flex items-center gap-4 text-neutral-500 dark:text-neutral-400 text-[11px]">
-                <a href="{% url 'public:how_it_works' %}" class="hover:text-emerald-600 dark:hover:text-emerald-400">How It Works</a>
-                <a href="{% url 'public:guidelines' %}" class="hover:text-emerald-600 dark:hover:text-emerald-400">Guidelines</a>
-                <span>&copy; 2026 Common Grounds</span>
-            </div>
+    <main id="main-content" class="{% block main_class %}app-main{% endblock %}">
+        <div class="site-content">
+            {% if messages %}
+                <div class="page-notices">
+                    {% for message in messages %}
+                        <div class="notice-item">
+                            <span>{{ message }}</span>
+                            <button onclick="this.parentElement.remove()" aria-label="Dismiss notification">&times;</button>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+            {% block content %}{% endblock %}
         </div>
-    </footer>
-
-    {% block extra_js %}{% endblock %}
+        {% block extra_js %}{% endblock %}
+    </main>
 </body>
 </html>

@@ -1,0 +1,14 @@
+{% load hugeicons_stroke %}
+<span class="report-status-icon status-{{ status }}" role="img" aria-label="{{ status_label }}" title="{{ status_label }}">
+    {% if status == "submitted" %}
+        {% hgi_stroke name="time-01" size="17" color="currentColor" stroke_width="1.8" %}
+    {% elif status == "under_review" %}
+        {% hgi_stroke name="search-01" size="17" color="currentColor" stroke_width="1.8" %}
+    {% elif status == "needs_information" %}
+        {% hgi_stroke name="alert-02" size="17" color="currentColor" stroke_width="1.8" %}
+    {% elif status == "accepted" or status == "linked" %}
+        {% hgi_stroke name="checkmark-badge-01" size="17" color="currentColor" stroke_width="1.8" %}
+    {% else %}
+        {% hgi_stroke name="cancel-01" size="17" color="currentColor" stroke_width="1.8" %}
+    {% endif %}
+</span>

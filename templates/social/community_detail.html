@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% load hugeicons_stroke %}
+
+{% block title %}{{ community.name }} — Common Grounds{% endblock %}
+
+{% block content %}
+<div class="page-shell py-6 space-y-6">
+
+    <!-- Back -->
+    <div class="border-b border-zinc-200 dark:border-zinc-800 pb-4">
+        <a href="{% url 'social:communities_list' %}" class="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-500 hover:text-zinc-950 dark:hover:text-zinc-100 transition-colors">
+            <span class="hgi-inline w-3.5 h-3.5">{% hgi_stroke name="arrow-left-01" size="14" color="currentColor" stroke_width="1.8" %}</span>
+            <span>All Communities</span>
+        </a>
+    </div>
+
+    <!-- Community Header -->
+    <div class="frost-surface-layer rounded-2xl p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="space-y-2 max-w-2xl">
+            <div class="flex items-center gap-2 text-[11px] font-mono text-zinc-500 dark:text-zinc-400">
+                {% if community.category %}<span>{{ community.category.name }}</span>{% endif %}
+                {% if community.category and community.locality %}<span>&middot;</span>{% endif %}
+                {% if community.locality %}<span>{{ community.locality.full_hierarchy_path }}</span>{% endif %}
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-zinc-950 dark:text-zinc-50 font-display headline-balance">
+                {{ community.name }}
+            </h1>
+            <p class="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed text-pretty">
+                {{ community.description }}
+            </p>
+            <div class="flex items-center gap-3 pt-1">
+                <div class="avatar-stack">
+                    {% for m in memberships|slice:":5" %}
+                        <span class="avatar-stack-item">{{ m.user.get_public_name|slice:":1"|upper }}</span>
+                    {% endfor %}
+                </div>
+                <span class="text-xs font-mono text-zinc-500 dark:text-zinc-400 tabular-nums">
+                    {{ community.member_count }} active member{{ community.member_count|pluralize }}
+                </span>
+            </div>
+        </div>
+
+        <div class="shrink-0">
+            {% if user.is_authenticated %}
+                {% include "social/partials/community_join_btn.html" with community=community is_member=is_member %}
+            {% else %}
+                <a href="{% url 'accounts:login' %}?next={{ request.path }}" class="px-4 py-2 rounded-lg text-xs font-semibold bg-zinc-900 text-white dark:bg-white dark:text-zinc-950">Sign in to Join</a>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- 2-Column Content: Community Posts + Members & Challenges -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div class="lg:col-span-8 space-y-4">
+            {% if user.is_authenticated %}
+                <form action="{% url 'social:create_post' %}" method="POST" enctype="multipart/form-data" class="frost-surface-layer rounded-xl p-4 space-y-3">
+                    {% csrf_token %}
+                    <input type="hidden" name="community_id" value="{{ community.id }}">
+                    {% if community.category %}<input type="hidden" name="category_id" value="{{ community.category.id }}">{% endif %}
+                    {% if community.locality %}<input type="hidden" name="locality_id" value="{{ community.locality.id }}">{% endif %}
+                    <div class="flex items-center gap-2">
+                        <select name="post_type" class="px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-white/[0.08] bg-zinc-50 dark:bg-zinc-900 text-[11px] font-semibold text-zinc-800 dark:text-zinc-200">
+                            <option value="observation">Observation</option>
+                            <option value="discussion">Discussion</option>
+                            <option value="knowledge">Knowledge</option>
+                            <option value="activity">Activity</option>
+                            <option value="update">Progress Update</option>
+                        </select>
+                        <input type="text" name="title" placeholder="Headline (optional)" class="flex-1 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-white/[0.08] bg-zinc-50 dark:bg-white/[0.03] text-xs text-zinc-900 dark:text-zinc-100 outline-none">
+                    </div>
+                    <textarea name="content" rows="2" required placeholder="Share an observation, field finding, or activity with {{ community.name }}..." class="w-full px-3 py-2 rounded-lg border border-zinc-200 dark:border-white/[0.08] bg-zinc-50 dark:bg-white/[0.03] text-xs text-zinc-900 dark:text-zinc-100 outline-none"></textarea>
+                    <div class="flex items-center justify-between">
+                        <input type="file" name="image" accept="image/*" class="text-[11px] text-zinc-500">
+                        <button type="submit" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 cursor-pointer">
+                            Post to Community
+                        </button>
+                    </div>
+                </form>
+            {% endif %}
+
+            {% for post in posts %}
+                {% include "public/partials/feed_post_card.html" with item=post %}
+            {% empty %}
+                <div class="frost-surface-layer rounded-xl p-8 text-center text-xs text-zinc-500 dark:text-zinc-400">
+                    No posts in this community yet. Share the first observation or knowledge note above.
+                </div>
+            {% endfor %}
+        </div>
+
+        <aside class="lg:col-span-4 space-y-4">
+            <div class="frost-surface-layer rounded-xl p-4 space-y-3">
+                <h3 class="text-xs font-mono font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Members & Expertise</h3>
+                <div class="space-y-2.5">
+                    {% for m in memberships %}
+                        <a href="{% url 'accounts:member_detail' user_id=m.user.id %}" class="flex items-center justify-between gap-2 p-2 rounded-lg hover:bg-black/[0.03] dark:hover:bg-white/[0.04] transition-colors">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <span class="w-7 h-7 rounded-full bg-zinc-200 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 font-bold flex items-center justify-center text-[10px] shrink-0">
+                                    {{ m.user.get_public_name|slice:":1"|upper }}
+                                </span>
+                                <div class="min-w-0">
+                                    <span class="text-xs font-semibold text-zinc-900 dark:text-zinc-100 block truncate">{{ m.user.get_public_name }}</span>
+                                    <span class="text-[10px] text-zinc-400 block truncate">
+                                        {% for sk in m.user.profile.skills.all|slice:":2" %}{{ sk.name }}{% if not forloop.last %}, {% endif %}{% empty %}{{ m.get_role_display }}{% endfor %}
+                                    </span>
+                                </div>
+                            </div>
+                        </a>
+                    {% endfor %}
+                </div>
+            </div>
+
+            {% if related_challenges %}
+                <div class="frost-surface-layer rounded-xl p-4 space-y-3">
+                    <h3 class="text-xs font-mono font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Active Challenges</h3>
+                    <div class="space-y-2">
+                        {% for c in related_challenges %}
+                            <a href="{% url 'challenges:challenge_detail' slug=c.slug %}" class="nested-preview-card block">
+                                <span class="text-[10px] font-mono text-zinc-400 block">{{ c.get_stage_display }}</span>
+                                <span class="text-xs font-bold text-zinc-900 dark:text-zinc-100 block mt-0.5">{{ c.title }}</span>
+                            </a>
+                        {% endfor %}
+                    </div>
+                </div>
+            {% endif %}
+        </aside>
+    </div>
+</div>
+{% endblock %}

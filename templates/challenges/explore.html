@@ -3,27 +3,26 @@
 {% block title %}Explore Community Challenges — Common Grounds{% endblock %}
 
 {% block content %}
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+<div class="page-shell py-6 space-y-6">
     
     <!-- Header -->
-    <div class="max-w-3xl space-y-2">
-        <span class="text-xs font-bold uppercase tracking-wider text-emerald-700">Catalogue of Collective Action</span>
-        <h1 class="text-3xl sm:text-4xl font-extrabold text-neutral-950 font-display">Explore Community Challenges</h1>
-        <p class="text-sm text-neutral-600">Discover local problems, read evidence briefs, and find places to contribute your skills or join a team.</p>
+    <div class="space-y-1.5">
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-zinc-950 dark:text-zinc-50">Explore Community Challenges</h1>
+        <p class="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">Discover local problems, read evidence briefs, and find places to contribute your skills or join a team.</p>
     </div>
 
     <!-- Search & Filter Bar (HTMX live) -->
-    <div class="bg-white rounded-2xl border border-neutral-200/90 p-4 sm:p-6 shadow-sm space-y-4">
+    <div class="frost-surface-layer rounded-3xl p-4 sm:p-5">
         <form method="get" hx-get="{% url 'challenges:explore' %}" hx-target="#challenge-grid-container" hx-trigger="change, keyup delay:400ms from:#search-input" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             
             <!-- Search Keyword -->
             <div class="lg:col-span-1">
-                <input type="text" id="search-input" name="q" value="{{ query }}" placeholder="Search by keyword..." class="w-full px-3.5 py-2 rounded-lg border border-neutral-300 text-xs focus:ring-2 focus:ring-emerald-600 outline-none">
+                <input type="text" id="search-input" name="q" value="{{ query }}" placeholder="Search challenges..." class="w-full px-4 py-2.5 rounded-2xl border border-zinc-200/80 dark:border-zinc-700 bg-zinc-50/90 dark:bg-[#0e0e11] text-zinc-900 dark:text-zinc-100 text-xs outline-none focus:border-[#0094FC]">
             </div>
 
             <!-- Category -->
             <div>
-                <select name="category" class="w-full px-3.5 py-2 rounded-lg border border-neutral-300 text-xs focus:ring-2 focus:ring-emerald-600 outline-none bg-white">
+                <select name="category" class="w-full px-4 py-2.5 rounded-2xl border border-zinc-200/80 dark:border-zinc-700 bg-zinc-50/90 dark:bg-[#0e0e11] text-zinc-900 dark:text-zinc-100 text-xs outline-none focus:border-[#0094FC]">
                     <option value="">All Categories</option>
                     {% for cat in categories %}
                         <option value="{{ cat.slug }}" {% if selected_category == cat.slug %}selected{% endif %}>{{ cat.name }}</option>
@@ -33,7 +32,7 @@
 
             <!-- Locality -->
             <div>
-                <select name="locality" class="w-full px-3.5 py-2 rounded-lg border border-neutral-300 text-xs focus:ring-2 focus:ring-emerald-600 outline-none bg-white">
+                <select name="locality" class="w-full px-4 py-2.5 rounded-2xl border border-zinc-200/80 dark:border-zinc-700 bg-zinc-50/90 dark:bg-[#0e0e11] text-zinc-900 dark:text-zinc-100 text-xs outline-none focus:border-[#0094FC]">
                     <option value="">All Localities</option>
                     {% for loc in localities %}
                         <option value="{{ loc.id }}" {% if selected_locality == loc.id|stringformat:"s" %}selected{% endif %}>{{ loc.name }}</option>
@@ -43,7 +42,7 @@
 
             <!-- Stage -->
             <div>
-                <select name="stage" class="w-full px-3.5 py-2 rounded-lg border border-neutral-300 text-xs focus:ring-2 focus:ring-emerald-600 outline-none bg-white">
+                <select name="stage" class="w-full px-4 py-2.5 rounded-2xl border border-zinc-200/80 dark:border-zinc-700 bg-zinc-50/90 dark:bg-[#0e0e11] text-zinc-900 dark:text-zinc-100 text-xs outline-none focus:border-[#0094FC]">
                     <option value="">All Stages</option>
                     <option value="open_contributions" {% if selected_stage == 'open_contributions' %}selected{% endif %}>Open for Contributions</option>
                     <option value="team_formation" {% if selected_stage == 'team_formation' %}selected{% endif %}>Team Formation</option>

@@ -1,51 +1,181 @@
 {% extends "base.html" %}
+{% load hugeicons_stroke %}
 
-{% block title %}Moderation Queue — Common Grounds{% endblock %}
+{% block title %}Moderation Centre — Common Grounds{% endblock %}
 
 {% block content %}
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+<div class="page-shell py-6 space-y-6">
+    
+    <!-- Header with Breadcrumb & Quick Stats -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-200 dark:border-zinc-800 pb-5">
         <div>
-            <span class="text-xs font-bold uppercase tracking-wider text-amber-700">Governance & Review</span>
-            <h1 class="text-2xl sm:text-3xl font-extrabold text-neutral-950 font-display mt-0.5">Moderation Centre</h1>
-            <p class="text-xs sm:text-sm text-neutral-600 mt-1">Review incoming problem reports, verify evidence, consolidate duplicates, and synthesize challenges.</p>
+            <div class="flex items-center gap-2">
+                <span class="text-[10px] font-mono uppercase tracking-wider font-bold text-zinc-400 dark:text-zinc-500">Governance & Verification</span>
+                <span class="w-1.5 h-1.5 rounded-full bg-zinc-400 dark:bg-zinc-600"></span>
+                <span class="text-[10px] font-mono text-zinc-500 dark:text-zinc-400">Queue Active</span>
+            </div>
+            <h1 class="text-xl sm:text-2xl font-extrabold text-zinc-950 dark:text-zinc-50 font-display mt-0.5 tracking-tight">
+                Moderation Centre
+            </h1>
+            <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                Review civic observations, verify submitted evidence, and consolidate reports into actionable challenges.
+            </p>
         </div>
+
+        <!-- Quick Summary Stats Pills -->
         <div class="flex items-center gap-2">
-            <a href="?status=open" class="px-3 py-1.5 rounded-lg text-xs font-bold {% if selected_status == 'open' %} bg-amber-500 text-white {% else %} bg-white text-neutral-700 border border-neutral-300 {% endif %}">Open Queue</a>
-            <a href="?status=under_review" class="px-3 py-1.5 rounded-lg text-xs font-bold {% if selected_status == 'under_review' %} bg-amber-500 text-white {% else %} bg-white text-neutral-700 border border-neutral-300 {% endif %}">Under Review</a>
-            <a href="?status=resolved" class="px-3 py-1.5 rounded-lg text-xs font-bold {% if selected_status == 'resolved' %} bg-amber-500 text-white {% else %} bg-white text-neutral-700 border border-neutral-300 {% endif %}">Resolved</a>
+            <div class="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#121215] flex items-center gap-2 text-xs shadow-xs">
+                <span class="text-zinc-400 dark:text-zinc-500 text-[10px] font-mono uppercase">Open</span>
+                <span class="font-bold text-zinc-950 dark:text-zinc-50 font-mono">{{ counts.open|default:"0" }}</span>
+            </div>
+            <div class="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#121215] flex items-center gap-2 text-xs shadow-xs">
+                <span class="text-zinc-400 dark:text-zinc-500 text-[10px] font-mono uppercase">Reviewing</span>
+                <span class="font-bold text-zinc-950 dark:text-zinc-50 font-mono">{{ counts.under_review|default:"0" }}</span>
+            </div>
+            <div class="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#121215] flex items-center gap-2 text-xs shadow-xs">
+                <span class="text-zinc-400 dark:text-zinc-500 text-[10px] font-mono uppercase">Resolved</span>
+                <span class="font-bold text-zinc-950 dark:text-zinc-50 font-mono">{{ counts.resolved|default:"0" }}</span>
+            </div>
         </div>
     </div>
 
-    <div class="bg-white rounded-2xl border border-neutral-200 divide-y divide-neutral-100 shadow-sm overflow-hidden">
-        {% for case in cases %}
-            <div class="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-neutral-50/50 transition-colors">
-                <div class="space-y-1">
-                    <div class="flex items-center gap-2">
-                        <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase
-                            {% if case.priority == 'urgent' %} bg-rose-100 text-rose-800
-                            {% elif case.priority == 'high' %} bg-amber-100 text-amber-800
-                            {% else %} bg-neutral-100 text-neutral-700 {% endif %}">
-                            {{ case.get_priority_display }} Priority
-                        </span>
-                        <span class="text-xs text-neutral-400 font-mono">Case #{{ case.id }}</span>
-                        <span class="text-xs text-neutral-500 font-medium">&middot; {{ case.report.category.name }} &middot; {{ case.report.locality.name }}</span>
-                    </div>
-                    <h3 class="text-base font-bold text-neutral-900 font-display">{{ case.report.title }}</h3>
-                    <p class="text-xs text-neutral-500">Submitted by {{ case.report.get_attribution }} &middot; {{ case.opened_at|timesince }} ago</p>
-                </div>
+    <!-- 2-Column Application Layout (Full Width Spacing) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start w-full">
+        
+        <!-- ================================================================= -->
+        <!-- LEFT COLUMN: Status Filters & Verification Guidelines             -->
+        <!-- ================================================================= -->
+        <aside class="lg:col-span-3 space-y-4 lg:sticky lg:top-20">
+            
+            <!-- Queue Status Navigation -->
+            <div class="frost-surface-layer rounded-2xl p-2.5 space-y-1">
+                <span class="text-[11px] font-bold text-zinc-400 dark:text-zinc-500 px-3 pt-1 block">Queue status</span>
+                
+                <a href="?status=open" class="flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-colors {% if selected_status == 'open' %} btn-warm font-bold {% else %} text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800/60 hover:text-zinc-950 dark:hover:text-zinc-100 {% endif %}">
+                    <span class="flex items-center gap-2">
+                        <span class="hgi-inline w-4 h-4">{% hgi_stroke name="file-validation" size="16" color="currentColor" stroke_width="1.8" %}</span>
+                        <span>Open Queue</span>
+                    </span>
+                    <span class="text-[11px] px-2 py-0.5 rounded-full tabular-nums {% if selected_status == 'open' %} bg-white/20 text-white {% else %} bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 {% endif %}">
+                        {{ counts.open|default:"0" }}
+                    </span>
+                </a>
 
-                <div>
-                    <a href="{% url 'moderation:case_review' case_id=case.id %}" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold text-white bg-neutral-900 hover:bg-neutral-800 shadow-sm">
-                        Review Case &rarr;
-                    </a>
-                </div>
+                <a href="?status=under_review" class="flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-colors {% if selected_status == 'under_review' %} btn-warm font-bold {% else %} text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800/60 hover:text-zinc-950 dark:hover:text-zinc-100 {% endif %}">
+                    <span class="flex items-center gap-2">
+                        <span class="hgi-inline w-4 h-4">{% hgi_stroke name="file-validation" size="16" color="currentColor" stroke_width="1.8" %}</span>
+                        <span>Under Review</span>
+                    </span>
+                    <span class="text-[11px] px-2 py-0.5 rounded-full tabular-nums {% if selected_status == 'under_review' %} bg-white/20 text-white {% else %} bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 {% endif %}">
+                        {{ counts.under_review|default:"0" }}
+                    </span>
+                </a>
+
+                <a href="?status=resolved" class="flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-colors {% if selected_status == 'resolved' %} btn-warm font-bold {% else %} text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800/60 hover:text-zinc-950 dark:hover:text-zinc-100 {% endif %}">
+                    <span class="flex items-center gap-2">
+                        <span class="hgi-inline w-4 h-4">{% hgi_stroke name="checkmark-badge-01" size="16" color="currentColor" stroke_width="1.8" %}</span>
+                        <span>Resolved</span>
+                    </span>
+                    <span class="text-[11px] px-2 py-0.5 rounded-full tabular-nums {% if selected_status == 'resolved' %} bg-white/20 text-white {% else %} bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 {% endif %}">
+                        {{ counts.resolved|default:"0" }}
+                    </span>
+                </a>
             </div>
-        {% empty %}
-            <div class="p-12 text-center text-neutral-400 text-xs italic">
-                No moderation cases matching this filter.
+
+            <!-- Moderation Policy Guidance Card -->
+            <div class="bg-white dark:bg-[#121215] rounded-xl border border-zinc-200 dark:border-zinc-800 p-4 space-y-3 shadow-xs text-xs">
+                <span class="text-[10px] font-mono uppercase tracking-wider font-bold text-zinc-400 dark:text-zinc-500 block">Review Guidelines</span>
+                
+                <ul class="space-y-2 text-[11px] text-zinc-600 dark:text-zinc-400">
+                    <li class="flex items-start gap-2">
+                        <span class="hgi-inline w-3.5 h-3.5 text-zinc-900 dark:text-zinc-100 shrink-0 mt-0.5">{% hgi_stroke name="checkmark-circle-01" size="14" color="currentColor" stroke_width="1.8" %}</span>
+                        <span>Check for objective, factual descriptions free of defamatory claims.</span>
+                    </li>
+                    <li class="flex items-start gap-2">
+                        <span class="hgi-inline w-3.5 h-3.5 text-zinc-900 dark:text-zinc-100 shrink-0 mt-0.5">{% hgi_stroke name="shield-01" size="14" color="currentColor" stroke_width="1.8" %}</span>
+                        <span>Ensure no private personal telephone numbers or addresses are exposed.</span>
+                    </li>
+                    <li class="flex items-start gap-2">
+                        <span class="hgi-inline w-3.5 h-3.5 text-zinc-900 dark:text-zinc-100 shrink-0 mt-0.5">{% hgi_stroke name="idea-01" size="14" color="currentColor" stroke_width="1.8" %}</span>
+                        <span>Consolidate identical issues into existing challenges when possible.</span>
+                    </li>
+                </ul>
             </div>
-        {% endfor %}
+
+            <!-- Quick Links -->
+            <div class="bg-white dark:bg-[#121215] rounded-xl border border-zinc-200 dark:border-zinc-800 p-3 flex items-center justify-between text-xs shadow-xs">
+                <span class="text-zinc-500 dark:text-zinc-400">Need help?</span>
+                <a href="{% url 'public:guidelines' %}" class="font-semibold text-zinc-950 dark:text-zinc-50 hover:underline">
+                    View Guidelines &rarr;
+                </a>
+            </div>
+
+        </aside>
+
+        <!-- ================================================================= -->
+        <!-- MAIN COLUMN: Moderation Cases Stream                              -->
+        <!-- ================================================================= -->
+        <main class="lg:col-span-9 space-y-4">
+            
+            <!-- Cases List Surface (Pure Dark Surface in Dark Mode, Zero Naked White) -->
+            <div class="bg-white dark:bg-[#121215] rounded-xl border border-zinc-200 dark:border-zinc-800 divide-y divide-zinc-200 dark:divide-zinc-800/80 shadow-xs overflow-hidden">
+                {% for case in cases %}
+                    <div class="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-zinc-50 dark:hover:bg-zinc-900/40 transition-colors">
+                        <div class="space-y-2 min-w-0 flex-1">
+                            
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-700">
+                                    {{ case.get_priority_display }} Priority
+                                </span>
+                                <span class="text-xs text-zinc-400 dark:text-zinc-500 font-mono">Case #{{ case.id }}</span>
+                                <span class="text-zinc-300 dark:text-zinc-700">&middot;</span>
+                                <span class="text-xs text-zinc-500 dark:text-zinc-400">{{ case.report.category.name }}</span>
+                                <span class="text-zinc-300 dark:text-zinc-700">&middot;</span>
+                                <span class="text-xs text-zinc-500 dark:text-zinc-400">{{ case.report.locality.name }}</span>
+                            </div>
+
+                            <h3 class="text-base font-bold text-zinc-950 dark:text-zinc-50 font-display leading-snug">
+                                {{ case.report.title }}
+                            </h3>
+
+                            <p class="text-xs text-zinc-600 dark:text-zinc-400 line-clamp-2 leading-relaxed">
+                                {{ case.report.description }}
+                            </p>
+
+                            <div class="flex items-center gap-3 text-[11px] text-zinc-400 dark:text-zinc-500 pt-1">
+                                <span>Submitted by <strong class="font-medium text-zinc-700 dark:text-zinc-300">{{ case.report.get_attribution }}</strong></span>
+                                <span>&middot;</span>
+                                <span>{{ case.opened_at|timesince }} ago</span>
+                                {% if case.report.approximate_location %}
+                                    <span>&middot;</span>
+                                    <span>Near {{ case.report.approximate_location }}</span>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <div class="sm:shrink-0 pt-2 sm:pt-0">
+                            <a href="{% url 'moderation:case_review' case_id=case.id %}" class="btn-warm inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-bold w-full sm:w-auto">
+                                <span>Review Case</span>
+                                <span class="hgi-inline w-3.5 h-3.5">{% hgi_stroke name="user-shield-01" size="14" color="currentColor" stroke_width="1.8" %}</span>
+                            </a>
+                        </div>
+                    </div>
+                {% empty %}
+                    <div class="p-16 text-center space-y-3">
+                        <div class="w-10 h-10 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-400 dark:text-zinc-500 flex items-center justify-center mx-auto">
+                            <span class="hgi-inline w-5 h-5">{% hgi_stroke name="checkmark-circle-01" size="20" color="currentColor" stroke_width="1.8" %}</span>
+                        </div>
+                        <h4 class="text-sm font-bold text-zinc-950 dark:text-zinc-50">Queue is Clear</h4>
+                        <p class="text-xs text-zinc-500 dark:text-zinc-400 max-w-sm mx-auto">
+                            No moderation cases matching status "{{ selected_status }}". New incoming problem reports will appear here automatically.
+                        </p>
+                    </div>
+                {% endfor %}
+            </div>
+
+        </main>
+
     </div>
+
 </div>
 {% endblock %}

@@ -1,395 +1,125 @@
 {% extends "base.html" %}
+{% load static %}
 
-{% block title %}Common Grounds — {{ current_locality.name|default:"Local Civic Feed" }}{% endblock %}
+{% block title %}Common Grounds — Neighbourhoods, in motion{% endblock %}
+
+{% block app_rail %}{% endblock %}
+{% block main_class %}app-main marketing-main{% endblock %}
 
 {% block content %}
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6" x-data="{
-    activeTab: '{{ stream_type|default:'all' }}',
-    selectedCategory: '{{ selected_category|default:'' }}',
-    composeExpanded: false,
-    mapPickerActive: false,
-    mapInited: false,
-    localityDropdown: false,
-    toggleMapPicker() {
-        this.mapPickerActive = !this.mapPickerActive;
-        if (this.mapPickerActive && !this.mapInited) {
-            this.$nextTick(() => {
-                window.initLocationPicker('compose-map-picker', 'id_quick_lat', 'id_quick_lng');
-                this.mapInited = true;
-            });
-        }
-    }
-}">
+<div class="marketing-page">
+    <header class="marketing-header">
+        <a class="marketing-brand" href="{% url 'public:landing' %}" aria-label="Common Grounds home">
+            <img src="{% static 'dist/assets/commongroundslogo.png' %}" alt="" width="42" height="42">
+            <span>common<br>grounds</span>
+        </a>
+        <nav class="marketing-nav" aria-label="Main navigation">
+            <a href="#how-it-works">How it works</a>
+            <a href="#what-moves">What moves here</a>
+        </nav>
+        <div class="marketing-actions">
+            <a class="marketing-signin" href="{% url 'accounts:login' %}">Sign in</a>
+            <a class="marketing-button marketing-button-blue" href="{% url 'accounts:signup' %}">Find your people <span aria-hidden="true">↗</span></a>
+        </div>
+    </header>
 
-    <!-- 3-Column Invisible Grid Layout -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        
-        <!-- ================================================================= -->
-        <!-- LEFT COLUMN: Locality Selector, Navigation & Domain Categories    -->
-        <!-- ================================================================= -->
-        <aside class="lg:col-span-3 space-y-5 lg:sticky lg:top-20">
-            
-            <!-- Locality Selector Card -->
-            <div class="fog-surface rounded-2xl p-4 space-y-3 relative">
-                <div class="flex items-center justify-between text-xs">
-                    <span class="text-[10px] font-bold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">Active Locality</span>
-                    <button type="button" @click="localityDropdown = !localityDropdown" class="text-emerald-600 dark:text-emerald-400 hover:underline font-semibold flex items-center gap-1 text-[11px]">
-                        <span>Switch</span>
-                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
-                    </button>
+    <main>
+        <section class="marketing-hero" aria-labelledby="hero-title">
+            <div class="marketing-hero-copy">
+                <p class="marketing-kicker"><span class="marketing-live-dot"></span> A little more local. A lot more possible.</p>
+                <h1 id="hero-title">Good things happen when <span>we show up.</span></h1>
+                <p class="marketing-intro">A brighter way to notice what needs care, find neighbours who care too, and make your corner of the world better.</p>
+                <div class="marketing-hero-actions">
+                    <a class="marketing-button marketing-button-blue" href="{% url 'accounts:signup' %}">Make a little good <span aria-hidden="true">↗</span></a>
+                    <a class="marketing-text-link" href="#how-it-works">See how it works <span aria-hidden="true">↓</span></a>
                 </div>
-
-                <div class="flex items-center gap-2.5">
-                    <div class="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200/60 dark:border-emerald-800/40 flex items-center justify-center shrink-0">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path></svg>
+                <div class="marketing-proof" aria-label="Community activity">
+                    <div class="marketing-avatars" aria-hidden="true">
+                        {% for steward in active_stewards|slice:":3" %}
+                            {% if steward.get_avatar_url %}<img src="{{ steward.get_avatar_url }}" alt="">{% else %}<span>{{ steward.get_public_name|slice:":1"|upper }}</span>{% endif %}
+                        {% empty %}<span>+</span><span>•</span><span>↗</span>{% endfor %}
                     </div>
-                    <div class="min-w-0">
-                        <h2 class="text-xs font-bold text-neutral-900 dark:text-neutral-100 truncate font-display">
-                            {{ current_locality.name|default:"City Wide" }}
-                        </h2>
-                        <p class="text-[10px] text-neutral-500 dark:text-neutral-400 truncate">
-                            {{ current_locality.parent.name|default:"Local District" }}
-                        </p>
-                    </div>
-                </div>
-
-                <!-- Locality Switcher Dropdown -->
-                <div x-show="localityDropdown" @click.away="localityDropdown = false" x-transition class="absolute left-0 right-0 top-full mt-1 fog-surface rounded-2xl shadow-xl p-2 z-50 space-y-1">
-                    {% for loc in localities %}
-                        <a href="?locality={{ loc.id }}&stream={{ stream_type }}&category={{ selected_category }}" class="block px-3 py-2 rounded-xl text-xs hover:bg-black/[0.04] dark:hover:bg-white/[0.05] transition-colors {% if current_locality.id == loc.id %}font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50/50 dark:bg-emerald-950/30{% endif %}">
-                            {{ loc.name }}
-                            <span class="block text-[10px] text-neutral-400 font-normal">{{ loc.get_locality_type_display }}</span>
-                        </a>
-                    {% endfor %}
+                    <p><strong>Neighbours, not spectators.</strong><br>Small steps add up around here.</p>
                 </div>
             </div>
 
-            <!-- Primary Feeds Navigation -->
-            <div class="fog-surface rounded-2xl p-2 space-y-0.5 text-xs font-semibold">
-                <a href="?locality={{ current_locality.id }}&stream=all" 
-                   hx-get="?locality={{ current_locality.id }}&stream=all" hx-target="#feed-stream" hx-push-url="true"
-                   @click="activeTab = 'all'; selectedCategory = ''"
-                   :class="activeTab === 'all' && !selectedCategory ? 'bg-emerald-50/80 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300' : 'text-neutral-600 dark:text-neutral-400 hover:bg-black/[0.03] dark:hover:bg-white/[0.04] hover:text-neutral-900 dark:hover:text-neutral-100'"
-                   class="flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-colors">
-                    <span class="flex items-center gap-2.5">
-                        <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z"></path></svg>
-                        All Activity
-                    </span>
-                    <span class="text-[10px] font-bold text-neutral-400">{{ feed_items|length }}</span>
-                </a>
-
-                <a href="?locality={{ current_locality.id }}&stream=reports" 
-                   hx-get="?locality={{ current_locality.id }}&stream=reports" hx-target="#feed-stream" hx-push-url="true"
-                   @click="activeTab = 'reports'"
-                   :class="activeTab === 'reports' ? 'bg-amber-50/80 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300' : 'text-neutral-600 dark:text-neutral-400 hover:bg-black/[0.03] dark:hover:bg-white/[0.04] hover:text-neutral-900 dark:hover:text-neutral-100'"
-                   class="flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-colors">
-                    <span class="flex items-center gap-2.5">
-                        <svg class="w-4 h-4 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
-                        Problem Reports
-                    </span>
-                </a>
-
-                <a href="?locality={{ current_locality.id }}&stream=challenges" 
-                   hx-get="?locality={{ current_locality.id }}&stream=challenges" hx-target="#feed-stream" hx-push-url="true"
-                   @click="activeTab = 'challenges'"
-                   :class="activeTab === 'challenges' ? 'bg-emerald-50/80 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300' : 'text-neutral-600 dark:text-neutral-400 hover:bg-black/[0.03] dark:hover:bg-white/[0.04] hover:text-neutral-900 dark:hover:text-neutral-100'"
-                   class="flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-colors">
-                    <span class="flex items-center gap-2.5">
-                        <svg class="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
-                        Challenges
-                    </span>
-                </a>
-
-                <a href="?locality={{ current_locality.id }}&stream=outcomes" 
-                   hx-get="?locality={{ current_locality.id }}&stream=outcomes" hx-target="#feed-stream" hx-push-url="true"
-                   @click="activeTab = 'outcomes'"
-                   :class="activeTab === 'outcomes' ? 'bg-teal-50/80 text-teal-800 dark:bg-teal-950/50 dark:text-teal-300' : 'text-neutral-600 dark:text-neutral-400 hover:bg-black/[0.03] dark:hover:bg-white/[0.04] hover:text-neutral-900 dark:hover:text-neutral-100'"
-                   class="flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-colors">
-                    <span class="flex items-center gap-2.5">
-                        <svg class="w-4 h-4 text-teal-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
-                        Verified Outcomes
-                    </span>
-                </a>
+            <div class="marketing-hero-art">
+                <div class="marketing-photo-frame">
+                    <img class="marketing-hero-photo" src="{% static 'images/marketing/neighborhood-street.webp' %}" alt="Colourful homes and shops along a neighbourhood street">
+                    <div class="marketing-photo-caption"><span class="marketing-caption-pin" aria-hidden="true">•</span><span>Right here, together</span><span class="marketing-caption-arrow" aria-hidden="true">↗</span></div>
+                </div>
+                <div class="marketing-note marketing-note-yellow"><span class="marketing-note-spark" aria-hidden="true">✳</span><span>Notice a thing?<br><strong>Start with that.</strong></span></div>
+                <div class="marketing-note marketing-note-blue"><span class="marketing-note-icon" aria-hidden="true">↗</span><span><strong>{{ stats.total_challenges|default:"0" }}</strong><small>ideas in motion</small></span></div>
+                <span class="marketing-art-orbit marketing-orbit-one" aria-hidden="true"></span>
+                <span class="marketing-art-orbit marketing-orbit-two" aria-hidden="true"></span>
             </div>
+        </section>
 
-            <!-- Civic Problem Domains (Category Chips) -->
-            <div class="fog-surface rounded-2xl p-4 space-y-3">
-                <span class="text-[10px] font-bold uppercase tracking-wider text-neutral-400 dark:text-neutral-500 block">Problem Domains</span>
-                <div class="flex flex-wrap gap-1.5">
-                    {% for cat in categories %}
-                        <a href="?locality={{ current_locality.id }}&category={{ cat.slug }}"
-                           hx-get="?locality={{ current_locality.id }}&category={{ cat.slug }}&stream={{ stream_type }}"
-                           hx-target="#feed-stream"
-                           hx-push-url="true"
-                           @click="selectedCategory = '{{ cat.slug }}'"
-                           :class="selectedCategory === '{{ cat.slug }}' ? 'bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900' : 'bg-black/[0.03] dark:bg-white/[0.05] text-neutral-600 dark:text-neutral-300 hover:bg-black/[0.06] dark:hover:bg-white/[0.08]'"
-                           class="pill-badge cursor-pointer">
-                            {{ cat.name }}
-                        </a>
-                    {% endfor %}
-                </div>
+        <section class="marketing-ribbon" aria-label="How change happens">
+            <span>NOTICE</span><i aria-hidden="true">✳</i><span>FIND YOUR PEOPLE</span><i aria-hidden="true">✳</i><span>MAKE IT HAPPEN</span><i aria-hidden="true">✳</i><span>NOTICE</span>
+        </section>
+
+        <section class="marketing-how" id="how-it-works" aria-labelledby="how-title">
+            <div class="marketing-section-heading">
+                <p class="marketing-kicker">It starts somewhere ordinary</p>
+                <h2 id="how-title">A small noticing<br>can go <em>a long way.</em></h2>
+                <p>Good neighbourhoods aren’t built in one grand gesture. They grow when someone starts—and others join in.</p>
             </div>
-
-            <!-- User Quick Card / Auth Trigger -->
-            {% if user.is_authenticated %}
-                <div class="fog-surface rounded-2xl p-4 flex items-center justify-between text-xs">
-                    <div class="flex items-center gap-2.5 min-w-0">
-                        <span class="w-8 h-8 rounded-full bg-emerald-600 text-white font-bold flex items-center justify-center shrink-0">
-                            {{ user.get_public_name|slice:":1" }}
-                        </span>
-                        <div class="min-w-0">
-                            <span class="font-bold text-neutral-900 dark:text-neutral-100 block truncate">{{ user.get_public_name }}</span>
-                            <span class="text-[10px] text-neutral-400 truncate">Participant</span>
-                        </div>
-                    </div>
-                    <a href="{% url 'accounts:home' %}" class="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">
-                        My Work &rarr;
-                    </a>
-                </div>
-            {% else %}
-                <div class="fog-surface rounded-2xl p-4 text-center space-y-2">
-                    <h4 class="text-xs font-bold text-neutral-900 dark:text-neutral-100">Join the Hauz Khas Community</h4>
-                    <p class="text-[11px] text-neutral-500 dark:text-neutral-400 leading-relaxed">
-                        Endorse reports, propose approaches, and join working teams with neighbors.
-                    </p>
-                    <div class="pt-1 flex gap-2">
-                        <a href="{% url 'accounts:login' %}" class="flex-1 py-1.5 text-xs font-semibold rounded-xl border border-black/[0.08] dark:border-white/[0.08] hover:bg-black/[0.03] dark:hover:bg-white/[0.04]">Sign in</a>
-                        <a href="{% url 'accounts:signup' %}" class="flex-1 py-1.5 text-xs font-semibold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700">Join</a>
-                    </div>
-                </div>
-            {% endif %}
-
-        </aside>
-
-
-        <!-- ================================================================= -->
-        <!-- CENTER COLUMN: Interactive Quick Composer, Stream & Feed Cards    -->
-        <!-- ================================================================= -->
-        <main class="lg:col-span-6 space-y-4">
-            
-            <!-- Quick Problem Composer (Reddit/Twitter Inspired) -->
-            <div class="fog-surface rounded-2xl p-4 space-y-3">
-                <div class="flex items-center gap-3">
-                    <span class="w-8 h-8 rounded-full bg-gradient-to-tr from-emerald-600 to-teal-500 text-white font-bold flex items-center justify-center text-xs shrink-0 shadow-sm">
-                        {% if user.is_authenticated %}{{ user.get_public_name|slice:":1"|upper }}{% else %}?{% endif %}
-                    </span>
-                    <button type="button" 
-                            @click="composeExpanded = true" 
-                            class="flex-1 text-left px-4 py-2.5 rounded-xl bg-black/[0.03] dark:bg-white/[0.05] border border-black/[0.04] dark:border-white/[0.06] text-xs text-neutral-400 dark:text-neutral-500 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-colors cursor-text">
-                        Noticed an issue or observation in your neighbourhood? Share here...
-                    </button>
-                </div>
-
-                <!-- Expanded Composer Drawer -->
-                <div x-show="composeExpanded" x-collapse x-cloak class="pt-3 border-t border-black/[0.04] dark:border-white/[0.06]">
-                    <form method="post" action="{% url 'reports:quick_create' %}" class="space-y-3.5 text-xs">
-                        {% csrf_token %}
-                        <input type="hidden" name="locality_id" value="{{ current_locality.id }}">
-                        <input type="hidden" id="id_quick_lat" name="latitude" value="">
-                        <input type="hidden" id="id_quick_lng" name="longitude" value="">
-
-                        <div>
-                            <input type="text" name="title" required placeholder="Issue Summary (e.g. Broken pavement near metro gate 1)" class="w-full px-3.5 py-2 rounded-xl bg-white dark:bg-[#14161f] border border-black/[0.08] dark:border-white/[0.08] text-xs outline-none focus:border-emerald-500 text-neutral-900 dark:text-neutral-100">
-                        </div>
-
-                        <div class="grid grid-cols-2 gap-2.5">
-                            <div>
-                                <select name="category_id" required class="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#14161f] border border-black/[0.08] dark:border-white/[0.08] text-xs outline-none focus:border-emerald-500 text-neutral-700 dark:text-neutral-300">
-                                    <option value="">Select Category...</option>
-                                    {% for cat in categories %}
-                                        <option value="{{ cat.id }}">{{ cat.name }}</option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                            <div>
-                                <input type="text" name="approximate_location" placeholder="Landmark description (optional)" class="w-full px-3.5 py-2 rounded-xl bg-white dark:bg-[#14161f] border border-black/[0.08] dark:border-white/[0.08] text-xs outline-none focus:border-emerald-500 text-neutral-900 dark:text-neutral-100">
-                            </div>
-                        </div>
-
-                        <div>
-                            <textarea name="description" rows="3" required placeholder="What have you observed? Who is affected and when does it happen?" class="w-full px-3.5 py-2 rounded-xl bg-white dark:bg-[#14161f] border border-black/[0.08] dark:border-white/[0.08] text-xs outline-none focus:border-emerald-500 text-neutral-900 dark:text-neutral-100 resize-none"></textarea>
-                        </div>
-
-                        <!-- Optional Location Pinning Feature -->
-                        <div class="p-3 rounded-xl bg-black/[0.02] dark:bg-white/[0.03] border border-black/[0.04] dark:border-white/[0.06] space-y-2">
-                            <div class="flex items-center justify-between">
-                                <span class="text-[11px] font-semibold text-neutral-700 dark:text-neutral-300 flex items-center gap-1.5">
-                                    <svg class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path></svg>
-                                    Geographic Map Location (Optional)
-                                </span>
-                                <button type="button" 
-                                        @click="toggleMapPicker()" 
-                                        class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/60 dark:border-emerald-800/40 hover:bg-emerald-100 transition-colors">
-                                    <span x-text="mapPickerActive ? 'Close Map' : '📍 Pin on Map'"></span>
-                                </button>
-                            </div>
-
-                            <!-- Map Picker Container -->
-                            <div x-show="mapPickerActive" x-cloak class="space-y-1.5 pt-1">
-                                <p class="text-[10px] text-neutral-500 dark:text-neutral-400">Click anywhere on the map below to position the pin:</p>
-                                <div id="compose-map-picker" class="w-full h-44 rounded-xl border border-black/[0.08] dark:border-white/[0.08] overflow-hidden"></div>
-                            </div>
-                        </div>
-
-                        <!-- Actions -->
-                        <div class="flex items-center justify-between pt-1">
-                            <button type="button" @click="composeExpanded = false" class="px-3 py-1.5 text-xs text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200">
-                                Cancel
-                            </button>
-                            <button type="submit" class="px-5 py-2 rounded-xl font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition-all text-xs">
-                                Post Observation
-                            </button>
-                        </div>
-                    </form>
-                </div>
+            <div class="marketing-steps">
+                <article class="marketing-step">
+                    <span class="marketing-step-number">01</span>
+                    <div class="marketing-step-icon marketing-step-icon-blue" aria-hidden="true">◎</div>
+                    <h3>Spot a possibility</h3>
+                    <p>A broken light, a lonely park, an idea you can’t stop thinking about. Put it on the map.</p>
+                    <span class="marketing-step-doodle" aria-hidden="true">↘</span>
+                </article>
+                <article class="marketing-step">
+                    <span class="marketing-step-number">02</span>
+                    <div class="marketing-step-icon marketing-step-icon-yellow" aria-hidden="true">✳</div>
+                    <h3>Meet your people</h3>
+                    <p>Find local know-how, extra hands and neighbours who want to make it happen with you.</p>
+                    <span class="marketing-step-doodle" aria-hidden="true">↗</span>
+                </article>
+                <article class="marketing-step">
+                    <span class="marketing-step-number">03</span>
+                    <div class="marketing-step-icon marketing-step-icon-green" aria-hidden="true">↗</div>
+                    <h3>Make change visible</h3>
+                    <p>Turn a shared plan into real progress—and let everyone see the difference they made.</p>
+                    <span class="marketing-step-doodle" aria-hidden="true">✳</span>
+                </article>
             </div>
+        </section>
 
-            <!-- Feed Stream Controls & Tabs -->
-            <div class="flex items-center justify-between gap-3 text-xs flex-wrap px-1">
-                <div class="flex items-center gap-1.5">
-                    <span class="text-xs font-bold text-neutral-800 dark:text-neutral-200 font-display">Feed:</span>
-                    <a href="?locality={{ current_locality.id }}&stream=all"
-                       hx-get="?locality={{ current_locality.id }}&stream=all"
-                       hx-target="#feed-stream"
-                       @click="activeTab = 'all'"
-                       :class="activeTab === 'all' ? 'font-bold text-emerald-600 dark:text-emerald-400' : 'text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-300'"
-                       class="px-2 py-1 transition-colors">
-                        All
-                    </a>
-                    <span class="text-neutral-300 dark:text-neutral-700">&middot;</span>
-                    <a href="?locality={{ current_locality.id }}&stream=reports"
-                       hx-get="?locality={{ current_locality.id }}&stream=reports"
-                       hx-target="#feed-stream"
-                       @click="activeTab = 'reports'"
-                       :class="activeTab === 'reports' ? 'font-bold text-amber-600 dark:text-amber-400' : 'text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-300'"
-                       class="px-2 py-1 transition-colors">
-                        Reports
-                    </a>
-                    <span class="text-neutral-300 dark:text-neutral-700">&middot;</span>
-                    <a href="?locality={{ current_locality.id }}&stream=challenges"
-                       hx-get="?locality={{ current_locality.id }}&stream=challenges"
-                       hx-target="#feed-stream"
-                       @click="activeTab = 'challenges'"
-                       :class="activeTab === 'challenges' ? 'font-bold text-emerald-600 dark:text-emerald-400' : 'text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-300'"
-                       class="px-2 py-1 transition-colors">
-                        Challenges
-                    </a>
-                </div>
-
-                <!-- Toggle Map Pinned Filter -->
-                <div class="flex items-center gap-2">
-                    <a href="?locality={{ current_locality.id }}&stream={{ stream_type }}&pinned={% if pinned_only %}0{% else %}1{% endif %}"
-                       hx-get="?locality={{ current_locality.id }}&stream={{ stream_type }}&pinned={% if pinned_only %}0{% else %}1{% endif %}"
-                       hx-target="#feed-stream"
-                       class="pill-badge {% if pinned_only %}bg-emerald-600 text-white font-bold{% else %}bg-black/[0.03] dark:bg-white/[0.05] text-neutral-500 dark:text-neutral-400 hover:bg-black/[0.06]{% endif %} transition-colors">
-                        <span>📍</span>
-                        <span>Pinned Only</span>
-                    </a>
-                </div>
+        <section class="marketing-moves" id="what-moves" aria-labelledby="moves-title">
+            <div class="marketing-moves-photo">
+                <img src="{% static 'images/marketing/corner-shop.webp' %}" alt="A local shopfront with a cat resting in the window">
+                <span class="marketing-image-tag">Made of neighbours <span aria-hidden="true">♥</span></span>
             </div>
-
-            <!-- The Swappable Posts Stream -->
-            {% include "public/partials/feed_stream.html" %}
-
-        </main>
-
-
-        <!-- ================================================================= -->
-        <!-- RIGHT COLUMN: Civic Radar Map & Contextual Intelligence           -->
-        <!-- ================================================================= -->
-        <aside class="lg:col-span-3 space-y-5 lg:sticky lg:top-20">
-            
-            <!-- Neighbourhood Radar Map Widget (Free Leaflet + OpenStreetMap/Carto) -->
-            <div class="fog-surface rounded-2xl p-4 space-y-3">
-                <div class="flex items-center justify-between text-xs">
-                    <span class="text-[10px] font-bold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">Neighbourhood Radar</span>
-                    <span class="pill-badge bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200/50">
-                        Live Map
-                    </span>
+            <div class="marketing-moves-copy">
+                <p class="marketing-kicker">The good stuff is already here</p>
+                <h2 id="moves-title">Your street has<br><em>more in it.</em></h2>
+                <p>People with ideas. People with tools. People who know who to call. Common Grounds brings them into the same conversation.</p>
+                <div class="marketing-counts">
+                    <div><strong>{{ stats.total_reports|default:"0" }}</strong><span>things noticed</span></div>
+                    <div><strong>{{ stats.total_teams|default:"0" }}</strong><span>neighbour teams</span></div>
+                    <div><strong>{{ stats.total_localities|default:"0" }}</strong><span>local areas</span></div>
                 </div>
-
-                <!-- Live Map Canvas -->
-                <div id="radar-map-canvas" class="w-full h-56 rounded-xl border border-black/[0.06] dark:border-white/[0.08] overflow-hidden"></div>
-
-                <div class="flex items-center justify-between text-[11px] text-neutral-500 dark:text-neutral-400 pt-1">
-                    <div class="flex items-center gap-3">
-                        <span class="inline-flex items-center gap-1">
-                            <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Challenge
-                        </span>
-                        <span class="inline-flex items-center gap-1">
-                            <span class="w-2 h-2 rounded-full bg-amber-500"></span> Report
-                        </span>
-                    </div>
-                    <span class="text-[10px] opacity-75">Click pin for details</span>
-                </div>
+                <a class="marketing-text-link" href="{% url 'public:how_it_works' %}">A little more about us <span aria-hidden="true">↗</span></a>
             </div>
+        </section>
 
-            <!-- Opportunities Needing Community Skills -->
-            <div class="fog-surface rounded-2xl p-4 space-y-3">
-                <div class="flex items-center justify-between text-xs">
-                    <span class="text-[10px] font-bold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">Skill Opportunities</span>
-                    <a href="{% url 'challenges:explore' %}" class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">All &rarr;</a>
-                </div>
+        <section class="marketing-final" aria-labelledby="final-title">
+            <div class="marketing-final-mark" aria-hidden="true">✳</div>
+            <div><p class="marketing-kicker">Your neighbourhood is already yours</p><h2 id="final-title">Let’s make it<br><em>feel like it.</em></h2></div>
+            <a class="marketing-button marketing-button-dark" href="{% url 'accounts:signup' %}">Come on in <span aria-hidden="true">↗</span></a>
+            <span class="marketing-final-scribble" aria-hidden="true">good grows here</span>
+        </section>
+    </main>
 
-                <div class="space-y-2.5">
-                    {% for need in open_needs %}
-                        <div class="p-3 rounded-xl bg-black/[0.02] dark:bg-white/[0.03] border border-black/[0.04] dark:border-white/[0.05] text-xs space-y-1">
-                            <div class="flex items-center justify-between">
-                                <span class="font-bold text-neutral-900 dark:text-neutral-100">{{ need.title }}</span>
-                                <span class="text-[10px] text-neutral-400">{{ need.commitment|default:"Flexible" }}</span>
-                            </div>
-                            <p class="text-[11px] text-neutral-500 dark:text-neutral-400 line-clamp-1">{{ need.challenge.title }}</p>
-                            <a href="{% url 'challenges:challenge_detail' slug=need.challenge.slug %}" class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline inline-block pt-0.5">
-                                Offer Skill &rarr;
-                            </a>
-                        </div>
-                    {% empty %}
-                        <p class="text-xs text-neutral-400 italic py-2">No open volunteer roles in this locality.</p>
-                    {% endfor %}
-                </div>
-            </div>
-
-            <!-- Active Teams Spotlight -->
-            <div class="fog-surface rounded-2xl p-4 space-y-3">
-                <span class="text-[10px] font-bold uppercase tracking-wider text-neutral-400 dark:text-neutral-500 block">Active Working Teams</span>
-                <div class="space-y-2">
-                    {% for team in active_teams %}
-                        <div class="p-3 rounded-xl bg-black/[0.02] dark:bg-white/[0.03] border border-black/[0.04] dark:border-white/[0.05] text-xs flex items-center justify-between">
-                            <div>
-                                <span class="font-bold text-neutral-900 dark:text-neutral-100 block">{{ team.name }}</span>
-                                <span class="text-[10px] text-neutral-500">{{ team.active_members_count }}/{{ team.capacity }} members &middot; {{ team.get_status_display }}</span>
-                            </div>
-                            <a href="{% url 'collaboration:team_workspace' ref=team.public_reference %}" class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">
-                                Workspace
-                            </a>
-                        </div>
-                    {% empty %}
-                        <p class="text-xs text-neutral-400 italic py-2">No teams active yet.</p>
-                    {% endfor %}
-                </div>
-            </div>
-
-            <!-- Emergency / Trust Safety Card -->
-            <div class="p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/50 dark:border-amber-800/30 text-xs text-amber-900 dark:text-amber-300 space-y-1.5">
-                <span class="font-bold block text-[11px]">Civic Collaboration Notice</span>
-                <p class="text-[11px] opacity-80 leading-relaxed">
-                    Common Grounds is a community coordination platform, not an emergency hotline. In urgent safety or medical situations, contact local emergency services immediately.
-                </p>
-            </div>
-
-        </aside>
-
-    </div>
-
+    <footer class="marketing-footer">
+        <a class="marketing-brand" href="{% url 'public:landing' %}" aria-label="Common Grounds home"><img src="{% static 'dist/assets/commongroundslogo.png' %}" alt="" width="36" height="36"><span>common<br>grounds</span></a>
+        <p>Make good things happen, close to home.</p>
+        <nav aria-label="Footer navigation"><a href="{% url 'public:how_it_works' %}">How it works</a><a href="{% url 'public:guidelines' %}">Guidelines</a><a href="{% url 'accounts:login' %}">Sign in</a></nav>
+    </footer>
 </div>
-
-<!-- Initialize Neighbourhood Radar Leaflet Map -->
-<script>
-    document.addEventListener('DOMContentLoaded', function() {
-        const radarData = {{ radar_markers_json|safe }};
-        if (window.initNeighborhoodRadar) {
-            window.initNeighborhoodRadar('radar-map-canvas', radarData);
-        }
-    });
-</script>
 {% endblock %}

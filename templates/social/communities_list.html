@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% load hugeicons_stroke %}
+
+{% block title %}Communities — Common Grounds{% endblock %}
+
+{% block content %}
+<div class="page-shell py-6 sm:py-8 space-y-6" x-data="{ createCommunityOpen: false }">
+
+    <header class="community-directory-hero frost-surface-layer rounded-3xl p-6 sm:p-8">
+        <div class="max-w-2xl space-y-3">
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-zinc-950 dark:text-zinc-50 font-display headline-balance">
+                Find your people. Make local change.
+            </h1>
+            <p class="text-sm text-zinc-600 dark:text-zinc-400 text-pretty">
+                Join neighbors, researchers, and volunteers organizing around shared places and problems.
+            </p>
+        </div>
+        {% if user.is_authenticated %}
+            <button type="button" @click="createCommunityOpen = true" class="btn-warm inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold shrink-0">
+                <span class="hgi-inline w-4 h-4">{% hgi_stroke name="add-circle" size="16" color="currentColor" stroke_width="1.8" %}</span>
+                <span>Create community</span>
+            </button>
+        {% endif %}
+    </header>
+
+    <form method="get" class="community-filter-bar frost-surface-layer rounded-3xl p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_auto] gap-3">
+        <input type="search" name="q" value="{{ query }}" placeholder="Search communities..." aria-label="Search communities"
+               class="community-filter-control">
+        <select name="category" aria-label="Filter by domain" class="community-filter-control">
+            <option value="">All Domains</option>
+            {% for cat in categories %}
+                <option value="{{ cat.slug }}" {% if selected_category == cat.slug %}selected{% endif %}>{{ cat.name }}</option>
+            {% endfor %}
+        </select>
+        <select name="locality" aria-label="Filter by locality" class="community-filter-control">
+                <option value="">All Localities</option>
+                {% for loc in localities %}
+                    <option value="{{ loc.id }}" {% if selected_locality == loc.id|stringformat:"s" %}selected{% endif %}>{{ loc.name }}</option>
+                {% endfor %}
+        </select>
+        <button type="submit" class="btn-cool px-5 py-2.5 text-xs font-bold cursor-pointer">Find communities</button>
+    </form>
+
+    <div class="community-grid grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 animate-stagger-grid">
+        {% for comm in communities %}
+            <article class="community-card frost-surface-layer rounded-3xl p-5 sm:p-6 flex flex-col gap-5">
+                <div class="space-y-4">
+                    <div class="flex items-start gap-3 min-w-0">
+                        <span class="community-mark" aria-hidden="true">{{ comm.name|slice:":1"|upper }}</span>
+                        <div class="min-w-0 flex-1 pt-0.5">
+                            <a href="{% url 'social:community_detail' slug=comm.slug %}" class="community-card-title font-display">
+                                {{ comm.name }}
+                            </a>
+                            <div class="community-card-context">
+                                {% if comm.category %}
+                                    <span class="inline-flex items-center gap-1.5" title="Domain">
+                                        <span class="hgi-inline"><span class="sr-only">Domain: </span>{% hgi_stroke name="idea-01" size="13" color="currentColor" stroke_width="1.8" %}</span>
+                                        {{ comm.category.name }}
+                                    </span>
+                                {% endif %}
+                                {% if comm.locality %}
+                                    <span class="inline-flex items-center gap-1.5" title="Locality">
+                                        <span class="hgi-inline"><span class="sr-only">Locality: </span>{% hgi_stroke name="pin-location-01" size="13" color="currentColor" stroke_width="1.8" %}</span>
+                                        {{ comm.locality.name }}
+                                    </span>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+
+                    <p class="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed line-clamp-3 text-pretty">
+                        {{ comm.description }}
+                    </p>
+                </div>
+
+                <div class="community-card-footer mt-auto pt-4 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 text-xs text-zinc-500 dark:text-zinc-400">
+                        <span class="inline-flex items-center gap-1.5" role="img" aria-label="{{ comm.num_members }} members" title="{{ comm.num_members }} members">
+                            <span aria-hidden="true">{% hgi_stroke name="user-group" size="15" color="currentColor" stroke_width="1.8" %}</span><span class="tabular-nums">{{ comm.num_members }}</span>
+                        </span>
+                        <span class="inline-flex items-center gap-1.5" role="img" aria-label="{{ comm.num_posts }} posts" title="{{ comm.num_posts }} posts">
+                            <span aria-hidden="true">{% hgi_stroke name="bubble-chat" size="15" color="currentColor" stroke_width="1.8" %}</span><span class="tabular-nums">{{ comm.num_posts }}</span>
+                        </span>
+                    </div>
+
+                    {% if user.is_authenticated %}
+                        {% if comm.id in joined_ids %}
+                            {% include "social/partials/community_join_btn.html" with community=comm is_member=True %}
+                        {% else %}
+                            {% include "social/partials/community_join_btn.html" with community=comm is_member=False %}
+                        {% endif %}
+                    {% else %}
+                        <a href="{% url 'social:community_detail' slug=comm.slug %}" class="btn-cool px-3.5 py-2 text-xs font-bold">Explore <span aria-hidden="true">&rarr;</span></a>
+                    {% endif %}
+                </div>
+            </article>
+        {% empty %}
+            <div class="col-span-full frost-surface-layer rounded-3xl p-10 sm:p-14 text-center space-y-2">
+                <h2 class="text-base font-bold text-zinc-900 dark:text-zinc-100">No communities found</h2>
+                <p class="text-sm text-zinc-500 dark:text-zinc-400">Try another search or choose a wider locality.</p>
+            </div>
+        {% endfor %}
+    </div>
+
+    <!-- Create Community Modal (Frosted Blur-Resolve) -->
+    {% if user.is_authenticated %}
+        <div x-show="createCommunityOpen"
+             x-cloak
+             class="fixed inset-0 z-50 flex items-center justify-center p-4 frost-overlay">
+            <div @click.away="createCommunityOpen = false"
+                 x-show="createCommunityOpen"
+                 x-transition:enter="anim-frost-enter"
+                 x-transition:leave="anim-frost-leave"
+                 class="frost-modal border rounded-3xl max-w-lg w-full p-6 sm:p-7 space-y-4">
+                <div class="flex items-center justify-between pb-3 border-b border-zinc-200/70 dark:border-white/[0.08]">
+                    <h3 class="text-sm font-bold text-zinc-950 dark:text-zinc-50 font-display">Create a Civic Community</h3>
+                    <button type="button" @click="createCommunityOpen = false" class="text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-100">&times;</button>
+                </div>
+
+                <form action="{% url 'social:create_community' %}" method="POST" class="space-y-3">
+                    {% csrf_token %}
+                    <div class="space-y-1">
+                        <label class="text-xs font-semibold text-zinc-800 dark:text-zinc-200">Community Name *</label>
+                        <input type="text" name="name" required placeholder="e.g. Clean River Initiative"
+                               class="community-filter-control">
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-xs font-semibold text-zinc-800 dark:text-zinc-200">Purpose & Focus *</label>
+                        <textarea name="description" rows="3" required placeholder="What shared problem or civic domain does this group organize around?"
+                                  class="community-filter-control"></textarea>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="text-[11px] font-semibold text-zinc-700 dark:text-zinc-300 block mb-1">Domain</label>
+                            <select name="category_id" class="community-filter-control">
+                                <option value="">Any Domain</option>
+                                {% for cat in categories %}
+                                    <option value="{{ cat.id }}">{{ cat.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-[11px] font-semibold text-zinc-700 dark:text-zinc-300 block mb-1">Locality</label>
+                            <select name="locality_id" class="community-filter-control">
+                                <option value="">City-Wide</option>
+                                {% for loc in localities %}
+                                    <option value="{{ loc.id }}">{{ loc.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="pt-3 flex justify-end gap-2 border-t border-zinc-200/70 dark:border-white/[0.08]">
+                        <button type="button" @click="createCommunityOpen = false" class="px-3 py-1.5 text-xs text-zinc-500">Cancel</button>
+                        <button type="submit" class="btn-warm px-4 py-2 text-xs font-bold cursor-pointer">Create community</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

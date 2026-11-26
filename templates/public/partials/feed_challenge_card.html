@@ -1,106 +1,95 @@
-<article class="fog-surface fog-card rounded-2xl p-5 space-y-3.5" x-data="{ showMap: false, mapInited: false }">
-    <!-- Card Header -->
-    <div class="flex items-center justify-between gap-3 text-xs">
-        <div class="flex items-center gap-2.5">
-            <span class="w-8 h-8 rounded-full bg-gradient-to-tr from-emerald-600 to-teal-500 text-white font-bold flex items-center justify-center text-xs shadow-sm">
-                {{ item.steward.get_public_name|slice:":1"|upper }}
+{% load hugeicons_stroke ui_tags %}
+<article class="post-card challenge-post-card" x-data="{ showProgress: false, showDiscussion: false, showMap: false, mapInited: false }">
+    <div class="post-card-head">
+        <div class="post-tags">
+            <span class="post-category" style="--domain-hue: {{ item.category.slug|domain_hue }}">{{ item.category.name }}</span>
+            <span class="challenge-stage-icon" title="{{ item.get_stage_display }}" aria-label="Stage: {{ item.get_stage_display }}" role="img">
+                {% hgi_stroke name="idea-01" size="17" color="currentColor" stroke_width="1.8" %}
             </span>
-            <div>
-                <div class="flex items-center gap-1.5 flex-wrap">
-                    <span class="font-bold text-neutral-900 dark:text-neutral-100">{{ item.steward.get_public_name }}</span>
-                    <span class="text-neutral-400 dark:text-neutral-500 text-[11px]">&middot; Steward</span>
-                    <span class="text-neutral-400 dark:text-neutral-500 text-[11px]">&middot; {{ item.created_at|timesince }} ago</span>
-                </div>
-                <div class="flex items-center gap-1.5 mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400">
-                    <span class="font-medium text-emerald-600 dark:text-emerald-400">Public Challenge</span>
-                    <span>&middot;</span>
-                    <span>{{ item.locality.name }}</span>
-                </div>
-            </div>
         </div>
+        <time class="post-time tabular-nums" datetime="{{ item.created_at|date:'c' }}">{{ item.created_at|short_timesince }}</time>
+    </div>
 
-        <div class="flex items-center gap-2">
-            <span class="pill-badge bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/40">
-                {{ item.category.name }}
-            </span>
-            <span class="pill-badge font-bold
-                {% if item.stage == 'outcome_published' %} bg-teal-50 text-teal-800 dark:bg-teal-950/40 dark:text-teal-300 border border-teal-200/60
-                {% elif item.stage == 'pilot_active' %} bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200/60
-                {% else %} bg-indigo-50 text-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-300 border border-indigo-200/60 {% endif %}">
-                {{ item.get_stage_display }}
-            </span>
+        <div class="post-author"><span class="avatar-bubble avatar-bubble--challenge overflow-hidden">{% if item.steward.get_avatar_url %}<img src="{{ item.steward.get_avatar_url }}" alt="{{ item.steward.get_public_name }}" class="w-full h-full object-cover" loading="lazy">{% else %}{{ item.steward.get_public_name|slice:":1"|upper }}{% endif %}</span><a href="{% url 'accounts:member_detail' user_id=item.steward.id %}" class="post-author-name hover:underline">{{ item.steward.get_public_name }}</a><span class="post-author-handle">Challenge steward &middot; {{ item.locality.name }}</span></div>
+
+    <div class="post-copy-block challenge-post-copy">
+        <h2 class="post-title">
+            <a href="{% url 'challenges:challenge_detail' slug=item.slug %}">{{ item.title }}</a>
+        </h2>
+        <div x-data="{ expanded: false }">
+            <p class="post-copy" :class="expanded ? '' : 'line-clamp-4'">{{ item.problem_statement }}</p>
+            {% if item.problem_statement|length > 280 %}
+                <button type="button" @click="expanded = !expanded" class="post-read-toggle" x-text="expanded ? 'Show less' : 'Read more'"></button>
+            {% endif %}
         </div>
     </div>
 
-    <!-- Body Content -->
-    <div class="space-y-1.5">
-        <h3 class="text-base font-bold text-neutral-950 dark:text-neutral-50 leading-snug">
-            <a href="{% url 'challenges:challenge_detail' slug=item.slug %}" class="hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors font-display">
-                {{ item.title }}
-            </a>
-        </h3>
-        <p class="text-xs text-neutral-600 dark:text-neutral-300 leading-relaxed">
-            {{ item.problem_statement }}
-        </p>
+    {% if item.get_image_url %}
+        <a class="post-photo" href="{{ item.get_image_url }}" target="_blank" rel="noopener" aria-label="Open attached photo">
+            <img src="{{ item.get_image_url }}" alt="Photo attached to this community post" loading="lazy">
+        </a>
+    {% endif %}
+
+    <div class="post-context">
+        <span>{% hgi_stroke name="pin-location-01" size="16" color="currentColor" stroke_width="1.8" %}</span>
+        <span>{{ item.locality.name }}</span>
+        {% if item.contribution_needs.all %}
+            <span class="post-context-divider" aria-hidden="true"></span>
+            {% for need in item.contribution_needs.all|slice:":3" %}<span class="need-chip">{{ need.title }}</span>{% endfor %}
+        {% endif %}
     </div>
 
-    <!-- Target Outcome Snippet -->
-    {% if item.desired_outcome %}
-        <div class="p-3 rounded-xl bg-neutral-100/60 dark:bg-neutral-800/40 border border-black/[0.04] dark:border-white/[0.05] text-xs space-y-1">
-            <span class="text-[10px] uppercase font-bold tracking-wider text-emerald-700 dark:text-emerald-400">Target Outcome:</span>
-            <p class="text-neutral-700 dark:text-neutral-300 leading-relaxed text-[11px]">{{ item.desired_outcome|truncatewords:25 }}</p>
-        </div>
-    {% endif %}
-
-    <!-- Open Contribution Roles & Skills -->
-    {% if item.contribution_needs.all %}
-        <div class="space-y-1.5 pt-0.5">
-            <span class="text-[10px] font-bold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">Collaborator Needs:</span>
-            <div class="flex flex-wrap gap-1.5">
-                {% for need in item.contribution_needs.all %}
-                    <span class="pill-badge bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300 border border-neutral-200/60 dark:border-neutral-700/60">
-                        {{ need.title }}
-                        {% if need.commitment %}<span class="text-[10px] opacity-60">({{ need.commitment }})</span>{% endif %}
-                    </span>
-                {% endfor %}
-            </div>
-        </div>
-    {% endif %}
-
-    <!-- Optional Interactive Map Pin Preview -->
-    {% if item.has_map_pin and item.latitude and item.longitude %}
-        <div class="pt-1">
-            <button type="button" 
-                    @click="showMap = !showMap; if(showMap && !mapInited) { $nextTick(() => { window.initMiniMap($refs.miniMap, {{ item.latitude }}, {{ item.longitude }}); mapInited = true; }); }" 
-                    class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path></svg>
-                <span x-text="showMap ? 'Hide Pinned Location' : 'View Pinned Location (Map)'"></span>
-            </button>
-
-            <div x-show="showMap" x-collapse x-cloak class="mt-2.5 rounded-xl overflow-hidden border border-black/[0.08] dark:border-white/[0.08] shadow-sm">
-                <div x-ref="miniMap" class="w-full h-36"></div>
-                <div class="px-3 py-1.5 bg-neutral-50/90 dark:bg-neutral-900/90 text-[10px] text-neutral-500 dark:text-neutral-400 flex justify-between items-center">
-                    <span>Coordinates: {{ item.latitude|floatformat:4 }}, {{ item.longitude|floatformat:4 }}</span>
-                    <span class="font-medium text-emerald-600 dark:text-emerald-400">OpenStreetMap &middot; Carto</span>
-                </div>
-            </div>
-        </div>
-    {% endif %}
-
-    <!-- Card Action Bar -->
-    <div class="pt-2.5 border-t border-black/[0.04] dark:border-white/[0.06] flex items-center justify-between text-xs">
-        <div class="flex items-center gap-2">
+    <div class="post-actions">
+        <div class="post-action-group">
             {% include "challenges/partials/endorse_button.html" with challenge=item count=item.endorsements.count %}
 
-            <a href="{% url 'challenges:challenge_detail' slug=item.slug %}" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-neutral-500 dark:text-neutral-400 hover:text-neutral-800 dark:hover:text-neutral-200 hover:bg-neutral-100/60 dark:hover:bg-neutral-800/60 transition-colors font-medium">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
-                <span>{{ item.teams.count }} Team{{ item.teams.count|pluralize }}</span>
-            </a>
-        </div>
+            <button type="button" class="post-action" @click="showProgress = !showProgress" :aria-expanded="showProgress">
+                {% hgi_stroke name="chart-01" size="18" color="currentColor" stroke_width="1.8" %}
+                <span>Progress</span>
+            </button>
 
-        <a href="{% url 'challenges:challenge_detail' slug=item.slug %}" class="inline-flex items-center gap-1 font-semibold text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300">
-            <span>Explore Brief</span>
-            <span class="text-xs">&rarr;</span>
-        </a>
+            <button type="button" class="post-action" @click="showDiscussion = !showDiscussion" :aria-expanded="showDiscussion">
+                {% hgi_stroke name="bubble-chat" size="18" color="currentColor" stroke_width="1.8" %}
+                <span>Discuss</span>
+                <span class="post-action-count">{{ item.discussions.count }}</span>
+            </button>
+
+            {% if item.has_map_pin and item.latitude and item.longitude %}
+                <button type="button" class="post-action" @click="showMap = !showMap; if (showMap && !mapInited) { $nextTick(() => { window.initMiniMap($refs.miniMap, {{ item.latitude }}, {{ item.longitude }}); mapInited = true; }); }">
+                    {% hgi_stroke name="map-pinpoint-01" size="18" color="currentColor" stroke_width="1.8" %}
+                    <span>Map</span>
+                </button>
+            {% endif %}
+        </div>
     </div>
+
+    <section x-show="showProgress" x-transition x-cloak class="post-detail-panel" aria-label="Challenge progress">
+        <div class="post-panel-heading">
+            <span class="post-status status-stage"><span class="status-dot"></span>{{ item.get_stage_display }}</span>
+            <span class="post-time">Updated {{ item.updated_at|timesince }} ago</span>
+        </div>
+        <p class="post-panel-note">See milestones, teams, and updates for this challenge.</p>
+        <a href="{% url 'challenges:challenge_detail' slug=item.slug %}" class="post-panel-link">Open challenge progress <span aria-hidden="true">→</span></a>
+    </section>
+
+    <section x-show="showDiscussion" x-transition x-cloak class="post-detail-panel" aria-label="Discussions for this challenge">
+        {% for thread in item.discussions.all %}
+            <a href="{% url 'collaboration:thread_detail' thread_id=thread.id %}" class="discussion-row">
+                <span class="discussion-title">{{ thread.title }}</span>
+                <span class="discussion-replies">{{ thread.comments.count }} replies</span>
+            </a>
+        {% empty %}
+            <p class="post-panel-note">No discussion yet. Start one to gather ideas around this post.</p>
+        {% endfor %}
+        <div class="discussion-footer">
+            <a href="{% url 'collaboration:forum_index' %}?challenge={{ item.id }}" class="post-panel-link">Open in forum</a>
+            <a href="{% url 'collaboration:forum_index' %}?challenge={{ item.id }}&amp;create=1" class="post-panel-link">Start a discussion <span aria-hidden="true">→</span></a>
+        </div>
+    </section>
+
+    {% if item.has_map_pin and item.latitude and item.longitude %}
+        <div x-show="showMap" x-transition x-cloak class="post-map-panel">
+            <div x-ref="miniMap" class="w-full h-44"></div>
+        </div>
+    {% endif %}
 </article>

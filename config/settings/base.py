@@ -19,7 +19,9 @@ if env_file.exists():
 SECRET_KEY = env("SECRET_KEY")
 DEBUG = env("DEBUG")
 
-ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1", "0.0.0.0"])
+CARTO_API_KEY = env("CARTO_API_KEY", default="")
+
+ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1", "0.0.0.0", "testserver"])
 
 # Application definition
 INSTALLED_APPS = [
@@ -32,6 +34,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     # Third-party apps
     "django_vite",
+    "django_hugeicons_stroke",
     # Common Grounds Domain Apps
     "apps.public.apps.PublicConfig",
     "apps.accounts.apps.AccountsConfig",
@@ -41,6 +44,7 @@ INSTALLED_APPS = [
     "apps.challenges.apps.ChallengesConfig",
     "apps.collaboration.apps.CollaborationConfig",
     "apps.moderation.apps.ModerationConfig",
+    "apps.social.apps.SocialConfig",
 ]
 
 MIDDLEWARE = [
@@ -67,6 +71,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "config.context_processors.common_grounds_context",
             ],
         },
     },

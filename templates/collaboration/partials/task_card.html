@@ -1,32 +1,29 @@
-<div id="task-card-{{ task.id }}" class="p-4 bg-white rounded-xl border border-neutral-200/90 shadow-sm space-y-3 animate-on-swap">
+<div id="task-card-{{ task.id }}" class="p-3.5 bg-white dark:bg-[#121215] rounded-xl border border-zinc-200 dark:border-zinc-800 shadow-xs space-y-2.5">
     <div class="flex items-center justify-between text-xs">
-        <span class="px-2 py-0.5 rounded text-[10px] font-bold
-            {% if task.priority == 'high' %} bg-rose-50 text-rose-700
-            {% elif task.priority == 'medium' %} bg-amber-50 text-amber-700
-            {% else %} bg-neutral-100 text-neutral-600 {% endif %}">
+        <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700">
             {{ task.get_priority_display }}
         </span>
-        <span class="text-neutral-400 font-medium">{{ task.due_date|default:"No due date" }}</span>
+        <span class="text-zinc-400 font-mono text-[11px]">{{ task.due_date|default:"No due date" }}</span>
     </div>
 
     <div>
-        <h5 class="text-sm font-bold text-neutral-900">{{ task.title }}</h5>
+        <h5 class="text-sm font-bold text-zinc-950 dark:text-zinc-50">{{ task.title }}</h5>
         {% if task.description %}
-            <p class="text-xs text-neutral-500 mt-1 line-clamp-2">{{ task.description }}</p>
+            <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-1 line-clamp-2 leading-relaxed">{{ task.description }}</p>
         {% endif %}
     </div>
 
     <!-- Quick Status Transition Dropdown (HTMX) -->
-    <div class="pt-2 border-t border-neutral-100 flex items-center justify-between text-xs">
+    <div class="pt-2 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between text-xs">
         <form hx-post="{% url 'collaboration:update_task_status' task_id=task.id %}" hx-target="#task-card-{{ task.id }}" hx-swap="outerHTML">
             {% csrf_token %}
-            <select name="status" onchange="this.form.requestSubmit()" class="text-[11px] font-medium text-neutral-700 bg-neutral-50 border border-neutral-200 rounded px-2 py-1 outline-none">
+            <select name="status" onchange="this.form.requestSubmit()" class="text-[11px] font-medium text-zinc-700 dark:text-zinc-300 bg-zinc-50 dark:bg-[#0e0e11] border border-zinc-200 dark:border-zinc-700 rounded px-2 py-1 outline-none">
                 <option value="open" {% if task.status == 'open' %}selected{% endif %}>Open</option>
                 <option value="in_progress" {% if task.status == 'in_progress' %}selected{% endif %}>In Progress</option>
                 <option value="in_review" {% if task.status == 'in_review' %}selected{% endif %}>In Review</option>
                 <option value="completed" {% if task.status == 'completed' %}selected{% endif %}>Completed</option>
             </select>
         </form>
-        <span class="text-[11px] text-neutral-400">By {{ task.created_by.get_public_name }}</span>
+        <span class="text-[10px] text-zinc-400">By {{ task.created_by.get_public_name }}</span>
     </div>
 </div>

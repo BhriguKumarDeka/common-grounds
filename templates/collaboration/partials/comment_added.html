@@ -1,0 +1,2 @@
+﻿{% include "collaboration/partials/comment_card.html" with comment=comment thread=thread is_reply=is_reply %}
+<span id="thread-reply-count" hx-swap-oob="outerHTML" class="tabular-nums">{{ thread.comments.count }} repl{{ thread.comments.count|pluralize:"y,ies" }}</span>

@@ -1,10 +1,12 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
+from django.views.decorators.http import require_POST
 from django.utils import timezone
 from .models import SolutionProposal, Team, TeamMembership, TeamTask, DiscussionThread, Comment
 from .forms import SolutionProposalForm, TeamTaskForm
 from apps.challenges.models import Challenge
+from apps.reports.models import ProblemReport
 
 @login_required
 def submit_proposal_view(request, slug):
@@ -140,3 +142,174 @@ def create_task_view(request, ref):
             messages.success(request, f"Task '{task.title}' created.")
 
     return redirect("collaboration:team_workspace", ref=team.public_reference)
+
+# --------------------------------------------------------------------------
+# Community Forum & Threading Views
+# --------------------------------------------------------------------------
+
+@login_required
+def forum_index_view(request):
+    """Community-wide forum and discussion directory."""
+    threads = (
+        DiscussionThread.objects.select_related("created_by", "challenge", "report", "team")
+        .prefetch_related("comments")
+        .order_by("-created_at")
+    )
+
+    filter_type = request.GET.get("type", "all")
+    selected_report = None
+    selected_challenge = None
+    if filter_type == "challenges":
+        threads = threads.filter(challenge__isnull=False)
+    elif filter_type == "reports":
+        threads = threads.filter(report__isnull=False)
+
+    report_id = request.GET.get("report")
+    challenge_id = request.GET.get("challenge")
+    if report_id and report_id.isdecimal():
+        selected_report = ProblemReport.objects.filter(
+            id=report_id
+        ).exclude(status=ProblemReport.Status.DRAFT).first()
+        if selected_report:
+            threads = threads.filter(report=selected_report)
+    elif challenge_id and challenge_id.isdecimal():
+        selected_challenge = Challenge.objects.filter(
+            id=challenge_id, is_public=True
+        ).exclude(stage=Challenge.Stage.DRAFT).first()
+        if selected_challenge:
+            threads = threads.filter(challenge=selected_challenge)
+
+    return render(request, "collaboration/forum_index.html", {
+        "threads": threads,
+        "filter_type": filter_type,
+        "selected_report": selected_report,
+        "selected_challenge": selected_challenge,
+        "open_create": request.GET.get("create") == "1" and request.user.is_authenticated,
+        "challenges": Challenge.objects.filter(is_public=True).exclude(stage=Challenge.Stage.DRAFT).order_by("title"),
+        "reports": ProblemReport.objects.exclude(status=ProblemReport.Status.DRAFT).order_by("-submitted_at")[:100],
+    })
+
+@login_required
+def thread_detail_view(request, thread_id):
+    """Detailed view for an individual discussion thread with nested comments."""
+    thread = get_object_or_404(
+        DiscussionThread.objects.select_related("created_by", "challenge", "report", "team"),
+        id=thread_id
+    )
+    
+    root_comments = (
+        thread.comments.filter(parent__isnull=True)
+        .select_related("author")
+        .prefetch_related("replies__author", "replies__upvotes", "upvotes")
+        .order_by("created_at")
+    )
+
+    return render(request, "collaboration/thread_detail.html", {
+        "thread": thread,
+        "root_comments": root_comments,
+    })
+
+@login_required
+def create_thread_view(request):
+    """Create a new discussion thread attached to a challenge, report, or general topic."""
+    if request.method == "POST":
+        title = request.POST.get("title", "").strip()
+        description = request.POST.get("description", "").strip()
+        challenge_id = request.POST.get("challenge_id")
+        report_id = request.POST.get("report_id")
+
+        if challenge_id and report_id:
+            messages.error(request, "Choose one source post for a discussion.")
+            return redirect("collaboration:forum_index")
+
+        if not title:
+            messages.error(request, "Thread title is required.")
+            return redirect("collaboration:forum_index")
+
+        thread = DiscussionThread(
+            title=title,
+            description=description,
+            created_by=request.user,
+        )
+
+        if challenge_id:
+            thread.challenge = Challenge.objects.filter(
+                id=challenge_id, is_public=True
+            ).exclude(stage=Challenge.Stage.DRAFT).first()
+            if not thread.challenge:
+                messages.error(request, "That challenge is unavailable for discussion.")
+                return redirect("collaboration:forum_index")
+        if report_id:
+            thread.report = ProblemReport.objects.exclude(
+                status=ProblemReport.Status.DRAFT
+            ).filter(id=report_id).first()
+            if not thread.report:
+                messages.error(request, "That report is unavailable for discussion.")
+                return redirect("collaboration:forum_index")
+
+        thread.save()
+
+        # If initial comment provided
+        initial_comment = request.POST.get("comment", "").strip()
+        if initial_comment:
+            Comment.objects.create(
+                thread=thread,
+                author=request.user,
+                content=initial_comment
+            )
+
+        messages.success(request, f"Discussion '{thread.title}' started!")
+        return redirect("collaboration:thread_detail", thread_id=thread.id)
+
+    return redirect("collaboration:forum_index")
+
+@login_required
+@require_POST
+def post_comment_htmx(request, thread_id):
+    """Post a comment or nested reply to a discussion thread."""
+    thread = get_object_or_404(DiscussionThread, id=thread_id)
+    content = request.POST.get("content", "").strip()
+    parent_id = request.POST.get("parent_id")
+
+    if not content:
+        if request.headers.get("HX-Request"):
+            return render(request, "collaboration/partials/comment_error.html", {"error": "Content cannot be empty."})
+        return redirect("collaboration:thread_detail", thread_id=thread.id)
+
+    parent_comment = None
+    if parent_id:
+        parent_comment = Comment.objects.filter(id=parent_id, thread=thread).first()
+
+    comment = Comment.objects.create(
+        thread=thread,
+        author=request.user,
+        content=content,
+        parent=parent_comment
+    )
+
+    if request.headers.get("HX-Request"):
+        return render(request, "collaboration/partials/comment_added.html", {
+            "comment": comment,
+            "thread": thread,
+            "is_reply": bool(parent_comment),
+        })
+
+    return redirect("collaboration:thread_detail", thread_id=thread.id)
+
+@login_required
+@require_POST
+def upvote_comment_htmx(request, comment_id):
+    """Toggle upvote on a comment."""
+    comment = get_object_or_404(Comment, id=comment_id)
+    
+    if request.user in comment.upvotes.all():
+        comment.upvotes.remove(request.user)
+        has_upvoted = False
+    else:
+        comment.upvotes.add(request.user)
+        has_upvoted = True
+
+    return render(request, "collaboration/partials/comment_upvote_btn.html", {
+        "comment": comment,
+        "has_upvoted": has_upvoted,
+    })

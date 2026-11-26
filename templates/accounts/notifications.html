@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% load hugeicons_stroke %}
+
+{% block title %}Notifications — Common Grounds{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <div class="flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800 pb-4">
+        <div>
+            <h1 class="text-2xl font-extrabold text-stone-950 dark:text-stone-50 font-display">Notifications</h1>
+        </div>
+        <a href="?mark_read=1" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-zinc-200 dark:border-white/[0.1] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors">
+            Mark all as read
+        </a>
+    </div>
+
+    <div class="frost-surface-layer rounded-2xl divide-y divide-zinc-100 dark:divide-white/[0.06]">
+        {% for notif in notifications %}
+            <a href="{{ notif.target_url|default:'#' }}" class="flex items-start gap-3 p-4 hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition-colors {% if not notif.is_read %}bg-black/[0.025] dark:bg-white/[0.035]{% endif %}">
+                <span class="w-8 h-8 rounded-full bg-zinc-200 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 font-bold flex items-center justify-center text-xs shrink-0">
+                    {% if notif.actor %}{{ notif.actor.get_public_name|slice:":1"|upper }}{% else %}C{% endif %}
+                </span>
+                <div class="flex-1 min-w-0">
+                    <p class="text-xs sm:text-sm text-zinc-800 dark:text-zinc-200">
+                        {% if notif.actor %}<strong class="font-semibold">{{ notif.actor.get_public_name }}</strong> {% endif %}{{ notif.verb }}
+                    </p>
+                    <div class="flex items-center gap-2 mt-1 text-[11px] font-mono text-zinc-400">
+                        <span>{{ notif.get_category_display }}</span>
+                        <span>&middot;</span>
+                        <span class="tabular-nums">{{ notif.created_at|timesince }} ago</span>
+                    </div>
+                </div>
+                {% if not notif.is_read %}
+                    <span class="w-2 h-2 rounded-full bg-zinc-900 dark:bg-white mt-2 shrink-0"></span>
+                {% endif %}
+            </a>
+        {% empty %}
+            <div class="p-10 text-center text-xs text-zinc-500 dark:text-zinc-400">
+                You are all caught up. No notifications yet.
+            </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

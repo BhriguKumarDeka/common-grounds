@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% load hugeicons_stroke %}
+
+{% block title %}{{ thread.title }} — Discussion Forum — Common Grounds{% endblock %}
+
+{% block content %}
+<div class="page-shell py-6 sm:py-8 space-y-6">
+
+    <!-- Breadcrumb & Back Link -->
+    <div class="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+        <a href="{% url 'collaboration:forum_index' %}" class="hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors flex items-center gap-1">
+            <span class="hgi-inline w-3.5 h-3.5">{% hgi_stroke name="arrow-left-01" size="14" color="currentColor" stroke_width="1.8" %}</span>
+            <span>Back to Community Forum</span>
+        </a>
+        <span>/</span>
+        <span class="truncate font-medium text-zinc-700 dark:text-zinc-300">{{ thread.title|truncatechars:40 }}</span>
+    </div>
+
+    <!-- Main Thread Card -->
+    <div class="bg-white dark:bg-[#121215] rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 p-6 sm:p-8 space-y-6 shadow-xs">
+        
+        <!-- Context Badges -->
+        <div class="flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div class="flex items-center gap-2 flex-wrap">
+                {% if thread.challenge %}
+                    <a href="{% url 'challenges:challenge_detail' slug=thread.challenge.slug %}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono font-semibold bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-700 transition-colors">
+                        <span class="hgi-inline w-3 h-3">{% hgi_stroke name="idea-01" size="12" color="currentColor" stroke_width="1.8" %}</span>
+                        <span>Challenge: {{ thread.challenge.title|truncatechars:35 }}</span>
+                    </a>
+                {% elif thread.report %}
+                    <a href="{% url 'reports:report_tracking' ref=thread.report.public_reference %}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono font-semibold bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-700 transition-colors">
+                        <span class="hgi-inline w-3 h-3">{% hgi_stroke name="alert-02" size="12" color="currentColor" stroke_width="1.8" %}</span>
+                        <span>{{ thread.report.title|truncatechars:35 }}</span>
+                    </a>
+                {% else %}
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono font-semibold bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-700">
+                        Civic Discussion
+                    </span>
+                {% endif %}
+            </div>
+
+            <div class="flex items-center gap-2 text-zinc-500 dark:text-zinc-500 text-xs">
+                <span id="thread-reply-count" class="tabular-nums">{{ thread.comments.count }} replies</span>
+            </div>
+        </div>
+
+        {% if thread.challenge %}
+            <a href="{% url 'challenges:challenge_detail' slug=thread.challenge.slug %}" class="block rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900/70 p-4 hover:border-zinc-400 dark:hover:border-zinc-500 transition-colors">
+                <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Original challenge post</span>
+                <div class="post-author mt-2 mb-1"><span class="avatar-bubble avatar-bubble--challenge avatar-bubble--small">{{ thread.challenge.steward.get_public_name|slice:":1"|upper }}</span><span class="post-author-name">{{ thread.challenge.steward.get_public_name }}</span><span class="post-author-handle">@member-{{ thread.challenge.steward.public_reference|slice:":8" }}</span></div>
+                <h2 class="mt-1 text-sm font-bold text-zinc-900 dark:text-zinc-100">{{ thread.challenge.title }}</h2>
+                <p class="mt-1 text-xs text-zinc-600 dark:text-zinc-400 line-clamp-3">{{ thread.challenge.problem_statement }}</p>
+                <span class="mt-2 inline-flex text-[11px] font-semibold text-zinc-800 dark:text-zinc-200">Open challenge <span aria-hidden="true" class="ml-1">→</span></span>
+            </a>
+        {% elif thread.report %}
+            <a href="{% url 'reports:report_tracking' ref=thread.report.public_reference %}" class="block rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900/70 p-4 hover:border-zinc-400 dark:hover:border-zinc-500 transition-colors">
+                <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Original community report</span>
+                <div class="post-author mt-2 mb-1"><span class="avatar-bubble avatar-bubble--report avatar-bubble--small">{{ thread.report.get_attribution|slice:":1"|upper }}</span><span class="post-author-name">{{ thread.report.get_attribution }}</span><span class="post-author-handle">@member-{{ thread.report.submitted_by.public_reference|slice:":8" }}</span></div>
+                <h2 class="mt-1 text-sm font-bold text-zinc-900 dark:text-zinc-100">{{ thread.report.title }}</h2>
+                <p class="mt-1 text-xs text-zinc-600 dark:text-zinc-400 line-clamp-3">{{ thread.report.description }}</p>
+                <span class="mt-2 inline-flex text-[11px] font-semibold text-zinc-800 dark:text-zinc-200">{{ thread.report.locality.name }} · Open report <span aria-hidden="true" class="ml-1">→</span></span>
+            </a>
+        {% endif %}
+
+        <!-- Thread Title & Author -->
+        <div class="space-y-3">
+            <h1 class="text-xl sm:text-2xl font-bold text-zinc-950 dark:text-zinc-50 font-display headline-balance">
+                {{ thread.title }}
+            </h1>
+            <div class="post-author"><span class="avatar-bubble avatar-bubble--discussion">{{ thread.created_by.get_public_name|slice:":1"|upper }}</span><span class="post-author-name">{{ thread.created_by.get_public_name }}</span><span class="post-author-handle">@member-{{ thread.created_by.public_reference|slice:":8" }}</span><time class="post-time">{{ thread.created_at|timesince }} ago</time></div>
+        </div>
+
+        {% if thread.description %}
+            <div class="text-xs sm:text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed text-pretty pt-4 border-t border-zinc-100 dark:border-zinc-800/80">
+                {{ thread.description|linebreaks }}
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- Add Root Comment Box -->
+    <div class="bg-white dark:bg-[#121215] rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 p-5 sm:p-6 space-y-4 shadow-xs">
+        <h2 class="text-xs font-mono font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            Join the Conversation
+        </h2>
+
+        {% if user.is_authenticated %}
+            <form hx-post="{% url 'collaboration:post_comment' thread_id=thread.id %}"
+                  hx-target="#thread-comments-list"
+                  hx-swap="beforeend"
+                  @htmx:after-request="if ($event.detail.successful) { $el.reset(); document.getElementById('no-comments-yet')?.remove(); }"
+                  class="space-y-3">
+                {% csrf_token %}
+                <textarea name="content" 
+                          rows="3" 
+                          required
+                          placeholder="Share your perspective, field observation, or constructive idea..."
+                          class="w-full text-xs sm:text-sm bg-zinc-50 dark:bg-[#18181b] border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-600 transition-colors"></textarea>
+                
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] text-zinc-500 dark:text-zinc-400">
+                        Markdown supported. Adhere to community guidelines.
+                    </span>
+                    <button type="submit" 
+                            class="px-4 py-2 text-xs font-semibold rounded-lg bg-zinc-900 text-white dark:bg-white dark:text-zinc-900 hover:bg-black dark:hover:bg-zinc-200 transition-colors btn-press">
+                        Post Comment
+                    </button>
+                </div>
+            </form>
+        {% else %}
+            <div class="text-center py-6 space-y-3">
+                <p class="text-xs text-zinc-600 dark:text-zinc-400">Sign in to participate in threaded community deliberations.</p>
+                <a href="{% url 'accounts:login' %}?next={{ request.path }}" class="inline-flex px-4 py-2 rounded-lg text-xs font-semibold bg-zinc-900 text-white dark:bg-white dark:text-zinc-900 btn-press">
+                    Sign In to Comment
+                </a>
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- Comment Stream / Thread Tree -->
+    <div class="bg-white dark:bg-[#121215] rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 p-5 sm:p-6 space-y-6 shadow-xs">
+        <div class="flex items-center justify-between pb-4 border-b border-zinc-100 dark:border-zinc-800/80">
+            <h2 class="text-xs font-mono font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                Deliberation Thread (<span class="tabular-nums">{{ root_comments|length }}</span>)
+            </h2>
+        </div>
+
+        <div id="thread-comments-list" class="divide-y divide-zinc-100 dark:divide-zinc-800/80 space-y-6">
+            {% for comment in root_comments %}
+                <div class="pt-4 first:pt-0">
+                    {% include "collaboration/partials/comment_card.html" with comment=comment thread=thread is_reply=False %}
+                </div>
+            {% empty %}
+                <div id="no-comments-yet" class="text-center py-8 text-zinc-400 dark:text-zinc-500 text-xs">
+                    No comments in this thread yet. Be the first community member to contribute!
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+
+</div>
+{% endblock %}

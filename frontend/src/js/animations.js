@@ -11,12 +11,12 @@ export function initAnimations() {
 
   if (heroTitle) {
     const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
-    tl.from(heroTitle, { y: 30, opacity: 0, duration: 0.8 })
-      .from(heroSubtitle, { y: 20, opacity: 0, duration: 0.6 }, '-=0.4')
-      .from(heroActions, { y: 15, opacity: 0, duration: 0.5 }, '-=0.3');
+    tl.from(heroTitle, { y: 12, filter: 'blur(6px)', opacity: 0, duration: 0.55, clearProps: 'filter' })
+      .from(heroSubtitle, { y: 10, filter: 'blur(4px)', opacity: 0, duration: 0.45, clearProps: 'filter' }, '-=0.35')
+      .from(heroActions, { y: 8, opacity: 0, duration: 0.4 }, '-=0.25');
   }
 
-  // Staggered cards reveal on scroll
+  // Staggered cards reveal on scroll with optical blur-resolve
   const cardGrids = document.querySelectorAll('.animate-stagger-grid');
   cardGrids.forEach((grid) => {
     const cards = grid.children;
@@ -24,13 +24,15 @@ export function initAnimations() {
       gsap.from(cards, {
         scrollTrigger: {
           trigger: grid,
-          start: 'top 85%',
+          start: 'top 88%',
         },
-        y: 25,
+        y: 10,
+        filter: 'blur(4px)',
         opacity: 0,
-        duration: 0.5,
-        stagger: 0.1,
-        ease: 'power2.out',
+        duration: 0.4,
+        stagger: 0.06,
+        ease: 'power3.out',
+        clearProps: 'filter,transform',
       });
     }
   });

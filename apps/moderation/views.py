@@ -15,9 +15,15 @@ def queue_view(request):
     cases = ModerationCase.objects.filter(status=status_filter).select_related(
         "report", "report__submitted_by", "report__category", "report__locality"
     )
+    counts = {
+        "open": ModerationCase.objects.filter(status=ModerationCase.Status.OPEN).count(),
+        "under_review": ModerationCase.objects.filter(status=ModerationCase.Status.UNDER_REVIEW).count(),
+        "resolved": ModerationCase.objects.filter(status=ModerationCase.Status.RESOLVED).count(),
+    }
     return render(request, "moderation/queue.html", {
         "cases": cases,
         "selected_status": status_filter,
+        "counts": counts,
     })
 
 @user_passes_test(is_moderator)

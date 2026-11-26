@@ -1,14 +1,18 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
+from django.views.decorators.http import require_POST
 from django.db.models import Q
 from .models import Challenge, ChallengeFollow, ChallengeNeed
 from apps.taxonomy.models import Category
 from apps.geography.models import Locality
 
+@login_required
 def explore_view(request):
     """Explore Challenges by problem, locality, and contribution needs."""
-    challenges_qs = Challenge.objects.filter(is_public=True).exclude(stage=Challenge.Stage.DRAFT)
+    challenges_qs = Challenge.objects.filter(is_public=True).exclude(stage=Challenge.Stage.DRAFT).select_related(
+        "category", "locality", "steward"
+    ).prefetch_related("endorsements", "contribution_needs", "discussions__comments")
 
     query = request.GET.get("q", "").strip()
     category_slug = request.GET.get("category", "").strip()
@@ -46,12 +50,17 @@ def explore_view(request):
         "query": query,
     }
 
-    # If HTMX request, render only the partial list of cards
-    if request.headers.get("HX-Request"):
+    # If HTMX request specifically targeting the challenge grid, render only the partial
+    if (
+        request.headers.get("HX-Request")
+        and request.headers.get("HX-Target") == "challenge-grid-container"
+        and not request.headers.get("HX-Boosted")
+    ):
         return render(request, "challenges/partials/challenge_grid.html", context)
 
     return render(request, "challenges/explore.html", context)
 
+@login_required
 def challenge_detail_view(request, slug):
     challenge = get_object_or_404(
         Challenge.objects.select_related("category", "locality", "steward"),
@@ -66,6 +75,7 @@ def challenge_detail_view(request, slug):
     proposals = challenge.proposals.exclude(status="draft").select_related("author")
     milestones = challenge.milestones.all()
     updates = challenge.updates.select_related("author")[:10]
+    discussions = challenge.discussions.select_related("created_by").prefetch_related("comments").order_by("-created_at")
     
     # Check for outcome report
     outcome = getattr(challenge, "outcome_report", None)
@@ -78,6 +88,7 @@ def challenge_detail_view(request, slug):
         "proposals": proposals,
         "milestones": milestones,
         "updates": updates,
+        "discussions": discussions,
         "outcome": outcome,
     }
     return render(request, "challenges/challenge_detail.html", context)
@@ -99,6 +110,8 @@ def follow_toggle_htmx(request, slug):
         "is_following": is_following
     })
 
+@login_required
+@require_POST
 def endorse_challenge_htmx(request, slug):
     challenge = get_object_or_404(Challenge, slug=slug)
     is_endorsed = False

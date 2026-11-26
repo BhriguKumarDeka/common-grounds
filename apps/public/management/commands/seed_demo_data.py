@@ -1,3 +1,6 @@
+import os
+import random
+from django.conf import settings
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 from datetime import timedelta
@@ -6,8 +9,11 @@ from apps.geography.models import Locality
 from apps.taxonomy.models import Category, Tag
 from apps.reports.models import ProblemReport
 from apps.challenges.models import Challenge, ChallengeSource, ChallengeNeed, Milestone, ChallengeUpdate, OutcomeReport
-from apps.collaboration.models import SolutionProposal, Team, TeamMembership, TeamTask
+from apps.collaboration.models import SolutionProposal, Team, TeamMembership, TeamTask, DiscussionThread, Comment
 from apps.moderation.models import ModerationCase
+from apps.social.models import Community, CommunityMembership, Post, PostComment
+from apps.accounts.models import UserFollow, Notification
+from apps.public.services.randomuser import fetch_randomuser_avatars
 
 class Command(BaseCommand):
     help = "Seeds comprehensive demo data for Common Grounds matching the PRD demonstration scenario."
@@ -88,14 +94,53 @@ class Command(BaseCommand):
         resident.set_password("pass1234")
         resident.save()
 
-        # Update profiles
+        # Fetch randomuser.me portraits for avatars + load local curated images from static/dist/images/
+        self.stdout.write("Fetching profile portraits from randomuser.me & loading local post visuals...")
+        portrait_urls = fetch_randomuser_avatars(count=5)
+        images_dir = os.path.join(settings.BASE_DIR, "static", "dist", "images")
+        local_images = []
+        if os.path.isdir(images_dir):
+            local_images = [
+                f"/static/dist/images/{fname}"
+                for fname in sorted(os.listdir(images_dir))
+                if fname.lower().endswith((".webp", ".jpg", ".jpeg", ".png"))
+            ]
+        random.shuffle(local_images)
+        scene_urls = local_images or ["/static/dist/assets/commongroundslogo.png"]
+
+        student_user, _ = User.objects.get_or_create(
+            email="student@commongrounds.local",
+            defaults={
+                "display_name": "Tanya Sharma",
+                "is_moderator": False,
+            }
+        )
+        student_user.set_password("pass1234")
+        student_user.save()
+
+        # Update profiles & assign AIC portrait avatars
         resident.profile.locality = locality
+        resident.profile.bio = "Neighborhood resident, evening walker, and active community organizer."
+        resident.profile.avatar_url = portrait_urls[0] if len(portrait_urls) > 0 else ""
         resident.profile.skills.add(skill_res, skill_out)
         resident.profile.save()
 
         steward.profile.locality = locality
+        steward.profile.bio = "Renewable energy engineer helping neighbors design practical local infrastructure."
+        steward.profile.avatar_url = portrait_urls[1] if len(portrait_urls) > 1 else ""
         steward.profile.skills.add(skill_eng, skill_data)
         steward.profile.save()
+
+        moderator.profile.locality = locality
+        moderator.profile.bio = "Civic steward & community mediator connecting residents with local teams."
+        moderator.profile.avatar_url = portrait_urls[2] if len(portrait_urls) > 2 else ""
+        moderator.profile.save()
+
+        student_user.profile.locality = locality
+        student_user.profile.bio = "Environmental research student conducting urban stream & biodiversity surveys."
+        student_user.profile.avatar_url = portrait_urls[3] if len(portrait_urls) > 3 else ""
+        student_user.profile.skills.add(skill_res, skill_data)
+        student_user.profile.save()
 
         # 5. Problem Report (matching PRD Section 17.4 demonstration scenario)
         report, _ = ProblemReport.objects.get_or_create(
@@ -111,11 +156,15 @@ class Command(BaseCommand):
                 "latitude": 28.5535,
                 "longitude": 77.1942,
                 "has_map_pin": True,
+                "image_url": scene_urls[1] if len(scene_urls) > 1 else "",
                 "status": ProblemReport.Status.ACCEPTED,
                 "reviewed_at": timezone.now(),
             }
         )
-        report.endorsements.add(resident, steward)
+        if scene_urls:
+            report.image_url = scene_urls[1 % len(scene_urls)]
+            report.save(update_fields=["image_url"])
+        report.endorsements.add(resident, steward, student_user)
 
         # Additional community reports with map pins for the civic radar
         report2, _ = ProblemReport.objects.get_or_create(
@@ -313,6 +362,177 @@ class Command(BaseCommand):
                 "author": steward,
                 "content": "The student & resident survey team documented average illumination of only 2.8-3.4 lux across the western pathway. Recommendations for 20-lux targeted bollards have been incorporated into the pilot proposal.",
                 "update_type": ChallengeUpdate.UpdateType.MILESTONE,
+            }
+        )
+
+        # 11. Discussion Threads & Comments
+        thread1, _ = DiscussionThread.objects.get_or_create(
+            challenge=challenge,
+            title="Comparing LiFePO4 vs Lead-Acid for solar bollard batteries under Delhi summer heat",
+            defaults={
+                "description": "With summer temperatures regularly exceeding 44°C in South Delhi, sealed lead-acid batteries degrade within 14 months. Should we mandate LiFePO4 for the pilot spec?",
+                "created_by": resident,
+            }
+        )
+
+        c1, _ = Comment.objects.get_or_create(
+            thread=thread1,
+            author=resident,
+            content="LiFePO4 chemistry easily withstands up to 55°C operating ambient without thermal runaway. Even though the upfront unit cost is ~25% higher, the cycle life is 2000+ compared to 400 for lead-acid.",
+        )
+        c1.upvotes.add(steward, moderator)
+
+        c1_reply, _ = Comment.objects.get_or_create(
+            thread=thread1,
+            parent=c1,
+            author=steward,
+            content="Agreed. I reached out to a solar hardware supplier in Okhla Phase II who can deliver 12V 12Ah LiFePO4 packs with built-in BMS for our 4 pilot units.",
+        )
+        c1_reply.upvotes.add(resident)
+
+        Comment.objects.get_or_create(
+            thread=thread1,
+            parent=c1_reply,
+            author=resident,
+            content="That is great news! Let's ensure the supplier provides IP67 enclosure seals so monsoonal humidity doesn't short the BMS pins.",
+        )
+
+        c2, _ = Comment.objects.get_or_create(
+            thread=thread1,
+            author=moderator,
+            content="Also verify that the bollards use tamper-resistant Torx or penta-head bolts so units cannot be unbolted and pilfered at night.",
+        )
+        c2.upvotes.add(steward)
+
+        # Thread 2: Water recharge discussion
+        DiscussionThread.objects.get_or_create(
+            title="Sourcing permeable geotextile membrane for Green Park rainwater pits",
+            defaults={
+                "description": "To prevent silt clogging the gravel filter layer in recharge pits, what grade of non-woven geotextile membrane is readily available in local Delhi markets?",
+                "created_by": steward,
+            }
+        )
+
+        # 12. Civic Communities, General Posts, Follows & Notifications
+        comm_river, _ = Community.objects.get_or_create(
+            name="Clean River Initiative",
+            defaults={
+                "description": "Residents, environmental researchers, and student volunteers collaborating on urban stream and drainage conservation.",
+                "category": env_cat,
+                "locality": locality,
+                "created_by": steward,
+            }
+        )
+        comm_dev, _ = Community.objects.get_or_create(
+            name="Neighbourhood Development Group",
+            defaults={
+                "description": "Discussing public lighting, pedestrian safety, drainage infrastructure, and civic maintenance across Hauz Khas.",
+                "category": infra_cat,
+                "locality": locality,
+                "created_by": moderator,
+            }
+        )
+        comm_student, _ = Community.objects.get_or_create(
+            name="Student Volunteer Network",
+            defaults={
+                "description": "Connecting university students with field surveys, lux audits, and local civic action.",
+                "category": env_cat,
+                "locality": locality,
+                "created_by": resident,
+            }
+        )
+        for comm in (comm_river, comm_dev, comm_student):
+            CommunityMembership.objects.get_or_create(community=comm, user=resident)
+            CommunityMembership.objects.get_or_create(community=comm, user=steward)
+
+        post1, _ = Post.objects.get_or_create(
+            author=student_user,
+            title="Untreated runoff observed near southern storm drain",
+            defaults={
+                "post_type": Post.PostType.OBSERVATION,
+                "content": "Noticed cloudy wastewater entering the southern storm drain after 6 PM. Has anyone conducted a basic TDS or pH test in this stretch?",
+                "category": env_cat,
+                "locality": locality,
+                "community": comm_river,
+                "latitude": 28.5515,
+                "longitude": 77.1965,
+                "has_map_pin": True,
+                "image_url": scene_urls[0] if len(scene_urls) > 0 else "",
+            }
+        )
+        if scene_urls:
+            post1.image_url = scene_urls[0 % len(scene_urls)]
+            post1.save(update_fields=["image_url"])
+        post1.likes.add(steward, moderator, resident)
+        PostComment.objects.get_or_create(
+            post=post1,
+            author=steward,
+            content="I have portable TDS and dissolved-oxygen strips. Let's coordinate a quick sample check tomorrow morning at 8 AM.",
+        )
+
+        post2, _ = Post.objects.get_or_create(
+            author=steward,
+            title="Field Guide: Measuring Pedestrian Lux Levels with Mobile Sensors",
+            defaults={
+                "post_type": Post.PostType.KNOWLEDGE,
+                "content": "For volunteers joining evening safety audits: hold the sensor 1.2m above ground level away from direct glare and log readings every 20 meters.",
+                "category": infra_cat,
+                "locality": locality,
+                "community": comm_dev,
+                "image_url": scene_urls[2 % len(scene_urls)] if scene_urls else "",
+            }
+        )
+        if scene_urls:
+            post2.image_url = scene_urls[2 % len(scene_urls)]
+            post2.save(update_fields=["image_url"])
+
+        post3, _ = Post.objects.get_or_create(
+            author=resident,
+            title="Weekend park trail & litter clean-up walk this Saturday 7 AM",
+            defaults={
+                "post_type": Post.PostType.ACTIVITY,
+                "content": "Meeting at Deer Park Gate 2 with biodegradable bags and gloves. Neighbors, students, and morning walkers all welcome!",
+                "category": env_cat,
+                "locality": locality,
+                "community": comm_student,
+                "image_url": scene_urls[3 % len(scene_urls)] if scene_urls else "",
+            }
+        )
+        if scene_urls:
+            post3.image_url = scene_urls[3 % len(scene_urls)]
+            post3.save(update_fields=["image_url"])
+        post3.likes.add(student_user, steward)
+
+        post4, _ = Post.objects.get_or_create(
+            author=moderator,
+            title="Ideas for shaded community seating along the southern pathway?",
+            defaults={
+                "post_type": Post.PostType.DISCUSSION,
+                "content": "Several senior citizens asked for shaded benches near the fitness corner. What low-maintenance reclaimed wood or stone options work best?",
+                "category": infra_cat,
+                "locality": locality,
+                "community": comm_dev,
+                "image_url": scene_urls[4 % len(scene_urls)] if scene_urls else "",
+            }
+        )
+        if scene_urls:
+            post4.image_url = scene_urls[4 % len(scene_urls)]
+            post4.save(update_fields=["image_url"])
+
+        if scene_urls:
+            challenge.image_url = scene_urls[5 % len(scene_urls)]
+            challenge.save(update_fields=["image_url"])
+            report2.image_url = scene_urls[6 % len(scene_urls)]
+            report2.save(update_fields=["image_url"])
+
+        UserFollow.objects.get_or_create(follower=resident, following=steward)
+        Notification.objects.get_or_create(
+            recipient=resident,
+            actor=steward,
+            verb="commented on your observation post",
+            defaults={
+                "category": Notification.Category.SOCIAL,
+                "target_url": "/feed/",
             }
         )
 

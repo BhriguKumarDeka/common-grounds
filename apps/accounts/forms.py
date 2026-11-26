@@ -4,13 +4,15 @@ from django.contrib.auth.forms import UserCreationForm
 from .models import User, Profile, Skill
 from apps.geography.models import Locality
 
+_INPUT_CLS = "w-full px-4 py-2.5 rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-zinc-100/75 dark:bg-zinc-900/80 text-zinc-950 dark:text-zinc-50 placeholder-zinc-400 dark:placeholder-zinc-500 focus:bg-white dark:focus:bg-zinc-900 focus:ring-2 focus:ring-[#0094FC]/25 focus:border-[#0094FC] outline-none transition text-sm"
+
 class CustomUserCreationForm(forms.ModelForm):
     password = forms.CharField(widget=forms.PasswordInput(attrs={
-        "class": "w-full px-4 py-2.5 rounded-lg border border-neutral-300 focus:ring-2 focus:ring-emerald-600 focus:border-transparent outline-none transition",
-        "placeholder": "Create a secure password"
+        "class": _INPUT_CLS,
+        "placeholder": "Password"
     }))
     password_confirm = forms.CharField(widget=forms.PasswordInput(attrs={
-        "class": "w-full px-4 py-2.5 rounded-lg border border-neutral-300 focus:ring-2 focus:ring-emerald-600 focus:border-transparent outline-none transition",
+        "class": _INPUT_CLS,
         "placeholder": "Confirm password"
     }))
 
@@ -19,12 +21,12 @@ class CustomUserCreationForm(forms.ModelForm):
         fields = ("email", "display_name")
         widgets = {
             "email": forms.EmailInput(attrs={
-                "class": "w-full px-4 py-2.5 rounded-lg border border-neutral-300 focus:ring-2 focus:ring-emerald-600 focus:border-transparent outline-none transition",
+                "class": _INPUT_CLS,
                 "placeholder": "you@example.com"
             }),
             "display_name": forms.TextInput(attrs={
-                "class": "w-full px-4 py-2.5 rounded-lg border border-neutral-300 focus:ring-2 focus:ring-emerald-600 focus:border-transparent outline-none transition",
-                "placeholder": "Pseudonym or Public Name (e.g. Maya R.)"
+                "class": _INPUT_CLS,
+                "placeholder": "Display name"
             }),
         }
 
@@ -45,11 +47,11 @@ class CustomUserCreationForm(forms.ModelForm):
 
 class EmailLoginForm(forms.Form):
     email = forms.EmailField(widget=forms.EmailInput(attrs={
-        "class": "w-full px-4 py-2.5 rounded-lg border border-neutral-300 focus:ring-2 focus:ring-emerald-600 focus:border-transparent outline-none transition",
+        "class": _INPUT_CLS,
         "placeholder": "you@example.com"
     }))
     password = forms.CharField(widget=forms.PasswordInput(attrs={
-        "class": "w-full px-4 py-2.5 rounded-lg border border-neutral-300 focus:ring-2 focus:ring-emerald-600 focus:border-transparent outline-none transition",
+        "class": _INPUT_CLS,
         "placeholder": "Your password"
     }))
 
@@ -70,17 +72,13 @@ class ProfileForm(forms.ModelForm):
         fields = ("bio", "locality", "skills", "interests", "public_profile_visibility")
         widgets = {
             "bio": forms.Textarea(attrs={
-                "rows": 3,
-                "class": "w-full px-4 py-2 rounded-lg border border-neutral-300 focus:ring-2 focus:ring-emerald-600 focus:border-transparent outline-none",
-                "placeholder": "Briefly describe your background, interests or civic passions..."
+                "rows": 4,
+                "class": _INPUT_CLS + " resize-none",
+                "placeholder": "Tell neighbours about yourself..."
             }),
             "locality": forms.Select(attrs={
-                "class": "w-full px-4 py-2 rounded-lg border border-neutral-300 focus:ring-2 focus:ring-emerald-600 focus:border-transparent outline-none"
+                "class": _INPUT_CLS
             }),
-            "skills": forms.SelectMultiple(attrs={
-                "class": "w-full px-4 py-2 rounded-lg border border-neutral-300 focus:ring-2 focus:ring-emerald-600 focus:border-transparent outline-none"
-            }),
-            "interests": forms.SelectMultiple(attrs={
-                "class": "w-full px-4 py-2 rounded-lg border border-neutral-300 focus:ring-2 focus:ring-emerald-600 focus:border-transparent outline-none"
-            }),
+            "skills": forms.CheckboxSelectMultiple(),
+            "interests": forms.CheckboxSelectMultiple(),
         }

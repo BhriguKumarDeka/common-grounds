@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% load hugeicons_stroke %}
+
+{% block title %}Discover People & Expertise — Common Grounds{% endblock %}
+
+{% block content %}
+<div class="page-shell py-6 space-y-6">
+
+    <div class="border-b border-zinc-200 dark:border-zinc-800 pb-5 space-y-1">
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-zinc-950 dark:text-zinc-50 font-display headline-balance">
+            Discover neighbors &amp; expertise
+        </h1>
+        <p class="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 max-w-2xl text-pretty">
+            Find civil engineers, environmental researchers, student volunteers, and neighborhood stewards near your locality.
+        </p>
+    </div>
+
+    <form method="get" class="frost-surface-layer rounded-xl p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <input type="text" name="q" value="{{ query }}" placeholder="Search by name, bio, or expertise..."
+               class="px-3.5 py-2 rounded-lg border border-zinc-200 dark:border-white/[0.08] bg-zinc-50 dark:bg-white/[0.03] text-xs text-zinc-900 dark:text-zinc-100 outline-none">
+        <select name="skill" class="px-3.5 py-2 rounded-lg border border-zinc-200 dark:border-white/[0.08] bg-zinc-50 dark:bg-white/[0.03] text-xs text-zinc-900 dark:text-zinc-100 outline-none">
+            <option value="">All Skills & Expertise</option>
+            {% for sk in skills %}
+                <option value="{{ sk.slug }}" {% if selected_skill == sk.slug %}selected{% endif %}>{{ sk.name }}</option>
+            {% endfor %}
+        </select>
+        <div class="flex gap-2">
+            <select name="locality" class="flex-1 px-3.5 py-2 rounded-lg border border-zinc-200 dark:border-white/[0.08] bg-zinc-50 dark:bg-white/[0.03] text-xs text-zinc-900 dark:text-zinc-100 outline-none">
+                <option value="">All Localities</option>
+                {% for loc in localities %}
+                    <option value="{{ loc.id }}" {% if selected_locality == loc.id|stringformat:"s" %}selected{% endif %}>{{ loc.name }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" class="px-4 py-2 rounded-lg text-xs font-semibold bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 cursor-pointer">
+                Find
+            </button>
+        </div>
+    </form>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 animate-stagger-grid">
+        {% for member in members %}
+            <div class="profile-card-v2 flex flex-col justify-between gap-5">
+                <!-- Top Role + Contribution Count Row (Image 2 Reference) -->
+                <div class="flex items-center justify-between gap-2 text-xs">
+                    <span class="font-medium text-stone-700 dark:text-zinc-200 truncate">
+                        {% if member.is_moderator %}Community Moderator{% elif member.is_staff %}Civic Steward{% else %}Neighborhood Contributor{% endif %}
+                    </span>
+                    <span class="text-stone-400 dark:text-zinc-500 tabular-nums shrink-0">
+                        {{ member.stewarded_challenges.count|add:member.posts.count|add:member.problem_reports.count }}+ Contributions
+                    </span>
+                </div>
+
+                <!-- Avatar + Name + Live Green Status Dot -->
+                <div class="flex items-center gap-3.5">
+                    <a href="{% url 'accounts:member_detail' user_id=member.id %}" class="w-12 h-12 rounded-full overflow-hidden bg-stone-200 dark:bg-zinc-800 flex items-center justify-center text-sm font-bold text-stone-900 dark:text-zinc-100 shrink-0 ring-2 ring-stone-200/80 dark:ring-white/10">
+                        {% if member.get_avatar_url %}
+                            <img src="{{ member.get_avatar_url }}" alt="{{ member.get_public_name }}" class="w-full h-full object-cover" loading="lazy">
+                        {% else %}
+                            {{ member.get_public_name|slice:":2"|upper }}
+                        {% endif %}
+                    </a>
+                    <div class="min-w-0">
+                        <a href="{% url 'accounts:member_detail' user_id=member.id %}" class="text-base font-bold text-stone-950 dark:text-white hover:underline block truncate">
+                            {{ member.get_public_name }}
+                        </a>
+                        <span class="inline-flex items-center gap-1.5 text-xs text-stone-500 dark:text-zinc-400 mt-0.5">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.7)]"></span>
+                            <span>Active in community</span>
+                        </span>
+                    </div>
+                </div>
+
+                <!-- 3-Column Metadata Strip with Vertical Dividers -->
+                <div class="grid grid-cols-3 divide-x divide-stone-200/80 dark:divide-white/[0.08] py-1">
+                    <div class="pr-2.5 min-w-0">
+                        <span class="text-[11px] text-stone-400 dark:text-zinc-500 block">Based in</span>
+                        <span class="text-xs font-semibold text-stone-900 dark:text-zinc-100 block truncate mt-0.5">
+                            {% if member.profile.locality %}{{ member.profile.locality.name }}{% else %}Local{% endif %}
+                        </span>
+                    </div>
+                    <div class="px-2.5 min-w-0">
+                        <span class="text-[11px] text-stone-400 dark:text-zinc-500 block">Focus</span>
+                        <span class="text-xs font-semibold text-stone-900 dark:text-zinc-100 block truncate mt-0.5">
+                            {% with first_skill=member.profile.skills.first %}{% if first_skill %}{{ first_skill.name }}{% else %}Civic Action{% endif %}{% endwith %}
+                        </span>
+                    </div>
+                    <div class="pl-2.5 min-w-0">
+                        <span class="text-[11px] text-stone-400 dark:text-zinc-500 block">Joined</span>
+                        <span class="text-xs font-semibold text-stone-900 dark:text-zinc-100 block truncate mt-0.5 tabular-nums">
+                            {{ member.date_joined|date:"M Y" }}
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Dual Rounded Action Buttons -->
+                <div class="grid grid-cols-2 gap-2.5">
+                    {% if user.is_authenticated and user.id != member.id %}
+                        {% if member.id in following_ids %}
+                            <button type="button"
+                                    hx-post="{% url 'accounts:follow_toggle' user_id=member.id %}"
+                                    hx-swap="outerHTML"
+                                    class="profile-card-btn profile-card-btn--primary">
+                                <span class="hgi-inline w-4 h-4">{% hgi_stroke name="user-check-01" size="15" color="currentColor" stroke_width="1.8" %}</span>
+                                <span>Following</span>
+                            </button>
+                        {% else %}
+                            <button type="button"
+                                    hx-post="{% url 'accounts:follow_toggle' user_id=member.id %}"
+                                    hx-swap="outerHTML"
+                                    class="profile-card-btn profile-card-btn--primary">
+                                <span class="hgi-inline w-4 h-4">{% hgi_stroke name="add-circle" size="15" color="currentColor" stroke_width="1.8" %}</span>
+                                <span>Follow</span>
+                            </button>
+                        {% endif %}
+                    {% else %}
+                        <a href="{% url 'accounts:member_detail' user_id=member.id %}" class="profile-card-btn profile-card-btn--primary">
+                            <span>View Profile</span>
+                        </a>
+                    {% endif %}
+                    <a href="{% url 'accounts:member_detail' user_id=member.id %}" class="profile-card-btn profile-card-btn--secondary">
+                        <span class="hgi-inline w-4 h-4">{% hgi_stroke name="bubble-chat" size="15" color="currentColor" stroke_width="1.8" %}</span>
+                        <span>Collaborate</span>
+                    </a>
+                </div>
+            </div>
+        {% empty %}
+            <div class="col-span-full frost-surface-layer rounded-xl p-10 text-center text-xs text-zinc-500 dark:text-zinc-400">
+                No contributors found matching this filter.
+            </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

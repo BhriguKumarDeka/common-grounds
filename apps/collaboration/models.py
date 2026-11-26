@@ -227,6 +227,15 @@ class DiscussionThread(models.Model):
     challenge = models.ForeignKey(
         "challenges.Challenge",
         on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="discussions"
+    )
+    report = models.ForeignKey(
+        "reports.ProblemReport",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
         related_name="discussions"
     )
     team = models.ForeignKey(
@@ -237,6 +246,7 @@ class DiscussionThread(models.Model):
         related_name="discussions"
     )
     title = models.CharField(max_length=200)
+    description = models.TextField(blank=True, help_text="Initial thought or problem context for discussion")
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE
@@ -249,17 +259,32 @@ class DiscussionThread(models.Model):
     def __str__(self):
         return self.title
 
+    def comments_count(self):
+        return self.comments.count()
+
 class Comment(models.Model):
     thread = models.ForeignKey(
         DiscussionThread,
         on_delete=models.CASCADE,
         related_name="comments"
     )
+    parent = models.ForeignKey(
+        "self",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="replies"
+    )
     author = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE
     )
     content = models.TextField()
+    upvotes = models.ManyToManyField(
+        settings.AUTH_USER_MODEL,
+        blank=True,
+        related_name="upvoted_comments"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -268,3 +293,9 @@ class Comment(models.Model):
 
     def __str__(self):
         return f"Comment by {self.author.get_public_name()} on {self.thread.title}"
+
+    def upvotes_count(self):
+        return self.upvotes.count()
+
+    def is_root(self):
+        return self.parent is None

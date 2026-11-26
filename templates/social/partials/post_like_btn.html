@@ -1,0 +1,9 @@
+{% load hugeicons_stroke %}
+<button type="button"
+        hx-post="{% url 'social:toggle_post_like' ref=post.public_reference %}"
+        hx-swap="outerHTML"
+        class="post-action post-like {% if is_liked or request.user in post.likes.all %}is-selected{% endif %}"
+        aria-label="{% if is_liked or request.user in post.likes.all %}Unlike{% else %}Like{% endif %} this post">
+    {% hgi_stroke name="favourite" size="18" color="currentColor" stroke_width="1.8" %}
+    <span class="tabular-nums">{{ count|default:post.likes.count }}</span>
+</button>

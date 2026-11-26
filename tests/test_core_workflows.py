@@ -18,13 +18,29 @@ class TestCommonGroundsLifecycle:
         landing_resp = client.get(reverse("public:landing"))
         assert landing_resp.status_code == 200
 
+        # Platform community views require authentication
+        feed_resp = client.get(reverse("public:feed"))
+        assert feed_resp.status_code == 302
+        assert reverse("accounts:login") in feed_resp.url
+
         explore_resp = client.get(reverse("challenges:explore"))
-        assert explore_resp.status_code == 200
+        assert explore_resp.status_code == 302
+        assert reverse("accounts:login") in explore_resp.url
 
         # Verify map markers API
         markers_resp = client.get(reverse("public:api_map_markers"))
         assert markers_resp.status_code == 200
         assert "markers" in markers_resp.json()
+
+        # Verify same-origin Art Institute image proxy
+        proxy_resp = client.get(reverse("public:artic_image_proxy", kwargs={"image_id": "2d484387-2509-5e8e-2c43-22f9981972eb", "size": 200}))
+        assert proxy_resp.status_code == 200
+        assert proxy_resp["Content-Type"].startswith("image/")
+
+        # Verify same-origin randomuser.me avatar proxy
+        avatar_resp = client.get(reverse("public:avatar_image_proxy", kwargs={"gender": "women", "idx": 44}))
+        assert avatar_resp.status_code == 200
+        assert avatar_resp["Content-Type"].startswith("image/")
 
     def test_problem_report_intake_and_moderation_queue(self, resident_user, sample_category, sample_locality):
         report = ProblemReport.objects.create(
@@ -105,3 +121,173 @@ class TestCommonGroundsLifecycle:
         task.status = TeamTask.Status.IN_PROGRESS
         task.save()
         assert task.status == TeamTask.Status.IN_PROGRESS
+
+    def test_quick_create_report_with_image_and_coordinates(self, client, resident_user, sample_category, sample_locality):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        import io
+        from PIL import Image
+
+        client.force_login(resident_user)
+
+        # Generate a small in-memory test image
+        img_io = io.BytesIO()
+        test_img = Image.new("RGB", (100, 100), color=(30, 80, 50))
+        test_img.save(img_io, format="JPEG")
+        img_file = SimpleUploadedFile("test_report.jpg", img_io.getvalue(), content_type="image/jpeg")
+
+        post_data = {
+            "title": "Broken storm water drain cover",
+            "description": "Pedestrians can trip during heavy rain hours.",
+            "category_id": sample_category.id,
+            "locality_id": sample_locality.id,
+            "approximate_location": "Corner of Market Gate 3",
+            "latitude": "28.5539",
+            "longitude": "77.1950",
+            "image": img_file,
+        }
+
+        response = client.post(reverse("reports:quick_create"), post_data, follow=True)
+        assert response.status_code == 200
+
+        created_report = ProblemReport.objects.filter(title="Broken storm water drain cover").first()
+        assert created_report is not None
+        assert created_report.has_map_pin is True
+        assert float(created_report.latitude) == 28.5539
+        assert float(created_report.longitude) == 77.1950
+        assert bool(created_report.image) is True
+
+        # Test community feed displays this report card
+        feed_resp = client.get(reverse("public:feed") + f"?locality={sample_locality.id}")
+        assert feed_resp.status_code == 200
+        assert "Broken storm water drain cover" in feed_resp.content.decode("utf-8")
+
+    def test_challenges_explore_htmx_boost_safety(self, client, resident_user):
+        client.force_login(resident_user)
+        explore_url = reverse("challenges:explore")
+
+        # 1. Standard request must return full page layout with rail navigation
+        normal_resp = client.get(explore_url)
+        assert normal_resp.status_code == 200
+        assert "class=\"app-rail\"" in normal_resp.content.decode("utf-8")
+
+        # 2. Boosted navbar request (HX-Request: true + HX-Boosted: true) must return FULL page
+        boosted_resp = client.get(explore_url, HTTP_HX_REQUEST="true", HTTP_HX_BOOSTED="true")
+        assert boosted_resp.status_code == 200
+        assert "class=\"app-rail\"" in boosted_resp.content.decode("utf-8")
+
+        # 3. Targeted partial request (HX-Request: true + HX-Target: challenge-grid-container)
+        partial_resp = client.get(
+            explore_url,
+            HTTP_HX_REQUEST="true",
+            HTTP_HX_TARGET="challenge-grid-container"
+        )
+        assert partial_resp.status_code == 200
+        # Partial must NOT contain the full rail navigation
+        assert "class=\"app-rail\"" not in partial_resp.content.decode("utf-8")
+
+    def test_forum_discussion_and_threaded_comments(self, client, resident_user, moderator_user, sample_category, sample_locality):
+        from apps.collaboration.models import DiscussionThread, Comment
+
+        client.force_login(resident_user)
+
+        # 1. Start a discussion thread
+        thread_resp = client.post(reverse("collaboration:create_thread"), {
+            "title": "Community solar battery sizing discussion",
+            "description": "How many kWh should we size for 4 pathway bollards?",
+            "comment": "Initial estimation suggests 1.2 kWh total storage."
+        }, follow=True)
+        assert thread_resp.status_code == 200
+
+        thread = DiscussionThread.objects.filter(title="Community solar battery sizing discussion").first()
+        assert thread is not None
+        assert thread.created_by == resident_user
+        assert thread.comments.count() == 1
+
+        initial_comment = thread.comments.first()
+        assert initial_comment.author == resident_user
+        assert initial_comment.is_root() is True
+
+        # 2. Moderator replies via HTMX
+        client.force_login(moderator_user)
+        reply_resp = client.post(
+            reverse("collaboration:post_comment", kwargs={"thread_id": thread.id}),
+            {"content": "1.2 kWh provides 3 days of autonomy with 20W LED fixtures.", "parent_id": initial_comment.id},
+            HTTP_HX_REQUEST="true"
+        )
+        assert reply_resp.status_code == 200
+        assert "1.2 kWh provides 3 days of autonomy" in reply_resp.content.decode("utf-8")
+
+        assert thread.comments.count() == 2
+        reply = Comment.objects.filter(parent=initial_comment).first()
+        assert reply is not None
+        assert reply.author == moderator_user
+
+        # 3. Upvote comment via HTMX
+        upvote_resp = client.post(
+            reverse("collaboration:upvote_comment", kwargs={"comment_id": reply.id}),
+            HTTP_HX_REQUEST="true"
+        )
+        assert upvote_resp.status_code == 200
+        assert reply.upvotes_count() == 1
+
+    def test_social_post_community_follow_and_escalation(self, client, resident_user, moderator_user, sample_category, sample_locality):
+        from apps.social.models import Community, CommunityMembership, Post
+        from apps.accounts.models import UserFollow, Notification
+
+        client.force_login(resident_user)
+
+        # 1. Create a Community and verify membership
+        comm_resp = client.post(reverse("social:create_community"), {
+            "name": "Clean Stream Collective",
+            "description": "Residents and researchers monitoring urban stream quality.",
+            "category_id": sample_category.id,
+            "locality_id": sample_locality.id,
+        }, follow=True)
+        assert comm_resp.status_code == 200
+        comm = Community.objects.filter(name="Clean Stream Collective").first()
+        assert comm is not None
+        assert CommunityMembership.objects.filter(community=comm, user=resident_user).exists()
+
+        # 2. Create a general Observation Post
+        post_resp = client.post(reverse("social:create_post"), {
+            "post_type": Post.PostType.OBSERVATION,
+            "title": "Blocked culvert near east gate",
+            "content": "Silt and plastic debris blocking stormwater flow after rain.",
+            "category_id": sample_category.id,
+            "locality_id": sample_locality.id,
+            "community_id": comm.id,
+        }, follow=True)
+        assert post_resp.status_code == 200
+        post = Post.objects.filter(title="Blocked culvert near east gate").first()
+        assert post is not None
+
+        # 3. Moderator follows resident, likes post, comments, and escalates post to ProblemReport
+        client.force_login(moderator_user)
+        follow_resp = client.post(reverse("accounts:follow_toggle", kwargs={"user_id": resident_user.id}))
+        assert follow_resp.status_code == 200
+        assert UserFollow.objects.filter(follower=moderator_user, following=resident_user).exists()
+
+        like_resp = client.post(reverse("social:toggle_post_like", kwargs={"ref": post.public_reference}))
+        assert like_resp.status_code == 200
+        assert post.likes.count() == 1
+
+        comment_resp = client.post(
+            reverse("social:add_post_comment", kwargs={"ref": post.public_reference}),
+            {"content": "Let us escalate this for formal drainage triage."}
+        )
+        assert comment_resp.status_code == 200
+        assert post.comments.count() == 1
+
+        escalate_resp = client.post(
+            reverse("social:escalate_post", kwargs={"ref": post.public_reference}),
+            follow=True
+        )
+        assert escalate_resp.status_code == 200
+        post.refresh_from_db()
+        assert post.escalated_report is not None
+        assert post.escalated_report.title == "Blocked culvert near east gate"
+        assert Notification.objects.filter(recipient=resident_user).count() >= 3
+
+        # 4. Verify discover people and notifications pages return 200
+        assert client.get(reverse("accounts:discover_people")).status_code == 200
+        assert client.get(reverse("accounts:notifications")).status_code == 200

@@ -1,0 +1,17 @@
+{% load hugeicons_stroke %}
+<div id="follow-member-{{ member.id }}" class="flex items-center gap-2">
+    <button type="button"
+            hx-post="{% url 'accounts:follow_toggle' user_id=member.id %}"
+            hx-target="#follow-member-{{ member.id }}"
+            hx-swap="outerHTML"
+            class="flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer
+                   {% if is_following %}
+                       border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 hover:bg-zinc-200 dark:hover:bg-zinc-700
+                   {% else %}
+                       border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-[#18181c] text-zinc-900 dark:text-zinc-100 hover:bg-zinc-50 dark:hover:bg-zinc-800
+                   {% endif %}">
+        <span class="hgi-inline w-3.5 h-3.5">{% hgi_stroke name="user-add-01" size="14" color="currentColor" stroke_width="1.8" %}</span>
+        <span>{% if is_following %}Following{% else %}Follow{% endif %}</span>
+        <span class="text-[10px] font-mono opacity-70 tabular-nums">({{ followers_count|default:member.follower_relations.count }})</span>
+    </button>
+</div>

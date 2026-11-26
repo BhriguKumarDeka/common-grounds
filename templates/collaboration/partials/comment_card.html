@@ -1,0 +1,72 @@
+{% load hugeicons_stroke %}
+<div id="comment-{{ comment.id }}" 
+     x-data="{ showReplyBox: false }"
+     class="space-y-3 pt-3 {% if is_reply %}ml-4 sm:ml-6 pl-3 sm:pl-4 border-l-2 border-zinc-200 dark:border-zinc-800{% endif %}">
+    
+    <div class="flex items-start justify-between gap-3 text-xs">
+        <div class="flex items-center gap-2 min-w-0">
+            <span class="avatar-bubble avatar-bubble--discussion avatar-bubble--small">{{ comment.author.get_public_name|slice:":1"|upper }}</span>
+            <span class="post-author-name">{{ comment.author.get_public_name }}</span>
+            <span class="post-author-handle">@member-{{ comment.author.public_reference|slice:":8" }}</span>
+            <time class="text-zinc-500 dark:text-zinc-500 tabular-nums">{{ comment.created_at|timesince }} ago</time>
+        </div>
+
+        <div class="flex items-center gap-2">
+            {% include "collaboration/partials/comment_upvote_btn.html" with comment=comment %}
+        </div>
+    </div>
+
+    <!-- Content -->
+    <div class="text-xs sm:text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed text-pretty pl-8 break-words">
+        {{ comment.content|linebreaks }}
+    </div>
+
+    <!-- Actions (Reply trigger) -->
+    <div class="pl-8 flex items-center gap-4 text-xs font-medium text-zinc-500 dark:text-zinc-400">
+        {% if user.is_authenticated %}
+            <button type="button" 
+                    @click="showReplyBox = !showReplyBox"
+                    class="hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors flex items-center gap-1.5 btn-press">
+                <span class="hgi-inline w-3.5 h-3.5">{% hgi_stroke name="bubble-chat" size="14" color="currentColor" stroke_width="1.8" %}</span>
+                <span>Reply</span>
+            </button>
+        {% endif %}
+    </div>
+
+    <!-- Inline Reply Box (Collapsible Alpine) -->
+    {% if user.is_authenticated %}
+        <div x-show="showReplyBox" x-cloak class="pl-8 pt-2">
+            <form hx-post="{% url 'collaboration:post_comment' thread_id=thread.id %}"
+                  hx-target="#replies-for-comment-{{ comment.id }}"
+                  hx-swap="beforeend"
+                  @htmx:after-request="showReplyBox = false; $el.reset()"
+                  class="space-y-2">
+                {% csrf_token %}
+                <input type="hidden" name="parent_id" value="{{ comment.id }}">
+                <textarea name="content" 
+                          rows="2" 
+                          required
+                          placeholder="Write a constructive reply..."
+                          class="w-full text-xs bg-zinc-50 dark:bg-[#18181b] border border-zinc-200 dark:border-zinc-800 rounded-lg p-2.5 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-600 transition-colors"></textarea>
+                <div class="flex items-center justify-end gap-2">
+                    <button type="button" 
+                            @click="showReplyBox = false"
+                            class="px-3 py-1 text-xs rounded-md text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100">
+                        Cancel
+                    </button>
+                    <button type="submit" 
+                            class="px-3 py-1 text-xs font-semibold rounded-md bg-zinc-900 text-white dark:bg-white dark:text-zinc-900 hover:bg-black dark:hover:bg-zinc-200 transition-colors btn-press">
+                        Post Reply
+                    </button>
+                </div>
+            </form>
+        </div>
+    {% endif %}
+
+    <!-- Nested Replies Container -->
+    <div id="replies-for-comment-{{ comment.id }}" class="space-y-3">
+        {% for reply in comment.replies.all %}
+            {% include "collaboration/partials/comment_card.html" with comment=reply thread=thread is_reply=True %}
+        {% endfor %}
+    </div>
+</div>

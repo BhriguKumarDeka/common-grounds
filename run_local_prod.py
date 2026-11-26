@@ -16,6 +16,16 @@ def run_prod():
     print("=" * 70)
     
     try:
+        import django
+        django.setup()
+        from django.core.management import call_command
+        print("  [Staticfiles] Syncing static assets to staticfiles/...")
+        call_command("collectstatic", interactive=False, verbosity=0)
+        print("  [Staticfiles] Assets synced successfully.")
+    except Exception as e:
+        print(f"  [Staticfiles] Notice: {e}")
+
+    try:
         from waitress import serve
         from config.wsgi import application
         serve(application, host="127.0.0.1", port=8000, threads=4)

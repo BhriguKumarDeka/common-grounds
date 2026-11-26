@@ -9,25 +9,29 @@ gsap.registerPlugin(ScrollTrigger);
  * @param {import('alpinejs').default} Alpine
  */
 export function setupTransitions(htmx, Alpine) {
-  // Enable View Transitions API natively in HTMX
-  if (document.startViewTransition) {
-    htmx.config.globalViewTransitions = true;
-  }
+  // Disable View Transitions API on HTMX to prevent theme/layout flashing
+  htmx.config.globalViewTransitions = false;
 
   // HTMX After Settle: Hook for Alpine & GSAP refresh
   document.body.addEventListener('htmx:afterSettle', (event) => {
     // Refresh ScrollTrigger to recalculate new DOM coordinates
     ScrollTrigger.refresh();
 
-    // Trigger subtle entrance animations for newly swapped HTMX targets
+    // Trigger optical blur-resolve entrance for newly swapped HTMX targets
     const target = event.detail.target;
-    if (target && target.classList.contains('animate-on-swap')) {
-      gsap.from(target, {
-        opacity: 0,
-        y: 10,
-        duration: 0.3,
-        ease: 'power2.out',
-      });
+    if (target && (target.classList.contains('animate-on-swap') || target.id === 'feed-stream')) {
+      gsap.fromTo(
+        target,
+        { opacity: 0, filter: 'blur(5px)', y: 5 },
+        {
+          opacity: 1,
+          filter: 'blur(0px)',
+          y: 0,
+          duration: 0.28,
+          ease: 'power3.out',
+          clearProps: 'filter,transform',
+        }
+      );
     }
   });
 

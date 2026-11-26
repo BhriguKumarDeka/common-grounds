@@ -1,6 +1,7 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
+from django.views.decorators.http import require_POST
 from django.db.models import Q
 from .models import ProblemReport, ReportEvidence
 from .forms import ProblemReportWizardForm
@@ -14,10 +15,14 @@ def report_wizard_view(request):
             report = form.save(commit=False)
             report.submitted_by = request.user
             report.status = ProblemReport.Status.SUBMITTED
+
+            # Handle optional evidence / photo attachment
+            evidence_file = form.cleaned_data.get("evidence_file")
+            if evidence_file and not report.image:
+                report.image = evidence_file
+
             report.save()
 
-            # Handle optional evidence attachment
-            evidence_file = form.cleaned_data.get("evidence_file")
             if evidence_file:
                 ReportEvidence.objects.create(
                     problem_report=report,
@@ -38,7 +43,27 @@ def report_wizard_view(request):
     else:
         form = ProblemReportWizardForm()
 
-    return render(request, "reports/report_wizard.html", {"form": form})
+    error_steps = {
+        "category": 1,
+        "locality": 1,
+        "title": 2,
+        "description": 2,
+        "affected_group": 3,
+        "recurrence": 3,
+        "approximate_location": 3,
+        "evidence_file": 4,
+        "evidence_description": 4,
+        "image": 4,
+        "public_alias": 4,
+    }
+    initial_step = next(
+        (error_steps[field] for field in form.errors if field in error_steps),
+        1,
+    )
+    return render(request, "reports/report_wizard.html", {
+        "form": form,
+        "initial_step": initial_step,
+    })
 
 @login_required
 def my_reports_view(request):
@@ -47,14 +72,18 @@ def my_reports_view(request):
 
 @login_required
 def report_tracking_view(request, ref):
-    report = get_object_or_404(ProblemReport, public_reference=ref)
-    
-    # Access control: only submitter or staff/moderator
-    if report.submitted_by != request.user and not request.user.is_staff and not request.user.is_moderator:
-        messages.error(request, "You do not have permission to view this report.")
-        return redirect("reports:my_reports")
+    report = get_object_or_404(
+        ProblemReport.objects.exclude(status=ProblemReport.Status.DRAFT),
+        public_reference=ref,
+    )
 
-    if request.method == "POST" and "submitter_response" in request.POST:
+    can_manage = request.user.is_authenticated and (
+        report.submitted_by == request.user
+        or request.user.is_staff
+        or request.user.is_moderator
+    )
+
+    if can_manage and request.method == "POST" and "submitter_response" in request.POST:
         response_text = request.POST.get("submitter_response", "").strip()
         if response_text:
             report.clarification_notes += f"\n[Submitter Update]: {response_text}"
@@ -64,7 +93,10 @@ def report_tracking_view(request, ref):
             messages.success(request, "Your clarification has been submitted to the moderation team.")
             return redirect("reports:report_tracking", ref=report.public_reference)
 
-    return render(request, "reports/report_tracking.html", {"report": report})
+    return render(request, "reports/report_tracking.html", {
+        "report": report,
+        "can_manage": can_manage,
+    })
 
 def suggest_related_htmx(request):
     """HTMX endpoint to suggest potentially related reports as user types"""
@@ -87,6 +119,8 @@ def suggest_related_htmx(request):
         "query": query
     })
 
+@login_required
+@require_POST
 def endorse_report_htmx(request, ref):
     report = get_object_or_404(ProblemReport, public_reference=ref)
     is_endorsed = False
@@ -121,12 +155,14 @@ def quick_create_report(request):
         location_desc = request.POST.get("approximate_location", "").strip()
 
         if title and description and category_id and locality_id:
+            image_file = request.FILES.get("image")
             report = ProblemReport.objects.create(
                 submitted_by=request.user,
                 category_id=category_id,
                 locality_id=locality_id,
                 title=title,
                 description=description,
+                image=image_file,
                 affected_group=request.POST.get("affected_group", "Community Members"),
                 approximate_location=location_desc,
                 latitude=float(lat) if lat else None,
@@ -141,11 +177,11 @@ def quick_create_report(request):
             )
             messages.success(request, f"Observation '#{report.title}' posted for moderation review.")
             
-            if request.headers.get("HX-Request"):
+            if request.headers.get("HX-Request") and not request.headers.get("HX-Boosted"):
                 return render(request, "public/partials/feed_report_card.html", {
                     "item": report,
                     "is_just_posted": True,
                 })
-            return redirect("public:landing")
+            return redirect("public:feed")
             
-    return redirect("public:landing")
+    return redirect("public:feed")

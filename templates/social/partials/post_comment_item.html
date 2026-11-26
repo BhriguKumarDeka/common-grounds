@@ -1,0 +1,14 @@
+<div class="flex items-start gap-2.5 py-2 text-xs anim-frost-enter">
+    <a href="{% url 'accounts:member_detail' user_id=comment.author.id %}" class="w-6 h-6 rounded-full bg-zinc-200 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 font-bold flex items-center justify-center text-[10px] shrink-0 border border-zinc-300 dark:border-zinc-700">
+        {{ comment.author.get_public_name|slice:":1"|upper }}
+    </a>
+    <div class="flex-1 min-w-0">
+        <div class="flex items-baseline justify-between gap-2">
+            <a href="{% url 'accounts:member_detail' user_id=comment.author.id %}" class="font-semibold text-zinc-900 dark:text-zinc-100 hover:underline truncate">
+                {{ comment.author.get_public_name }}
+            </a>
+            <span class="text-[10px] text-zinc-400 dark:text-zinc-500 tabular-nums shrink-0">{{ comment.created_at|timesince }}</span>
+        </div>
+        <p class="text-zinc-700 dark:text-zinc-300 leading-relaxed mt-0.5 text-pretty">{{ comment.content }}</p>
+    </div>
+</div>

@@ -9,10 +9,12 @@ L.Icon.Default.mergeOptions({
   shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
 });
 
-// Tile Layer URLs (Free, no API key needed, modern minimal aesthetic)
+// CARTO's keyed raster endpoint. Keep the public key in Django settings so the
+// same configuration is used by maps across the site.
+export const CARTO_API_KEY = (typeof window !== 'undefined' && window.CARTO_API_KEY) || '';
 const TILES = {
-  light: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-  dark: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+  voyager: 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
+  fallback: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
 };
 
@@ -21,32 +23,42 @@ function isDarkMode() {
 }
 
 function getTileLayer() {
-  const url = isDarkMode() ? TILES.dark : TILES.light;
+  const hasCartoKey = Boolean(CARTO_API_KEY);
+  const url = hasCartoKey
+    ? `${TILES.voyager}?key=${encodeURIComponent(CARTO_API_KEY)}`
+    : TILES.fallback;
+  const attribution = hasCartoKey
+    ? TILES.attribution
+    : '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
   return L.tileLayer(url, {
     maxZoom: 19,
-    subdomains: 'abcd',
-    attribution: TILES.attribution,
+    subdomains: hasCartoKey ? '' : 'abc',
+    attribution,
   });
 }
 
-function createCustomIcon(color = 'emerald', iconType = 'challenge') {
-  const bgClass = color === 'emerald' 
-    ? 'background: linear-gradient(135deg, #059669, #10b981);' 
-    : color === 'amber'
-    ? 'background: linear-gradient(135deg, #d97706, #f59e0b);'
-    : 'background: linear-gradient(135deg, #0d9488, #14b8a6);';
+function createCustomIcon(type = 'challenge') {
+  const isDark = isDarkMode();
+  // Clean monochrome markers
+  const bg = type === 'challenge' 
+    ? (isDark ? '#ffffff' : '#09090b') 
+    : '#71717a';
+  const dotColor = type === 'challenge' 
+    ? (isDark ? '#09090b' : '#ffffff') 
+    : '#ffffff';
+  const border = isDark ? '2px solid rgba(0,0,0,0.8)' : '2px solid rgba(255,255,255,0.9)';
 
   const html = `
-    <div style="${bgClass} width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(0,0,0,0.25); border: 2px solid rgba(255,255,255,0.9);">
-      <div style="width: 8px; height: 8px; border-radius: 50%; background: white;"></div>
+    <div style="background: ${bg}; width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(0,0,0,0.3); border: ${border};">
+      <div style="width: 7px; height: 7px; border-radius: 50%; background: ${dotColor};"></div>
     </div>
   `;
   return L.divIcon({
     className: 'custom-map-marker',
     html: html,
-    iconSize: [28, 28],
-    iconAnchor: [14, 14],
-    popupAnchor: [0, -14],
+    iconSize: [26, 26],
+    iconAnchor: [13, 13],
+    popupAnchor: [0, -13],
   });
 }
 
@@ -74,14 +86,7 @@ export function initNeighborhoodRadar(container, items = []) {
 
   L.control.zoom({ position: 'bottomright' }).addTo(map);
 
-  let currentTileLayer = getTileLayer().addTo(map);
-
-  // Watch for theme changes to swap tiles live
-  const observer = new MutationObserver(() => {
-    map.removeLayer(currentTileLayer);
-    currentTileLayer = getTileLayer().addTo(map);
-  });
-  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+  getTileLayer().addTo(map);
 
   const bounds = L.latLngBounds();
 
@@ -91,24 +96,24 @@ export function initNeighborhoodRadar(container, items = []) {
     const latLng = [parseFloat(item.lat), parseFloat(item.lng)];
     bounds.extend(latLng);
 
-    const icon = createCustomIcon(
-      item.type === 'challenge' ? 'emerald' : 'amber',
-      item.type
-    );
-
+    const icon = createCustomIcon(item.type);
     const marker = L.marker(latLng, { icon }).addTo(map);
 
+    const isDark = isDarkMode();
+    const titleColor = isDark ? '#f4f4f5' : '#09090b';
+    const tagColor = isDark ? '#a1a1aa' : '#71717a';
+
     const popupHtml = `
-      <div class="p-3 text-xs space-y-1.5" style="min-width: 180px; max-width: 240px; font-family: 'Plus Jakarta Sans', sans-serif;">
+      <div class="p-3 text-xs space-y-1.5" style="min-width: 180px; max-width: 240px; font-family: 'Quicksand', sans-serif;">
         <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px;">
-          <span style="font-size: 10px; font-weight: 700; text-transform: uppercase; color: ${item.type === 'challenge' ? '#059669' : '#d97706'};">
-            ${item.type === 'challenge' ? 'Challenge' : 'Problem Report'}
+          <span style="font-size: 10px; font-weight: 700; color: ${tagColor};">
+            ${item.type === 'challenge' ? 'Challenge' : 'Report'}
           </span>
           <span style="font-size: 10px; opacity: 0.6;">${item.category || ''}</span>
         </div>
-        <h4 style="font-weight: 700; font-size: 12px; line-height: 1.3; margin: 0; color: #111827;">${item.title}</h4>
+        <h4 style="font-weight: 700; font-size: 12px; line-height: 1.3; margin: 0; color: ${titleColor};">${item.title}</h4>
         <p style="font-size: 11px; opacity: 0.75; margin: 2px 0 6px 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">${item.description || ''}</p>
-        <a href="${item.url}" style="display: inline-block; font-size: 11px; font-weight: 600; color: #059669; text-decoration: none;">View details &rarr;</a>
+        <a href="${item.url}" style="display: inline-block; font-size: 11px; font-weight: 600; color: ${titleColor}; text-decoration: underline;">View details &rarr;</a>
       </div>
     `;
 
@@ -160,7 +165,7 @@ export function initLocationPicker(containerId, latInputId, lngInputId, initialL
     } else {
       pinMarker = L.marker([lat, lng], {
         draggable: true,
-        icon: createCustomIcon('amber'),
+        icon: createCustomIcon('report'),
       }).addTo(map);
 
       pinMarker.on('dragend', (e) => {
@@ -205,7 +210,7 @@ export function initMiniMap(container, lat, lng) {
   }).setView(latLng, 15);
 
   getTileLayer().addTo(map);
-  L.marker(latLng, { icon: createCustomIcon('emerald') }).addTo(map);
+  L.marker(latLng, { icon: createCustomIcon('challenge') }).addTo(map);
 
   el._leaflet_map = map;
   return map;
