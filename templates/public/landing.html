@@ -26,8 +26,7 @@
     <main>
         <section class="marketing-hero" aria-labelledby="hero-title">
             <div class="marketing-hero-copy">
-                <p class="marketing-kicker"><span class="marketing-live-dot"></span> A little more local. A lot more possible.</p>
-                <h1 id="hero-title">Good things happen when <span>we show up.</span></h1>
+                <h1 id="hero-title" data-marketing-reveal="title">Good things happen when <span>we show up.</span></h1>
                 <p class="marketing-intro">A brighter way to notice what needs care, find neighbours who care too, and make your corner of the world better.</p>
                 <div class="marketing-hero-actions">
                     <a class="marketing-button marketing-button-blue" href="{% url 'accounts:signup' %}">Make a little good <span aria-hidden="true">↗</span></a>
@@ -44,8 +43,9 @@
             </div>
 
             <div class="marketing-hero-art">
-                <div class="marketing-photo-frame">
-                    <img class="marketing-hero-photo" src="{% static 'images/marketing/neighborhood-street.webp' %}" alt="Colourful homes and shops along a neighbourhood street">
+                <div class="marketing-photo-frame" data-hero-carousel role="group" aria-roledescription="image carousel" aria-label="Scenes from the neighbourhood">
+                    <img class="marketing-hero-photo is-active" data-carousel-slide src="{% static 'images/marketing/neighborhood-street.webp' %}" alt="Colourful homes and shops along a neighbourhood street">
+                    <img class="marketing-hero-photo" data-carousel-slide src="{% static 'images/marketing/corner-shop.webp' %}" alt="A local shopfront with a cat resting in the window" aria-hidden="true">
                     <div class="marketing-photo-caption"><span class="marketing-caption-pin" aria-hidden="true">•</span><span>Right here, together</span><span class="marketing-caption-arrow" aria-hidden="true">↗</span></div>
                 </div>
                 <div class="marketing-note marketing-note-yellow"><span class="marketing-note-spark" aria-hidden="true">✳</span><span>Notice a thing?<br><strong>Start with that.</strong></span></div>
@@ -61,44 +61,39 @@
 
         <section class="marketing-how" id="how-it-works" aria-labelledby="how-title">
             <div class="marketing-section-heading">
-                <p class="marketing-kicker">It starts somewhere ordinary</p>
-                <h2 id="how-title">A small noticing<br>can go <em>a long way.</em></h2>
-                <p>Good neighbourhoods aren’t built in one grand gesture. They grow when someone starts—and others join in.</p>
+                <h2 id="how-title" data-marketing-reveal="title">A small noticing<br>can go <em>a long way.</em></h2>
+                <p data-marketing-reveal>Good neighbourhoods aren’t built in one grand gesture. They grow when someone starts—and others join in.</p>
             </div>
             <div class="marketing-steps">
-                <article class="marketing-step">
+                <article class="marketing-step" data-marketing-reveal="card">
                     <span class="marketing-step-number">01</span>
                     <div class="marketing-step-icon marketing-step-icon-blue" aria-hidden="true">◎</div>
                     <h3>Spot a possibility</h3>
                     <p>A broken light, a lonely park, an idea you can’t stop thinking about. Put it on the map.</p>
-                    <span class="marketing-step-doodle" aria-hidden="true">↘</span>
                 </article>
-                <article class="marketing-step">
+                <article class="marketing-step" data-marketing-reveal="card">
                     <span class="marketing-step-number">02</span>
                     <div class="marketing-step-icon marketing-step-icon-yellow" aria-hidden="true">✳</div>
                     <h3>Meet your people</h3>
                     <p>Find local know-how, extra hands and neighbours who want to make it happen with you.</p>
-                    <span class="marketing-step-doodle" aria-hidden="true">↗</span>
                 </article>
-                <article class="marketing-step">
+                <article class="marketing-step" data-marketing-reveal="card">
                     <span class="marketing-step-number">03</span>
-                    <div class="marketing-step-icon marketing-step-icon-green" aria-hidden="true">↗</div>
+                    <div class="marketing-step-icon marketing-step-icon-green" aria-hidden="true">✓</div>
                     <h3>Make change visible</h3>
                     <p>Turn a shared plan into real progress—and let everyone see the difference they made.</p>
-                    <span class="marketing-step-doodle" aria-hidden="true">✳</span>
                 </article>
             </div>
         </section>
 
         <section class="marketing-moves" id="what-moves" aria-labelledby="moves-title">
-            <div class="marketing-moves-photo">
+            <div class="marketing-moves-photo" data-marketing-reveal="image">
                 <img src="{% static 'images/marketing/corner-shop.webp' %}" alt="A local shopfront with a cat resting in the window">
                 <span class="marketing-image-tag">Made of neighbours <span aria-hidden="true">♥</span></span>
             </div>
             <div class="marketing-moves-copy">
-                <p class="marketing-kicker">The good stuff is already here</p>
-                <h2 id="moves-title">Your street has<br><em>more in it.</em></h2>
-                <p>People with ideas. People with tools. People who know who to call. Common Grounds brings them into the same conversation.</p>
+                <h2 id="moves-title" data-marketing-reveal="title">Your street has<br><em>more in it.</em></h2>
+                <p data-marketing-reveal>People with ideas. People with tools. People who know who to call. Common Grounds brings them into the same conversation.</p>
                 <div class="marketing-counts">
                     <div><strong>{{ stats.total_reports|default:"0" }}</strong><span>things noticed</span></div>
                     <div><strong>{{ stats.total_teams|default:"0" }}</strong><span>neighbour teams</span></div>
@@ -110,8 +105,8 @@
 
         <section class="marketing-final" aria-labelledby="final-title">
             <div class="marketing-final-mark" aria-hidden="true">✳</div>
-            <div><p class="marketing-kicker">Your neighbourhood is already yours</p><h2 id="final-title">Let’s make it<br><em>feel like it.</em></h2></div>
-            <a class="marketing-button marketing-button-dark" href="{% url 'accounts:signup' %}">Come on in <span aria-hidden="true">↗</span></a>
+            <div><h2 id="final-title" data-marketing-reveal="title">Let’s make it<br><em>feel like it.</em></h2></div>
+            <a class="marketing-button marketing-button-dark" data-marketing-reveal="copy" href="{% url 'accounts:signup' %}">Come on in <span aria-hidden="true">↗</span></a>
             <span class="marketing-final-scribble" aria-hidden="true">good grows here</span>
         </section>
     </main>
