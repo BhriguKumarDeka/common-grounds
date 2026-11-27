@@ -144,7 +144,7 @@
             <div class="frost-surface-layer rounded-3xl p-4 sm:p-5 space-y-3.5 relative" :class="localityDropdown ? 'z-40' : 'z-10'">
                 <div class="flex items-center justify-between gap-2">
                     <div class="flex items-center gap-3 min-w-0">
-                        <img src="{% static 'dist/assets/commongroundslogo.png' %}" alt="Common Grounds" class="w-10 h-10 rounded-xl shadow-xs object-cover shrink-0">
+                        <span class="locality-mark shrink-0" aria-hidden="true"><span class="hgi-inline w-5 h-5">{% hgi_stroke name="pin-location-01" size="20" color="currentColor" stroke_width="1.8" %}</span></span>
                         <div class="min-w-0">
                             <div class="flex items-center gap-2 flex-wrap">
                                 <h1 class="text-base sm:text-lg font-bold text-zinc-950 dark:text-zinc-50 tracking-tight truncate">
@@ -403,15 +403,17 @@
                        class="pill-tab">
                         <span>Challenges</span>
                     </a>
-                    <a href="?locality={{ current_locality.id }}&stream=review"
-                       hx-get="?locality={{ current_locality.id }}&stream=review"
-                       hx-target="#feed-stream"
-                       hx-push-url="true"
-                       @click="activeTab = 'review'"
-                       :class="activeTab === 'review' ? 'is-active' : ''"
-                       class="pill-tab">
-                        <span>Needs Review</span>
-                    </a>
+                    {% if can_review %}
+                        <a href="?locality={{ current_locality.id }}&stream=review"
+                           hx-get="?locality={{ current_locality.id }}&stream=review"
+                           hx-target="#feed-stream"
+                           hx-push-url="true"
+                           @click="activeTab = 'review'"
+                           :class="activeTab === 'review' ? 'is-active' : ''"
+                           class="pill-tab">
+                            <span>Needs Review</span>
+                        </a>
+                    {% endif %}
                 </div>
 
                 <!-- Toggle Map Pinned Filter -->

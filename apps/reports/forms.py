@@ -1,13 +1,22 @@
 from django import forms
 from .models import ProblemReport, ReportEvidence
 
+
+_QUICK_INPUT = "w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-[#0e0e11] px-3.5 py-2 text-sm text-zinc-900 dark:text-zinc-100 outline-none focus:border-[#0094FC] focus:ring-2 focus:ring-[#0094FC]/15"
+
 class ProblemReportWizardForm(forms.ModelForm):
-    evidence_file = forms.FileField(
+    evidence_file = forms.ImageField(
         required=False,
         widget=forms.ClearableFileInput(attrs={
             "class": "block w-full text-xs text-zinc-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-zinc-100 file:text-zinc-800 dark:file:bg-zinc-800 dark:file:text-zinc-200 hover:file:bg-zinc-200 cursor-pointer"
         })
     )
+
+    def clean_evidence_file(self):
+        image = self.cleaned_data.get("evidence_file")
+        if image and image.size > 5 * 1024 * 1024:
+            raise forms.ValidationError("Choose an image smaller than 5 MB.")
+        return image
     evidence_description = forms.CharField(
         required=False,
         max_length=255,
@@ -27,7 +36,6 @@ class ProblemReportWizardForm(forms.ModelForm):
             "affected_group",
             "recurrence",
             "approximate_location",
-            "image",
             "latitude",
             "longitude",
             "has_map_pin",
@@ -71,3 +79,46 @@ class ProblemReportWizardForm(forms.ModelForm):
                 "placeholder": "Leave blank to use your account name/pseudonym",
             }),
         }
+
+
+class QuickProblemReportForm(forms.ModelForm):
+    """Small composer form; intentionally asks only for an actionable summary."""
+
+    class Meta:
+        model = ProblemReport
+        fields = ("title", "description", "category", "locality", "approximate_location", "latitude", "longitude", "image")
+        widgets = {
+            "title": forms.TextInput(attrs={"class": _QUICK_INPUT, "maxlength": 200}),
+            "description": forms.Textarea(attrs={"class": _QUICK_INPUT, "rows": 4}),
+            "category": forms.Select(attrs={"class": _QUICK_INPUT}),
+            "locality": forms.Select(attrs={"class": _QUICK_INPUT}),
+            "approximate_location": forms.TextInput(attrs={"class": _QUICK_INPUT}),
+            "latitude": forms.HiddenInput(),
+            "longitude": forms.HiddenInput(),
+            "image": forms.ClearableFileInput(attrs={"accept": "image/*"}),
+        }
+
+    def clean(self):
+        cleaned = super().clean()
+        latitude = cleaned.get("latitude")
+        longitude = cleaned.get("longitude")
+        if (latitude is None) != (longitude is None):
+            raise forms.ValidationError("Choose a complete map location, or leave the pin unset.")
+        if latitude is not None and not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+            raise forms.ValidationError("The map pin is outside the valid coordinate range.")
+        return cleaned
+
+    def clean_image(self):
+        image = self.cleaned_data.get("image")
+        if image and image.size > 5 * 1024 * 1024:
+            raise forms.ValidationError("Choose an image smaller than 5 MB.")
+        return image
+
+    def save(self, commit=True):
+        report = super().save(commit=False)
+        report.affected_group = "Local community"
+        report.has_map_pin = report.latitude is not None and report.longitude is not None
+        report.recurrence = ProblemReport.Recurrence.RECURRING
+        if commit:
+            report.save()
+        return report

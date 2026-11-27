@@ -7,7 +7,7 @@ from django.http import JsonResponse, HttpResponse
 from django.shortcuts import render, redirect
 from django.db.models import Q
 from apps.challenges.models import Challenge, ChallengeNeed
-from apps.reports.models import ProblemReport
+from apps.reports.models import ProblemReport, PUBLIC_REPORT_STATUSES, REVIEW_QUEUE_STATUSES
 from apps.taxonomy.models import Category
 from apps.geography.models import Locality
 from apps.collaboration.models import Team
@@ -27,7 +27,7 @@ def landing_view(request):
 
     # Platform statistics
     stats = {
-        "total_reports": ProblemReport.objects.exclude(status=ProblemReport.Status.DRAFT).count(),
+        "total_reports": ProblemReport.objects.filter(status__in=PUBLIC_REPORT_STATUSES).count(),
         "total_challenges": Challenge.objects.filter(is_public=True).count(),
         "total_teams": Team.objects.filter(status__in=[Team.Status.FORMING, Team.Status.ACTIVE]).count(),
         "total_localities": Locality.objects.filter(is_active=True).count(),
@@ -106,9 +106,11 @@ def hub_view(request):
     query = request.GET.get("q", "").strip()
 
     # Base QuerySets
-    reports_qs = ProblemReport.objects.exclude(status__in=[
-        ProblemReport.Status.DRAFT, ProblemReport.Status.DECLINED
-    ]).select_related(
+    can_review = request.user.is_staff or request.user.is_moderator
+    if stream_type == "review" and not can_review:
+        stream_type = "all"
+    report_states = REVIEW_QUEUE_STATUSES if stream_type == "review" else PUBLIC_REPORT_STATUSES
+    reports_qs = ProblemReport.objects.filter(status__in=report_states).select_related(
         "category", "locality", "submitted_by"
     ).prefetch_related("endorsements", "evidence", "discussions__comments")
     
@@ -150,20 +152,10 @@ def hub_view(request):
     feed_items = []
     
     if stream_type == "review":
-        reports_qs = reports_qs.filter(status__in=[
-            ProblemReport.Status.SUBMITTED, ProblemReport.Status.UNDER_REVIEW,
-            ProblemReport.Status.NEEDS_INFO,
-        ])
         for r in reports_qs[:25]:
             feed_items.append({"type": "report", "id": str(r.public_reference), "obj": r, "timestamp": r.submitted_at})
 
     if stream_type in ["all", "reports"]:
-        reports_qs = reports_qs.filter(status__in=[
-            ProblemReport.Status.SUBMITTED,
-            ProblemReport.Status.UNDER_REVIEW,
-            ProblemReport.Status.ACCEPTED,
-            ProblemReport.Status.LINKED,
-        ])
         for r in reports_qs[:25]:
             feed_items.append({
                 "type": "report",
@@ -213,7 +205,7 @@ def hub_view(request):
     # Map markers for the Right Column Radar
     radar_markers = []
     marker_reports = ProblemReport.objects.filter(
-        status__in=[ProblemReport.Status.ACCEPTED, ProblemReport.Status.LINKED],
+        status__in=PUBLIC_REPORT_STATUSES,
         has_map_pin=True, latitude__isnull=False
     )
     marker_challenges = Challenge.objects.filter(
@@ -259,6 +251,7 @@ def hub_view(request):
         "localities": localities,
         "current_locality": current_locality,
         "stream_type": stream_type,
+        "can_review": can_review,
         "selected_category": category_slug,
         "pinned_only": pinned_only,
         "query": query,
@@ -285,7 +278,7 @@ def api_map_markers(request):
     """JSON API for dynamic map markers in Leaflet"""
     locality_id = request.GET.get("locality")
     reports_qs = ProblemReport.objects.filter(
-        status__in=[ProblemReport.Status.ACCEPTED, ProblemReport.Status.LINKED],
+        status__in=PUBLIC_REPORT_STATUSES,
         has_map_pin=True, latitude__isnull=False
     )
     challenges_qs = Challenge.objects.filter(
@@ -379,59 +372,6 @@ def artic_image_proxy(request, image_id, size):
     resp = HttpResponse(svg, content_type="image/svg+xml")
     resp["Cache-Control"] = "public, max-age=3600"
     return resp
-
-
-def avatar_image_proxy(request, gender, idx):
-    """
-    Same-origin proxy + disk cache for randomuser.me profile portraits.
-    """
-    if gender not in ("men", "women") or not (0 <= int(idx) <= 99):
-        return HttpResponse(status=400)
-
-    cache_dir = os.path.join(settings.MEDIA_ROOT, "avatar_cache")
-    os.makedirs(cache_dir, exist_ok=True)
-    cache_path = os.path.join(cache_dir, f"{gender}_{idx}.jpg")
-
-    if os.path.exists(cache_path) and os.path.getsize(cache_path) > 0:
-        with open(cache_path, "rb") as f:
-            resp = HttpResponse(f.read(), content_type="image/jpeg")
-            resp["Cache-Control"] = "public, max-age=604800"
-            return resp
-
-    remote_url = f"https://randomuser.me/api/portraits/{gender}/{idx}.jpg"
-    req = urllib.request.Request(
-        remote_url,
-        headers={"User-Agent": "Mozilla/5.0 (compatible; CommonGroundsCivicPlatform/1.0)"},
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=6) as remote_resp:
-            img_bytes = remote_resp.read()
-            if img_bytes:
-                with open(cache_path, "wb") as f:
-                    f.write(img_bytes)
-                resp = HttpResponse(img_bytes, content_type="image/jpeg")
-                resp["Cache-Control"] = "public, max-age=604800"
-                return resp
-    except Exception:
-        pass
-
-    # Warm gradient avatar SVG fallback if offline
-    hue = (int(idx) * 37 + (15 if gender == "women" else 195)) % 360
-    svg = (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
-        f'<defs><linearGradient id="ag" x1="0" y1="0" x2="1" y2="1">'
-        f'<stop offset="0%" stop-color="hsl({hue},72%,62%)"/>'
-        f'<stop offset="100%" stop-color="hsl({(hue+40)%360},68%,42%)"/>'
-        f'</linearGradient></defs>'
-        f'<rect width="100" height="100" fill="url(#ag)"/>'
-        f'<circle cx="50" cy="38" r="18" fill="rgba(255,255,255,0.85)"/>'
-        f'<path d="M20 92 C20 68, 80 68, 80 92 Z" fill="rgba(255,255,255,0.85)"/>'
-        f'</svg>'
-    )
-    resp = HttpResponse(svg, content_type="image/svg+xml")
-    resp["Cache-Control"] = "public, max-age=3600"
-    return resp
-
 
 
 def how_it_works(request):

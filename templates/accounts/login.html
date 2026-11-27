@@ -81,6 +81,18 @@
                         Continue
                     </button>
                 </form>
+                <p class="text-center text-[11px] text-zinc-500 dark:text-zinc-400">Your account determines your access. Moderator accounts are assigned by the Common Grounds team.</p>
+
+                {% if demo_role_accounts %}
+                    <section class="auth-demo-roles" aria-label="Development demo accounts">
+                        <div><strong>Try a role locally</strong><span>Run <code>seed_demo_data</code> · password <code>pass1234</code></span></div>
+                        <div class="auth-demo-role-list">
+                            {% for role, email in demo_role_accounts %}
+                                <button type="button" data-demo-login data-email="{{ email }}" data-password="pass1234">{{ role }}</button>
+                            {% endfor %}
+                        </div>
+                    </section>
+                {% endif %}
 
                 <div class="text-center pt-2">
                     <p class="text-xs text-zinc-500 dark:text-zinc-400">

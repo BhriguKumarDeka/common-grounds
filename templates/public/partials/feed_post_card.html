@@ -92,7 +92,7 @@
         {% endif %}
 
         <!-- Nested Escalated Problem Report Card (Matches Reference Nested Card) -->
-        {% if item.escalated_report %}
+        {% if item.escalated_report.status == "accepted" or item.escalated_report.status == "linked" %}
             <a href="{% url 'reports:report_tracking' ref=item.escalated_report.public_reference %}" class="nested-preview-card block">
                 <div class="flex items-center justify-between gap-2 text-[11px] text-stone-500 dark:text-zinc-400 mb-1">
                     <span class="font-semibold text-[#E05A2B]">Linked civic problem report</span>
@@ -101,6 +101,10 @@
                 <div class="text-xs font-bold text-zinc-900 dark:text-zinc-100 truncate">
                     {{ item.escalated_report.title }}
                 </div>
+            </a>
+        {% elif item.escalated_report and item.author_id == user.id or item.escalated_report and user.is_staff or item.escalated_report and user.is_moderator %}
+            <a href="{% url 'reports:report_tracking' ref=item.escalated_report.public_reference %}" class="nested-preview-card block">
+                <span class="text-xs font-semibold text-zinc-600 dark:text-zinc-300">Your issue report is being reviewed privately</span>
             </a>
         {% endif %}
 
@@ -140,10 +144,12 @@
                         Report issue
                     </button>
                 </form>
-            {% elif item.escalated_report %}
+            {% elif item.escalated_report.status == "accepted" or item.escalated_report.status == "linked" %}
                 <a href="{% url 'reports:report_tracking' ref=item.escalated_report.public_reference %}" class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-300 hover:underline">
                     View report
                 </a>
+            {% elif item.escalated_report and item.author_id == user.id or item.escalated_report and user.is_staff or item.escalated_report and user.is_moderator %}
+                <a href="{% url 'reports:report_tracking' ref=item.escalated_report.public_reference %}" class="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 hover:underline">Review status</a>
             {% endif %}
         </div>
 

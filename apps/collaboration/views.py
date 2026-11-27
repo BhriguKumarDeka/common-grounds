@@ -3,10 +3,12 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.views.decorators.http import require_POST
 from django.utils import timezone
+from django.db.models import Q
 from .models import SolutionProposal, Team, TeamMembership, TeamTask, DiscussionThread, Comment
 from .forms import SolutionProposalForm, TeamTaskForm
 from apps.challenges.models import Challenge
 from apps.reports.models import ProblemReport
+from apps.reports.models import PUBLIC_REPORT_STATUSES
 
 @login_required
 def submit_proposal_view(request, slug):
@@ -155,6 +157,12 @@ def forum_index_view(request):
         .prefetch_related("comments")
         .order_by("-created_at")
     )
+    if not (request.user.is_staff or request.user.is_moderator):
+        threads = threads.filter(
+            Q(report__isnull=True)
+            | Q(report__status__in=PUBLIC_REPORT_STATUSES)
+            | Q(report__submitted_by=request.user)
+        )
 
     filter_type = request.GET.get("type", "all")
     selected_report = None
@@ -168,8 +176,8 @@ def forum_index_view(request):
     challenge_id = request.GET.get("challenge")
     if report_id and report_id.isdecimal():
         selected_report = ProblemReport.objects.filter(
-            id=report_id
-        ).exclude(status=ProblemReport.Status.DRAFT).first()
+            id=report_id, status__in=PUBLIC_REPORT_STATUSES
+        ).first()
         if selected_report:
             threads = threads.filter(report=selected_report)
     elif challenge_id and challenge_id.isdecimal():
@@ -186,7 +194,7 @@ def forum_index_view(request):
         "selected_challenge": selected_challenge,
         "open_create": request.GET.get("create") == "1" and request.user.is_authenticated,
         "challenges": Challenge.objects.filter(is_public=True).exclude(stage=Challenge.Stage.DRAFT).order_by("title"),
-        "reports": ProblemReport.objects.exclude(status=ProblemReport.Status.DRAFT).order_by("-submitted_at")[:100],
+        "reports": ProblemReport.objects.filter(status__in=PUBLIC_REPORT_STATUSES).order_by("-submitted_at")[:100],
     })
 
 @login_required
@@ -196,6 +204,11 @@ def thread_detail_view(request, thread_id):
         DiscussionThread.objects.select_related("created_by", "challenge", "report", "team"),
         id=thread_id
     )
+    if thread.report_id and thread.report.status not in PUBLIC_REPORT_STATUSES and not (
+        thread.report.submitted_by_id == request.user.id or request.user.is_staff or request.user.is_moderator
+    ):
+        from django.http import Http404
+        raise Http404
     
     root_comments = (
         thread.comments.filter(parent__isnull=True)
@@ -240,8 +253,8 @@ def create_thread_view(request):
                 messages.error(request, "That challenge is unavailable for discussion.")
                 return redirect("collaboration:forum_index")
         if report_id:
-            thread.report = ProblemReport.objects.exclude(
-                status=ProblemReport.Status.DRAFT
+            thread.report = ProblemReport.objects.filter(
+                status__in=PUBLIC_REPORT_STATUSES
             ).filter(id=report_id).first()
             if not thread.report:
                 messages.error(request, "That report is unavailable for discussion.")

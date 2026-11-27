@@ -1,8 +1,16 @@
-{% load hugeicons_stroke ui_tags %}
+{% load static hugeicons_stroke ui_tags %}
 <article class="post-card" x-data="{ showTracking: false, showDiscussion: false, showMap: false, mapInited: false }">
     <div class="post-card-head">
         <div class="post-tags">
             <span class="post-category" style="--domain-hue: {{ item.category.slug|domain_hue }}">{{ item.category.name }}</span>
+            {% if item.status == 'accepted' or item.status == 'linked' %}
+                {% if item.endorsements.count >= 5 %}
+                    <span class="community-backed-badge" title="Supported by at least five neighbours">
+                        <img src="{% static 'dist/assets/commongroundslogo.png' %}" alt="">
+                        <span>Neighbour-backed · {{ item.endorsements.count }}</span>
+                    </span>
+                {% endif %}
+            {% endif %}
             <span class="cg-badge status-{{ item.status }}">
                 {% if item.status == 'submitted' %}
                     <span class="hgi-inline">{% hgi_stroke name="time-01" size="14" color="currentColor" stroke_width="2" %}</span>

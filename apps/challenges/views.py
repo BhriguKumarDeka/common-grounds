@@ -66,6 +66,11 @@ def challenge_detail_view(request, slug):
         Challenge.objects.select_related("category", "locality", "steward"),
         slug=slug
     )
+    if (not challenge.is_public or challenge.stage == Challenge.Stage.DRAFT) and not (
+        challenge.steward_id == request.user.id or request.user.is_staff or request.user.is_moderator
+    ):
+        from django.http import Http404
+        raise Http404
     is_following = False
     if request.user.is_authenticated:
         is_following = ChallengeFollow.objects.filter(challenge=challenge, user=request.user).exists()
@@ -90,6 +95,9 @@ def challenge_detail_view(request, slug):
         "updates": updates,
         "discussions": discussions,
         "outcome": outcome,
+        "source_reports": challenge.sources.filter(
+            problem_report__status__in=("accepted", "linked")
+        ).select_related("problem_report"),
     }
     return render(request, "challenges/challenge_detail.html", context)
 

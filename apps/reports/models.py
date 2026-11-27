@@ -1,6 +1,7 @@
 import uuid
 from django.db import models
 from django.conf import settings
+from .storage import private_report_storage
 
 class ProblemReport(models.Model):
     class Status(models.TextChoices):
@@ -73,7 +74,8 @@ class ProblemReport(models.Model):
         upload_to="reports/%Y/%m/",
         null=True,
         blank=True,
-        help_text="Optional photo of the issue"
+        help_text="Optional photo of the issue",
+        storage=private_report_storage,
     )
     image_url = models.URLField(blank=True, help_text="Optional external artwork/photo URL")
 
@@ -123,6 +125,20 @@ class ProblemReport(models.Model):
     def __str__(self):
         return f"[{self.get_status_display()}] {self.title}"
 
+
+PUBLIC_REPORT_STATUSES = (
+    ProblemReport.Status.ACCEPTED,
+    ProblemReport.Status.LINKED,
+)
+
+REVIEW_QUEUE_STATUSES = (
+    ProblemReport.Status.SUBMITTED,
+    ProblemReport.Status.UNDER_REVIEW,
+    ProblemReport.Status.NEEDS_INFO,
+)
+
+COMMUNITY_BACKED_ENDORSEMENTS = 5
+
 class ReportEvidence(models.Model):
     class Visibility(models.TextChoices):
         PUBLIC = "public", "Publicly visible"
@@ -138,7 +154,7 @@ class ReportEvidence(models.Model):
         on_delete=models.CASCADE,
         related_name="uploaded_evidence"
     )
-    file = models.FileField(upload_to="evidence/%Y/%m/")
+    file = models.FileField(upload_to="evidence/%Y/%m/", storage=private_report_storage)
     description = models.CharField(max_length=255, blank=True)
     media_type = models.CharField(max_length=50, blank=True)
     visibility = models.CharField(
@@ -155,6 +171,9 @@ class ReportEvidence(models.Model):
 
     def __str__(self):
         return f"Evidence for #{self.problem_report.public_reference} ({self.file.name})"
+
+    def get_access_url(self):
+        return self.file.url
 
 class ReportRelation(models.Model):
     class RelationType(models.TextChoices):

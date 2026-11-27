@@ -1,8 +1,6 @@
 from django import forms
 from django.contrib.auth import authenticate
-from django.contrib.auth.forms import UserCreationForm
 from .models import User, Profile, Skill
-from apps.geography.models import Locality
 
 _INPUT_CLS = "w-full px-4 py-2.5 rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-zinc-100/75 dark:bg-zinc-900/80 text-zinc-950 dark:text-zinc-50 placeholder-zinc-400 dark:placeholder-zinc-500 focus:bg-white dark:focus:bg-zinc-900 focus:ring-2 focus:ring-[#0094FC]/25 focus:border-[#0094FC] outline-none transition text-sm"
 
@@ -69,7 +67,7 @@ class EmailLoginForm(forms.Form):
 class ProfileForm(forms.ModelForm):
     class Meta:
         model = Profile
-        fields = ("bio", "locality", "skills", "interests", "public_profile_visibility")
+        fields = ("bio", "locality", "skills", "interests", "public_profile_visibility", "avatar_style", "profile_image")
         widgets = {
             "bio": forms.Textarea(attrs={
                 "rows": 4,
@@ -81,4 +79,12 @@ class ProfileForm(forms.ModelForm):
             }),
             "skills": forms.CheckboxSelectMultiple(),
             "interests": forms.CheckboxSelectMultiple(),
+            "avatar_style": forms.Select(attrs={"class": _INPUT_CLS}),
+            "profile_image": forms.ClearableFileInput(attrs={"class": _INPUT_CLS + " file:mr-3", "accept": "image/*"}),
         }
+
+    def clean_profile_image(self):
+        image = self.cleaned_data.get("profile_image")
+        if image and image.size > 5 * 1024 * 1024:
+            raise forms.ValidationError("Choose an image smaller than 5 MB.")
+        return image

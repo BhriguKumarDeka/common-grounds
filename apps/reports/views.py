@@ -3,9 +3,39 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.views.decorators.http import require_POST
 from django.db.models import Q
-from .models import ProblemReport, ReportEvidence
-from .forms import ProblemReportWizardForm
-from apps.moderation.models import ModerationCase
+from django.http import Http404
+from django.http import FileResponse
+import mimetypes
+from .models import ProblemReport, ReportEvidence, PUBLIC_REPORT_STATUSES
+from .forms import ProblemReportWizardForm, QuickProblemReportForm
+from .services import submit_report
+
+
+def private_report_file_view(request, name):
+    """Serve report media only to its owner, reviewers, or everyone after publication."""
+    report = ProblemReport.objects.filter(image=name).select_related("submitted_by").first()
+    evidence = None
+    if report is None:
+        evidence = ReportEvidence.objects.filter(file=name).select_related(
+            "problem_report", "uploaded_by"
+        ).first()
+        report = evidence.problem_report if evidence else None
+    if report is None:
+        raise Http404
+
+    is_reviewer = request.user.is_authenticated and (
+        request.user.is_staff or request.user.is_moderator
+    )
+    is_owner = request.user.is_authenticated and report.submitted_by_id == request.user.id
+    is_public = report.status in PUBLIC_REPORT_STATUSES and (
+        evidence is None or evidence.visibility == ReportEvidence.Visibility.PUBLIC
+    )
+    if not (is_public or is_owner or is_reviewer):
+        raise Http404
+
+    field_file = evidence.file if evidence else report.image
+    content_type = mimetypes.guess_type(field_file.name)[0] or "application/octet-stream"
+    return FileResponse(field_file.open("rb"), content_type=content_type)
 
 @login_required
 def report_wizard_view(request):
@@ -13,32 +43,14 @@ def report_wizard_view(request):
         form = ProblemReportWizardForm(request.POST, request.FILES)
         if form.is_valid():
             report = form.save(commit=False)
-            report.submitted_by = request.user
-            report.status = ProblemReport.Status.SUBMITTED
-
-            # Handle optional evidence / photo attachment
-            evidence_file = form.cleaned_data.get("evidence_file")
-            if evidence_file and not report.image:
-                report.image = evidence_file
-
-            report.save()
-
-            if evidence_file:
-                ReportEvidence.objects.create(
-                    problem_report=report,
-                    uploaded_by=request.user,
-                    file=evidence_file,
-                    description=form.cleaned_data.get("evidence_description", "")
-                )
-
-            # Auto-create open moderation case for review queue
-            ModerationCase.objects.create(
-                report=report,
-                status=ModerationCase.Status.OPEN,
-                priority=ModerationCase.Priority.MEDIUM
+            submit_report(
+                report,
+                submitted_by=request.user,
+                evidence_file=form.cleaned_data.get("evidence_file"),
+                evidence_description=form.cleaned_data.get("evidence_description", ""),
             )
 
-            messages.success(request, f"Problem report #{report.public_reference} submitted successfully for review.")
+            messages.success(request, "Your observation is saved privately while the community team reviews it.")
             return redirect("reports:report_tracking", ref=report.public_reference)
     else:
         form = ProblemReportWizardForm()
@@ -83,7 +95,10 @@ def report_tracking_view(request, ref):
         or request.user.is_moderator
     )
 
-    if can_manage and request.method == "POST" and "submitter_response" in request.POST:
+    if not can_manage and report.status not in PUBLIC_REPORT_STATUSES:
+        raise Http404
+
+    if report.submitted_by == request.user and request.method == "POST" and "submitter_response" in request.POST:
         response_text = request.POST.get("submitter_response", "").strip()
         if response_text:
             report.clarification_notes += f"\n[Submitter Update]: {response_text}"
@@ -110,9 +125,7 @@ def suggest_related_htmx(request):
     if category_id:
         q_filter &= Q(category_id=category_id)
 
-    suggestions = ProblemReport.objects.filter(q_filter).exclude(
-        status=ProblemReport.Status.DRAFT
-    )[:4]
+    suggestions = ProblemReport.objects.filter(q_filter, status__in=PUBLIC_REPORT_STATUSES)[:4]
 
     return render(request, "reports/partials/related_suggestions.html", {
         "suggestions": suggestions,
@@ -122,7 +135,10 @@ def suggest_related_htmx(request):
 @login_required
 @require_POST
 def endorse_report_htmx(request, ref):
-    report = get_object_or_404(ProblemReport, public_reference=ref)
+    report = get_object_or_404(
+        ProblemReport.objects.filter(status__in=PUBLIC_REPORT_STATUSES),
+        public_reference=ref,
+    )
     is_endorsed = False
     
     if request.user.is_authenticated:
@@ -146,42 +162,14 @@ def endorse_report_htmx(request, ref):
 def quick_create_report(request):
     """Center-column quick composer for problem reports with optional map pin"""
     if request.method == "POST":
-        title = request.POST.get("title", "").strip()
-        description = request.POST.get("description", "").strip()
-        category_id = request.POST.get("category_id")
-        locality_id = request.POST.get("locality_id")
-        lat = request.POST.get("latitude")
-        lng = request.POST.get("longitude")
-        location_desc = request.POST.get("approximate_location", "").strip()
+        form_data = request.POST.copy()
+        form_data["category"] = form_data.get("category_id", "")
+        form_data["locality"] = form_data.get("locality_id", "")
+        form = QuickProblemReportForm(form_data, request.FILES)
+        if form.is_valid():
+            report = submit_report(form.save(commit=False), submitted_by=request.user)
+            messages.success(request, "Your observation is saved privately while the community team reviews it.")
+            return redirect("reports:report_tracking", ref=report.public_reference)
 
-        if title and description and category_id and locality_id:
-            image_file = request.FILES.get("image")
-            report = ProblemReport.objects.create(
-                submitted_by=request.user,
-                category_id=category_id,
-                locality_id=locality_id,
-                title=title,
-                description=description,
-                image=image_file,
-                affected_group=request.POST.get("affected_group", "Community Members"),
-                approximate_location=location_desc,
-                latitude=float(lat) if lat else None,
-                longitude=float(lng) if lng else None,
-                has_map_pin=bool(lat and lng),
-                status=ProblemReport.Status.SUBMITTED,
-            )
-            ModerationCase.objects.create(
-                report=report,
-                status=ModerationCase.Status.OPEN,
-                priority=ModerationCase.Priority.MEDIUM,
-            )
-            messages.success(request, f"Observation '#{report.title}' posted for moderation review.")
-            
-            if request.headers.get("HX-Request") and not request.headers.get("HX-Boosted"):
-                return render(request, "public/partials/feed_report_card.html", {
-                    "item": report,
-                    "is_just_posted": True,
-                })
-            return redirect("public:feed")
-            
+        messages.error(request, "The report could not be saved. Check the required fields and map pin, then try again.")
     return redirect("public:feed")

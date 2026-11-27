@@ -8,7 +8,7 @@ from apps.accounts.models import Notification
 from apps.taxonomy.models import Category
 from apps.geography.models import Locality
 from apps.reports.models import ProblemReport
-from apps.moderation.models import ModerationCase
+from apps.reports.services import submit_report
 from apps.challenges.models import Challenge
 
 
@@ -255,6 +255,10 @@ def escalate_post_to_report_view(request, ref):
     """
     post = get_object_or_404(Post, public_reference=ref)
 
+    if post.author_id != request.user.id and not (request.user.is_staff or request.user.is_moderator):
+        from django.http import Http404
+        raise Http404
+
     if post.escalated_report:
         messages.info(request, "This post has already been escalated to a formal Problem Report.")
         return redirect("reports:report_tracking", ref=post.escalated_report.public_reference)
@@ -266,8 +270,7 @@ def escalate_post_to_report_view(request, ref):
         messages.error(request, "Category and locality are required to escalate a post into a Problem Report.")
         return redirect("public:feed")
 
-    report = ProblemReport.objects.create(
-        submitted_by=post.author,
+    report = ProblemReport(
         category=fallback_cat,
         locality=fallback_loc,
         title=post.title or post.content[:120],
@@ -277,13 +280,8 @@ def escalate_post_to_report_view(request, ref):
         latitude=post.latitude,
         longitude=post.longitude,
         has_map_pin=post.has_map_pin,
-        status=ProblemReport.Status.SUBMITTED,
     )
-    ModerationCase.objects.create(
-        report=report,
-        status=ModerationCase.Status.OPEN,
-        priority=ModerationCase.Priority.MEDIUM,
-    )
+    submit_report(report, submitted_by=post.author)
     post.escalated_report = report
     post.save(update_fields=["escalated_report"])
 

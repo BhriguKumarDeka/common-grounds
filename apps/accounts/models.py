@@ -2,6 +2,7 @@ import uuid
 from django.db import models
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.utils.text import slugify
+from .avatars import AVATAR_STYLE_CHOICES, dicebear_avatar_url
 
 class UserManager(BaseUserManager):
     """Custom user manager where email is the unique identifier for authentication."""
@@ -79,9 +80,8 @@ class User(AbstractUser):
         if profile:
             if profile.profile_image:
                 return profile.profile_image.url
-            if profile.avatar_url:
-                return profile.avatar_url
-        return ""
+            return dicebear_avatar_url(profile.avatar_style, profile.avatar_seed)
+        return dicebear_avatar_url("lorelei", self.public_reference)
 
     def __str__(self):
         return self.get_public_name()
@@ -120,7 +120,8 @@ class Profile(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="profile")
     bio = models.TextField(blank=True, max_length=500)
     profile_image = models.ImageField(upload_to="profiles/", blank=True, null=True)
-    avatar_url = models.URLField(blank=True, help_text="External artwork/portrait avatar URL")
+    avatar_style = models.CharField(max_length=32, choices=AVATAR_STYLE_CHOICES, default="lorelei")
+    avatar_seed = models.UUIDField(default=uuid.uuid4, editable=False)
     locality = models.ForeignKey(
         "geography.Locality",
         on_delete=models.SET_NULL,

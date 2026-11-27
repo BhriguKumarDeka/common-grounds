@@ -2,11 +2,14 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import login as auth_login, logout as auth_logout
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
+from django.conf import settings
+from django.db import transaction
 from django.db.models import Q
 from django.views.decorators.http import require_POST
 from .forms import CustomUserCreationForm, EmailLoginForm, ProfileForm
 from .models import User, Skill, UserFollow, Notification
-from apps.reports.models import ProblemReport
+from .avatars import randomized_avatar
+from apps.reports.models import ProblemReport, PUBLIC_REPORT_STATUSES
 from apps.challenges.models import Challenge
 from apps.collaboration.models import Team, TeamMembership, TeamTask
 from apps.geography.models import Locality
@@ -18,7 +21,11 @@ def signup_view(request):
     if request.method == "POST":
         form = CustomUserCreationForm(request.POST)
         if form.is_valid():
-            user = form.save()
+            with transaction.atomic():
+                user = form.save()
+                profile = user.profile
+                profile.avatar_style, profile.avatar_seed = randomized_avatar()
+                profile.save()
             auth_login(request, user)
             messages.success(request, f"Welcome to Common Grounds, {user.get_public_name()}!")
             return redirect("accounts:home")
@@ -41,7 +48,17 @@ def login_view(request):
     else:
         form = EmailLoginForm()
 
-    return render(request, "accounts/login.html", {"form": form})
+    demo_role_accounts = []
+    if settings.DEBUG:
+        demo_role_accounts = [
+            ("Resident", "resident@commongrounds.local"),
+            ("Community steward", "steward@commongrounds.local"),
+            ("Moderator", "moderator@commongrounds.local"),
+        ]
+    return render(request, "accounts/login.html", {
+        "form": form,
+        "demo_role_accounts": demo_role_accounts,
+    })
 
 def logout_view(request):
     auth_logout(request)
@@ -92,12 +109,18 @@ def member_detail_view(request, user_id):
         User.objects.select_related("profile", "profile__locality").prefetch_related("profile__skills", "profile__interests"),
         id=user_id
     )
+    if not member.profile.public_profile_visibility and member != request.user and not (request.user.is_staff or request.user.is_moderator):
+        from django.http import Http404
+        raise Http404
     stewarded_challenges = Challenge.objects.filter(steward=member, is_public=True)
     teams = Team.objects.filter(memberships__user=member, memberships__status=TeamMembership.Status.ACCEPTED).select_related("challenge")
     
     from apps.social.models import Post, CommunityMembership
     member_posts = Post.objects.filter(author=member).select_related("category", "locality", "community")[:10]
-    member_reports = ProblemReport.objects.filter(submitted_by=member).exclude(status=ProblemReport.Status.DRAFT)[:6]
+    member_reports = ProblemReport.objects.filter(submitted_by=member, status__in=PUBLIC_REPORT_STATUSES)
+    if member == request.user or request.user.is_staff or request.user.is_moderator:
+        member_reports = ProblemReport.objects.filter(submitted_by=member).exclude(status=ProblemReport.Status.DRAFT)
+    member_reports = member_reports[:6]
     communities = CommunityMembership.objects.filter(user=member).select_related("community")
 
     followers_count = member.follower_relations.count()

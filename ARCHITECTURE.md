@@ -308,3 +308,9 @@ common-grounds/
 ├── run_local_prod.py      # Multi-threaded local production runner (Waitress)
 └── vite.config.js         # Vite asset compilation config
 ```
+# Privacy and account access
+
+- Formal problem reports are private to their submitter and reviewers while pending. Only accepted or linked reports enter shared feeds, maps, and report discussions.
+- Report photos and evidence are stored under `PRIVATE_MEDIA_ROOT` and served through `/reports/private-file/`, which checks the report's visibility and viewer. Keep this directory outside any public static or media server mapping and preserve it across deployments.
+- Profile photos are public only when the member has a public profile. Avatar defaults use a stable DiceBear seed; its hosted HTTP API is intended for non-commercial use and has rate limits. A self-hosted API is the production option if availability or commercial licensing requires it.
+- Role access is account-based. Signup creates a resident account; moderators are provisioned by staff. Local demo role buttons appear only with `DEBUG=True` and require the seeded demo accounts.

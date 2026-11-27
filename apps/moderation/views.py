@@ -40,12 +40,17 @@ def case_review_view(request, case_id):
         action_type = request.POST.get("action_type")
         reason = request.POST.get("reason", "").strip()
         internal_notes = request.POST.get("internal_notes", "").strip()
+        if action_type not in {"accept", "request_info", "decline"} or not reason:
+            messages.error(request, "Choose an action and record a reason before saving the review.")
+            return redirect("moderation:case_review", case_id=case.id)
+
         before_state = report.status
 
         if action_type == "accept":
             report.status = ProblemReport.Status.ACCEPTED
             case.status = ModerationCase.Status.RESOLVED
             case.closed_at = timezone.now()
+            report.evidence.update(visibility="public")
             messages.success(request, f"Report #{report.public_reference} accepted for challenge consideration.")
 
         elif action_type == "request_info":
@@ -63,6 +68,7 @@ def case_review_view(request, case_id):
 
         report.reviewed_at = timezone.now()
         report.save()
+        case.assigned_moderator = request.user
         case.save()
 
         # Record immutable audit action

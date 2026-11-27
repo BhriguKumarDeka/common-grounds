@@ -5,6 +5,7 @@ from django.core.management.base import BaseCommand
 from django.utils import timezone
 from datetime import timedelta
 from apps.accounts.models import User, Skill, Language
+from apps.accounts.avatars import randomized_avatar
 from apps.geography.models import Locality
 from apps.taxonomy.models import Category, Tag
 from apps.reports.models import ProblemReport
@@ -13,7 +14,6 @@ from apps.collaboration.models import SolutionProposal, Team, TeamMembership, Te
 from apps.moderation.models import ModerationCase
 from apps.social.models import Community, CommunityMembership, Post, PostComment
 from apps.accounts.models import UserFollow, Notification
-from apps.public.services.randomuser import fetch_randomuser_avatars
 
 class Command(BaseCommand):
     help = "Seeds comprehensive demo data for Common Grounds matching the PRD demonstration scenario."
@@ -94,9 +94,8 @@ class Command(BaseCommand):
         resident.set_password("pass1234")
         resident.save()
 
-        # Fetch randomuser.me portraits for avatars + load local curated images from static/dist/images/
-        self.stdout.write("Fetching profile portraits from randomuser.me & loading local post visuals...")
-        portrait_urls = fetch_randomuser_avatars(count=5)
+        # Use stable DiceBear seeds for demo profiles; avoid external portrait fetching.
+        self.stdout.write("Preparing deterministic demo avatars and local post visuals...")
         images_dir = os.path.join(settings.BASE_DIR, "static", "dist", "images")
         local_images = []
         if os.path.isdir(images_dir):
@@ -118,27 +117,29 @@ class Command(BaseCommand):
         student_user.set_password("pass1234")
         student_user.save()
 
-        # Update profiles & assign AIC portrait avatars
+        # Refresh generated avatars for seeded demo profiles; uploaded photos win.
+        for demo_user in (resident, steward, moderator, student_user):
+            if not demo_user.profile.profile_image:
+                demo_user.profile.avatar_style, demo_user.profile.avatar_seed = randomized_avatar()
+                demo_user.profile.save(update_fields=["avatar_style", "avatar_seed"])
+
+        # Update profiles
         resident.profile.locality = locality
         resident.profile.bio = "Neighborhood resident, evening walker, and active community organizer."
-        resident.profile.avatar_url = portrait_urls[0] if len(portrait_urls) > 0 else ""
         resident.profile.skills.add(skill_res, skill_out)
         resident.profile.save()
 
         steward.profile.locality = locality
         steward.profile.bio = "Renewable energy engineer helping neighbors design practical local infrastructure."
-        steward.profile.avatar_url = portrait_urls[1] if len(portrait_urls) > 1 else ""
         steward.profile.skills.add(skill_eng, skill_data)
         steward.profile.save()
 
         moderator.profile.locality = locality
         moderator.profile.bio = "Civic steward & community mediator connecting residents with local teams."
-        moderator.profile.avatar_url = portrait_urls[2] if len(portrait_urls) > 2 else ""
         moderator.profile.save()
 
         student_user.profile.locality = locality
         student_user.profile.bio = "Environmental research student conducting urban stream & biodiversity surveys."
-        student_user.profile.avatar_url = portrait_urls[3] if len(portrait_urls) > 3 else ""
         student_user.profile.skills.add(skill_res, skill_data)
         student_user.profile.save()
 

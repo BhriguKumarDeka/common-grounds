@@ -4,92 +4,32 @@
 {% block title %}Share a Community Problem — Common Grounds{% endblock %}
 
 {% block content %}
-<div class="w-full max-w-3xl mx-auto px-4 py-8" x-data="{
-    step: {{ initial_step|default:1 }},
-    totalSteps: 4,
-    mapPickerActive: false,
-    mapInited: false,
-    stepTitles: ['Location', 'What happened', 'Who is affected', 'Evidence & review'],
-    nextStep() {
-        if (!this.validateStep(this.step)) return;
-        if (this.step < this.totalSteps) this.step++;
-    },
-    prevStep() { if (this.step > 1) this.step--; },
-    validateStep(step, showMessage = true) {
-        const panel = this.$root.querySelector(`[data-report-step="${step}"]`);
-        if (!panel) return true;
-        for (const field of panel.querySelectorAll('input, select, textarea')) {
-            if (field.willValidate && !field.checkValidity()) {
-                if (showMessage) field.reportValidity();
-                return false;
-            }
-        }
-        return true;
-    },
-    submitReport(event) {
-        for (let target = 1; target <= this.totalSteps; target++) {
-            if (!this.validateStep(target, false)) {
-                this.step = target;
-                this.$nextTick(() => {
-                    const panel = this.$root.querySelector(`[data-report-step="${target}"]`);
-                    panel?.querySelector(':invalid')?.reportValidity();
-                });
-                return;
-            }
-        }
-        event.target.submit();
-    },
-    toggleMap() {
-        this.mapPickerActive = !this.mapPickerActive;
-        if (this.mapPickerActive && !this.mapInited) {
-            this.$nextTick(() => {
-                window.initLocationPicker('wizard-map-picker', 'id_latitude', 'id_longitude');
-                this.mapInited = true;
-            });
-        }
-    }
-}">
+<div class="w-full max-w-3xl mx-auto px-4 py-8" data-initial-report-step="{{ initial_step|default:1 }}" x-data="reportWizard">
 
-    <div class="report-wizard space-y-5">
+    <div class="report-wizard space-y-7">
         
         <!-- Header & Progress Bar -->
-        <div class="report-wizard-header frost-surface-layer rounded-3xl p-5 sm:p-7 space-y-3">
+        <div class="report-wizard-header space-y-3">
             <span class="report-wizard-kicker">Community report</span>
             <h1 class="text-2xl sm:text-3xl font-extrabold text-zinc-950 dark:text-zinc-50 font-display">What needs attention in your neighbourhood?</h1>
             <p class="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 max-w-2xl">
-                Share what you observed in your neighbourhood. Our moderation team reviews submissions to consolidate related issues into actionable challenges.
+                Share one clear observation. Add detail only where it helps.
             </p>
 
-            <!-- Multi-step Indicator -->
-            <div class="flex items-center gap-2 pt-2" role="progressbar" aria-label="Report form progress" aria-valuemin="1" aria-valuemax="4" :aria-valuenow="step" :aria-valuetext="`Step ${step} of ${totalSteps}`">
-                <template x-for="i in totalSteps" :key="i">
-                    <div class="flex-1 h-1.5 rounded-full transition-all duration-300"
-                        :class="step >= i ? 'bg-[#0094FC]' : 'bg-zinc-200 dark:bg-zinc-800'" aria-hidden="true">
-                    </div>
-                </template>
+            <div class="report-progress" role="progressbar" aria-label="Report form progress" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="step * 25" :aria-valuetext="`${step * 25}% complete`">
+                <span :style="`width: ${step * 25}%`" aria-hidden="true"></span>
             </div>
-            <div class="flex items-center justify-between gap-3 text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
-                <span aria-live="polite" x-text="`Step ${step} of ${totalSteps}`"></span>
-                <span class="text-right" aria-live="polite" x-text="stepTitles[step - 1]"></span>
-            </div>
-        </div>
-
-        <div class="wizard-nav" aria-label="Form steps">
-            <span x-show="step === 1" aria-hidden="true"></span>
-            <button type="button" @click="prevStep()" x-show="step > 1" class="wizard-back">Back</button>
-            <button type="button" @click="nextStep()" x-show="step < totalSteps" class="wizard-next">Next</button>
-            <button type="submit" form="report-form" x-show="step === totalSteps" class="wizard-next">Submit</button>
         </div>
 
         <!-- Main Form -->
-        <form id="report-form" method="post" enctype="multipart/form-data" novalidate @submit.prevent="submitReport($event)" class="frost-surface-layer rounded-3xl p-5 sm:p-8 space-y-6 shadow-xs">
+        <form id="report-form" method="post" enctype="multipart/form-data" novalidate @submit.prevent="submitReport($event)" class="report-form space-y-8">
             {% csrf_token %}
             {{ form.latitude }}
             {{ form.longitude }}
             {{ form.has_map_pin }}
 
             {% if form.errors %}
-                <div class="p-4 bg-zinc-50 dark:bg-[#0e0e11] border border-zinc-300 dark:border-zinc-700 rounded-lg text-xs text-zinc-900 dark:text-zinc-100 space-y-1">
+                <div class="report-form-errors text-xs space-y-1">
                     <p class="font-bold">Please check the required fields:</p>
                     {{ form.errors }}
                 </div>
@@ -97,10 +37,10 @@
 
             <!-- STEP 1: Domain & Locality -->
             <div x-show="step === 1" data-report-step="1" x-transition.opacity class="space-y-5">
-                <h3 class="text-base font-bold text-zinc-950 dark:text-zinc-50 font-display">Where is this issue located?</h3>
+                <h3 tabindex="-1" class="text-base font-bold text-zinc-950 dark:text-zinc-50 font-display">Where is this issue located?</h3>
                 
                 <div>
-                    <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Domain</label>
+                    <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Issue area</label>
                     {{ form.category }}
                 </div>
 
@@ -112,10 +52,10 @@
 
             <!-- STEP 2: Description & Title -->
             <div x-show="step === 2" data-report-step="2" x-transition.opacity class="space-y-5">
-                <h3 class="text-base font-bold text-zinc-950 dark:text-zinc-50 font-display">What have you noticed?</h3>
+                <h3 tabindex="-1" class="text-base font-bold text-zinc-950 dark:text-zinc-50 font-display">What have you noticed?</h3>
 
                 <div>
-                    <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Issue Summary / Title</label>
+                    <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Short title</label>
                     {{ form.title }}
                     <div id="related-reports-box"></div>
                 </div>
@@ -128,7 +68,7 @@
 
             <!-- STEP 3: Context, Affected Group, Recurrence & Map Location -->
             <div x-show="step === 3" data-report-step="3" x-transition.opacity class="space-y-5">
-                <h3 class="text-base font-bold text-zinc-950 dark:text-zinc-50 font-display">Who is affected and where exactly?</h3>
+                <h3 tabindex="-1" class="text-base font-bold text-zinc-950 dark:text-zinc-50 font-display">Who is affected and where exactly?</h3>
 
                 <div>
                     <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Who is most affected?</label>
@@ -147,7 +87,7 @@
                 </div>
 
                 <!-- Interactive Map Pin Section (Free Leaflet API) -->
-                <div class="p-4 rounded-lg bg-zinc-50 dark:bg-[#0e0e11] border border-zinc-200 dark:border-zinc-800 space-y-3">
+                <div class="report-map-picker space-y-3">
                     <div class="flex items-center justify-between">
                         <div>
                             <span class="text-xs font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
@@ -156,14 +96,14 @@
                             </span>
                             <p class="text-[11px] text-zinc-500 dark:text-zinc-400">Pin the location on the map to display it in the community radar.</p>
                         </div>
-                        <button type="button" @click="toggleMap()" class="px-3 py-1.5 rounded-lg text-xs font-bold text-zinc-800 dark:text-zinc-200 bg-zinc-200 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-300 dark:hover:bg-zinc-700 transition-colors inline-flex items-center gap-1.5">
+                        <button type="button" @click="toggleMap()" class="report-text-button inline-flex items-center gap-1.5">
                             <span class="hgi-inline w-3.5 h-3.5">{% hgi_stroke name="pin-location-01" size="14" color="currentColor" stroke_width="1.8" %}</span>
                             <span x-text="mapPickerActive ? 'Hide Map' : 'Place Pin on Map'"></span>
                         </button>
                     </div>
 
                     <div x-show="mapPickerActive" x-cloak class="space-y-2 pt-2">
-                        <div id="wizard-map-picker" class="w-full h-56 rounded-lg border border-zinc-200 dark:border-zinc-800 overflow-hidden"></div>
+                        <div id="wizard-map-picker" class="w-full h-56 rounded-lg overflow-hidden"></div>
                         <p class="text-[10px] text-zinc-400">Click anywhere on the map to set or move the pin. You can also drag the pin directly.</p>
                     </div>
                 </div>
@@ -171,10 +111,10 @@
 
             <!-- STEP 4: Evidence, Attribution & Submit -->
             <div x-show="step === 4" data-report-step="4" x-transition.opacity class="space-y-5">
-                <h3 class="text-base font-bold text-zinc-950 dark:text-zinc-50 font-display">Add supporting evidence and review</h3>
+                <h3 tabindex="-1" class="text-base font-bold text-zinc-950 dark:text-zinc-50 font-display">Add a photo or review your report</h3>
 
-                <div class="p-4 rounded-lg bg-zinc-50 dark:bg-[#0e0e11] border border-zinc-200 dark:border-zinc-800 space-y-3">
-                    <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">Observation Photo or Supporting Document (Optional)</label>
+                <div class="report-evidence space-y-2">
+                    <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">Photo (optional)</label>
                     {{ form.evidence_file }}
                     {{ form.evidence_description }}
                     <p class="text-[11px] text-zinc-400">Ensure photos do not include identifiable faces of private individuals without permission.</p>
@@ -186,11 +126,17 @@
                     <p class="text-[11px] text-zinc-400 mt-0.5">Leave blank to use your default public pseudonym.</p>
                 </div>
 
-                <div class="p-3 bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs text-zinc-700 dark:text-zinc-300">
+                <p class="report-declaration text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
                     <strong>Review Declaration:</strong> By submitting, you confirm that this observation is made in good faith and does not contain private personal data. It will enter the moderation queue for review and challenge synthesis.
-                </div>
+                </p>
             </div>
 
+            <div class="wizard-controls" aria-label="Form controls">
+                <button type="button" @click="prevStep()" x-show="step > 1" class="wizard-back">Back</button>
+                <span x-show="step === 1" aria-hidden="true"></span>
+                <button type="button" @click="nextStep()" x-show="step < totalSteps" class="wizard-next">Continue</button>
+                <button type="submit" x-show="step === totalSteps" class="wizard-next">Submit report</button>
+            </div>
         </form>
     </div>
 

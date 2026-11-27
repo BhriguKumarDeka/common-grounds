@@ -1,56 +1,50 @@
 {% load hugeicons_stroke ui_tags %}
-<div class="challenge-grid grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+<div class="challenge-grid grid grid-cols-1 xl:grid-cols-2 gap-3">
     {% for challenge in challenges %}
-        <article class="challenge-card frost-surface-layer rounded-3xl overflow-hidden flex flex-col group">
-            {% with img_url=challenge.get_image_url %}
+        {% with img_url=challenge.get_image_url %}
+            <article class="challenge-card challenge-card-compact frost-surface-layer group {% if not img_url %}challenge-card-no-image{% endif %}">
                 {% if img_url %}
-                    <a href="{% url 'challenges:challenge_detail' slug=challenge.slug %}" class="challenge-card-image">
-                        <img src="{{ img_url }}" alt="{{ challenge.title }}" loading="lazy">
+                    <a href="{% url 'challenges:challenge_detail' slug=challenge.slug %}" class="challenge-card-thumb" tabindex="-1" aria-hidden="true">
+                        <img src="{{ img_url }}" alt="" loading="lazy">
                     </a>
                 {% endif %}
-            {% endwith %}
 
-            <div class="challenge-card-body p-5 flex-1 flex flex-col gap-4">
-                <div class="challenge-card-meta flex items-center justify-between gap-3">
-                    <span class="post-category domain-pill" style="--domain-hue: {{ challenge.category.slug|domain_hue }}">{{ challenge.category.name }}</span>
-                    <span class="challenge-stage-icon" title="{{ challenge.get_stage_display }}" aria-label="Stage: {{ challenge.get_stage_display }}" role="img">
-                        {% hgi_stroke name="idea-01" size="17" color="currentColor" stroke_width="1.8" %}
-                    </span>
-                </div>
-
-                <div class="space-y-2">
-                    <div class="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
-                        <span class="hgi-inline w-3.5 h-3.5 text-[#0094FC]">{% hgi_stroke name="pin-location-01" size="13" color="currentColor" stroke_width="2" %}</span>
-                        <span class="truncate font-semibold">{{ challenge.locality.name }}</span>
+                <div class="challenge-card-body">
+                    <div class="challenge-card-meta">
+                        <span class="post-category domain-pill" style="--domain-hue: {{ challenge.category.slug|domain_hue }}">{{ challenge.category.name }}</span>
+                        <span class="challenge-stage-label"><span class="challenge-stage-dot" aria-hidden="true"></span>{{ challenge.get_stage_display }}</span>
                     </div>
-                    <h2 class="text-lg font-bold text-zinc-950 dark:text-zinc-50 leading-snug group-hover:text-[#0094FC] transition-colors headline-balance">
-                        <a href="{% url 'challenges:challenge_detail' slug=challenge.slug %}">{{ challenge.title }}</a>
-                    </h2>
-                    <p class="text-sm text-zinc-600 dark:text-zinc-400 line-clamp-3 leading-relaxed">{{ challenge.problem_statement }}</p>
-                </div>
 
-                {% if challenge.contribution_needs.all %}
-                    <div class="flex flex-wrap gap-1.5">
-                        {% for need in challenge.contribution_needs.all|slice:":3" %}
-                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#E0F2FE] text-[#0369A1] dark:bg-[#009FFD]/15 dark:text-[#7DD3FC]">{{ need.get_contribution_type_display }}</span>
+                    <div class="challenge-card-copy">
+                        <h2 class="challenge-card-title group-hover:text-[#0094FC]">
+                            <a href="{% url 'challenges:challenge_detail' slug=challenge.slug %}">{{ challenge.title }}</a>
+                        </h2>
+                        <p class="challenge-card-description">{{ challenge.problem_statement }}</p>
+                    </div>
+
+                    <div class="challenge-card-context">
+                        <span class="challenge-card-location"><span class="hgi-inline">{% hgi_stroke name="pin-location-01" size="13" color="currentColor" stroke_width="1.8" %}</span>{{ challenge.locality.name }}</span>
+                        {% for need in challenge.contribution_needs.all|slice:":2" %}
+                            <span class="challenge-need-chip">{{ need.get_contribution_type_display }}</span>
                         {% endfor %}
+                        {% if challenge.contribution_needs.count > 2 %}<span class="challenge-need-more">+{{ challenge.contribution_needs.count|add:"-2" }}</span>{% endif %}
                     </div>
-                {% endif %}
 
-                <div class="challenge-card-footer pt-4 mt-auto border-t border-zinc-200/70 dark:border-white/[0.06] flex items-center justify-between gap-2">
-                    <div class="flex items-center gap-3 text-xs text-zinc-500 dark:text-zinc-400">
-                        {% include "challenges/partials/endorse_button.html" with challenge=challenge count=challenge.endorsements.count %}
-                        <a href="{% url 'collaboration:forum_index' %}?challenge={{ challenge.id }}" class="inline-flex items-center gap-1 hover:text-[#0094FC] transition-colors">
-                            {% hgi_stroke name="bubble-chat" size="15" color="currentColor" stroke_width="1.8" %}
-                            <span class="tabular-nums font-semibold">{{ challenge.discussions.count }}</span>
-                        </a>
+                    <div class="challenge-card-footer">
+                        <div class="challenge-card-signals">
+                            {% include "challenges/partials/endorse_button.html" with challenge=challenge count=challenge.endorsements.count %}
+                            <a href="{% url 'collaboration:forum_index' %}?challenge={{ challenge.id }}" class="challenge-card-discussions" aria-label="{{ challenge.discussions.count }} discussions">
+                                {% hgi_stroke name="bubble-chat" size="15" color="currentColor" stroke_width="1.8" %}
+                                <span>{{ challenge.discussions.count }}</span>
+                            </a>
+                        </div>
+                        <a href="{% url 'challenges:challenge_detail' slug=challenge.slug %}" class="challenge-card-link">See the plan <span aria-hidden="true">&rarr;</span></a>
                     </div>
-                    <a href="{% url 'challenges:challenge_detail' slug=challenge.slug %}" class="btn-cool px-4 py-2 text-xs font-bold">View challenge <span aria-hidden="true">&rarr;</span></a>
                 </div>
-            </div>
-        </article>
+            </article>
+        {% endwith %}
     {% empty %}
-        <div class="col-span-full frost-surface-layer rounded-3xl p-12 text-center space-y-2">
+        <div class="col-span-full py-10 text-center space-y-2">
             <p class="text-sm font-bold text-zinc-700 dark:text-zinc-300">No challenges match these filters.</p>
             <p class="text-xs text-zinc-500 dark:text-zinc-400">Clear a filter or search with different words.</p>
         </div>
