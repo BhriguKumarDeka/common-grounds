@@ -2,7 +2,7 @@
 
 A local-first digital platform for collective problem-solving, structured civic challenges, and cross-functional community collaboration.
 
-![Common Grounds landing page preview](static/github/github-hero.png)
+![Common Grounds landing page preview](static/github/github-hero2.png)
 
 ---
 
