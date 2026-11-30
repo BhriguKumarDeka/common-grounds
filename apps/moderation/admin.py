@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import ModerationCase, ModerationAction, AuditEvent
+from .models import ModerationCase, ModerationAction, AuditEvent, ReportAppeal
 
 class ModerationActionInline(admin.TabularInline):
     model = ModerationAction
@@ -22,3 +22,14 @@ class AuditEventAdmin(admin.ModelAdmin):
     list_display = ("timestamp", "actor", "action", "target_type", "target_id")
     list_filter = ("action", "target_type")
     readonly_fields = ("timestamp", "actor", "action", "target_type", "target_id", "details")
+
+
+@admin.register(ReportAppeal)
+class ReportAppealAdmin(admin.ModelAdmin):
+    list_display = ("report", "appellant", "status", "reviewed_by", "created_at", "reviewed_at")
+    list_filter = ("status",)
+    search_fields = ("report__title", "appellant__email", "reason")
+    readonly_fields = tuple(field.name for field in ReportAppeal._meta.fields)
+
+    def has_add_permission(self, request):
+        return False

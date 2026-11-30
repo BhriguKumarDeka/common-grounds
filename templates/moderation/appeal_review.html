@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+
+{% block title %}Review Appeal — Common Grounds{% endblock %}
+
+{% block content %}
+<div class="page-shell max-w-3xl py-6 space-y-5">
+    <a href="{% url 'moderation:appeals' %}" class="text-xs font-semibold text-zinc-500 hover:underline">← Back to appeals</a>
+    <section class="p-6 bg-white dark:bg-[#121215] rounded-xl border border-zinc-200 dark:border-zinc-800 space-y-3">
+        <h1 class="text-xl font-bold text-zinc-950 dark:text-zinc-50">{{ appeal.report.title }}</h1>
+        <p class="text-xs text-zinc-500">Appeal from {{ appeal.appellant.get_public_name }} · {{ appeal.created_at|date:"M d, Y H:i" }}</p>
+        <div class="text-sm text-zinc-700 dark:text-zinc-300">{{ appeal.reason|linebreaks }}</div>
+        {% if case and case.assigned_moderator_id == request.user.id %}
+            <p class="text-xs font-semibold text-amber-700">You made the original decision. Assign this appeal to another moderator.</p>
+        {% else %}
+            <form method="post" class="space-y-3 border-t border-zinc-200 dark:border-zinc-800 pt-4">
+                {% csrf_token %}
+                <label for="decision-reason" class="block text-xs font-semibold">Decision reason</label>
+                <textarea id="decision-reason" name="decision_reason" rows="4" minlength="10" maxlength="3000" required class="w-full px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-black text-xs text-zinc-900 dark:text-zinc-100"></textarea>
+                <div class="flex flex-wrap gap-2">
+                    <button name="decision" value="reopen" class="btn-warm px-4 py-2 text-xs font-bold">Reopen for fresh review</button>
+                    <button name="decision" value="uphold" class="px-4 py-2 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-xs font-bold text-zinc-800 dark:text-zinc-200">Uphold original decision</button>
+                </div>
+            </form>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

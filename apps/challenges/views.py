@@ -3,7 +3,13 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.views.decorators.http import require_POST
 from django.db.models import Q
-from .models import Challenge, ChallengeFollow, ChallengeNeed
+from django.utils import timezone
+from .models import Challenge, ChallengeFollow, ChallengeNeed, OutcomeReport
+from .forms import ChallengePriorityForm, OutcomeVerificationForm
+from apps.moderation.models import AuditEvent
+from apps.moderation.models import ModerationCase
+from apps.authorities.models import Authority, AuthorityRepresentative
+from apps.authorities.forms import AuthorityResponseForm
 from apps.taxonomy.models import Category
 from apps.geography.models import Locality
 
@@ -95,11 +101,106 @@ def challenge_detail_view(request, slug):
         "updates": updates,
         "discussions": discussions,
         "outcome": outcome,
+        "outcome_verification_form": OutcomeVerificationForm(),
+        "priority_form": ChallengePriorityForm(instance=challenge),
         "source_reports": challenge.sources.filter(
             problem_report__status__in=("accepted", "linked")
         ).select_related("problem_report"),
+        "initiatives": challenge.initiatives.exclude(status="draft").select_related("lead"),
+        "authority_responses": challenge.authority_responses.filter(
+            authority__verification_status=Authority.VerificationStatus.VERIFIED,
+            authority__verified_by__isnull=False,
+            authority__verified_at__isnull=False,
+            representative__is_active=True,
+            representative__verified_by__isnull=False,
+            representative__verified_at__isnull=False,
+        ).select_related("authority", "representative__user"),
+        "respondent_authorities": Authority.objects.filter(
+            verification_status=Authority.VerificationStatus.VERIFIED,
+            verified_by__isnull=False,
+            verified_at__isnull=False,
+            representatives__user=request.user,
+            representatives__is_active=True,
+            representatives__verified_by__isnull=False,
+            representatives__verified_at__isnull=False,
+        ).distinct(),
+        "authority_response_form": AuthorityResponseForm(),
     }
     return render(request, "challenges/challenge_detail.html", context)
+
+
+@login_required
+@require_POST
+def update_priority_view(request, slug):
+    challenge = get_object_or_404(Challenge, slug=slug)
+    if not (request.user.is_staff or request.user.is_moderator or challenge.steward_id == request.user.id):
+        from django.http import HttpResponseForbidden
+        return HttpResponseForbidden("Only the steward or a moderator can update this assessment.")
+
+    form = ChallengePriorityForm(request.POST, instance=challenge)
+    if not form.is_valid():
+        for error in form.non_field_errors():
+            messages.error(request, error)
+        for field_errors in form.errors.values():
+            for error in field_errors:
+                messages.error(request, error)
+        return redirect("challenges:challenge_detail", slug=slug)
+
+    challenge = form.save(commit=False)
+    challenge.priority_updated_by = request.user
+    challenge.priority_updated_at = timezone.now()
+    challenge.save()
+    urgent_cases = 0
+    if challenge.urgent_review:
+        urgent_cases = ModerationCase.objects.filter(
+            report__challenge_links__challenge=challenge,
+            status__in=(ModerationCase.Status.OPEN, ModerationCase.Status.UNDER_REVIEW, ModerationCase.Status.ESCALATED),
+        ).update(priority=ModerationCase.Priority.URGENT)
+    AuditEvent.objects.create(
+        actor=request.user,
+        action="challenge.priority_assessed",
+        target_type="Challenge",
+        target_id=str(challenge.public_reference),
+        details={
+            "score": challenge.priority_score,
+            "urgent_review": challenge.urgent_review,
+            "reason": challenge.priority_reason,
+            "urgent_review_reason": challenge.urgent_review_reason,
+            "linked_open_cases_marked_urgent": urgent_cases,
+        },
+    )
+    messages.success(request, "The transparent priority assessment was updated.")
+    return redirect("challenges:challenge_detail", slug=slug)
+
+
+@login_required
+@require_POST
+def review_outcome_view(request, slug):
+    outcome = get_object_or_404(
+        OutcomeReport.objects.select_related("challenge"), challenge__slug=slug
+    )
+    if not (request.user.is_staff or request.user.is_moderator) or outcome.challenge.steward_id == request.user.id:
+        from django.http import HttpResponseForbidden
+        return HttpResponseForbidden("A moderator who is not the challenge steward must review this outcome.")
+    form = OutcomeVerificationForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, "Choose a review status and explain the decision in at least 20 characters.")
+        return redirect("challenges:challenge_detail", slug=slug)
+
+    outcome.verification_status = form.cleaned_data["verification_status"]
+    outcome.verification_notes = form.cleaned_data["verification_notes"]
+    outcome.verified_by = request.user
+    outcome.verified_at = timezone.now()
+    outcome.save(update_fields=("verification_status", "verification_notes", "verified_by", "verified_at"))
+    AuditEvent.objects.create(
+        actor=request.user,
+        action="challenge.outcome_reviewed",
+        target_type="OutcomeReport",
+        target_id=str(outcome.id),
+        details={"status": outcome.verification_status, "reason": outcome.verification_notes},
+    )
+    messages.success(request, "Outcome review published.")
+    return redirect("challenges:challenge_detail", slug=slug)
 
 @login_required
 def follow_toggle_htmx(request, slug):

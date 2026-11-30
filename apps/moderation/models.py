@@ -1,4 +1,5 @@
 from django.db import models
+from django.db.models import Q
 from django.conf import settings
 
 class ModerationCase(models.Model):
@@ -86,3 +87,46 @@ class AuditEvent(models.Model):
 
     def __str__(self):
         return f"[{self.timestamp:%Y-%m-%d %H:%M}] {self.actor} -> {self.action} on {self.target_type}:{self.target_id}"
+
+
+class ReportAppeal(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Awaiting independent review"
+        REOPENED = "reopened", "Reopened for review"
+        UPHELD = "upheld", "Original decision upheld"
+
+    report = models.ForeignKey(
+        "reports.ProblemReport",
+        on_delete=models.CASCADE,
+        related_name="appeals",
+    )
+    appellant = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="report_appeals",
+    )
+    reason = models.TextField(max_length=2000)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING)
+    decision_reason = models.TextField(blank=True)
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reviewed_report_appeals",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=("report",),
+                condition=Q(status="pending"),
+                name="one_pending_appeal_per_report",
+            )
+        ]
+
+    def __str__(self):
+        return f"Appeal for {self.report.public_reference} ({self.get_status_display()})"

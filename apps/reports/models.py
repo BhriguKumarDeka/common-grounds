@@ -70,6 +70,10 @@ class ProblemReport(models.Model):
         help_text="Optional geographic coordinate"
     )
     has_map_pin = models.BooleanField(default=False)
+    location_public = models.BooleanField(
+        default=False,
+        help_text="Allow the exact map pin to appear on public maps and report cards.",
+    )
     image = models.ImageField(
         upload_to="reports/%Y/%m/",
         null=True,
@@ -83,6 +87,19 @@ class ProblemReport(models.Model):
         if self.image:
             return self.image.url
         return self.image_url or ""
+
+    def get_public_image_url(self):
+        """Return a report image only when its evidence record is public."""
+        if not self.image:
+            return self.image_url or ""
+
+        evidence = next(
+            (item for item in self.evidence.all() if item.file.name == self.image.name),
+            None,
+        )
+        if evidence and evidence.visibility == ReportEvidence.Visibility.PUBLIC:
+            return self.image.url
+        return ""
     endorsements = models.ManyToManyField(
         settings.AUTH_USER_MODEL,
         blank=True,
@@ -160,7 +177,7 @@ class ReportEvidence(models.Model):
     visibility = models.CharField(
         max_length=20,
         choices=Visibility.choices,
-        default=Visibility.PUBLIC
+        default=Visibility.RESTRICTED
     )
     uploaded_at = models.DateTimeField(auto_now_add=True)
 
@@ -211,3 +228,26 @@ class ReportRelation(models.Model):
 
     def __str__(self):
         return f"{self.source_report.title} -> {self.get_relation_type_display()} -> {self.related_report.title}"
+
+
+class ReportFolder(models.Model):
+    """Moderator-created group for reports about the same local issue."""
+
+    name = models.CharField(max_length=180)
+    summary = models.CharField(max_length=500, blank=True)
+    reports = models.ManyToManyField(ProblemReport, related_name="folders")
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="created_report_folders",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+
+    def __str__(self):
+        return self.name

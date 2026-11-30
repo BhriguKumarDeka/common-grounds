@@ -1,5 +1,6 @@
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { animate, inView } from 'motion';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -66,101 +67,61 @@ function initMarketingMotion() {
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const carousel = marketingPage.querySelector('[data-hero-carousel]');
   const slides = carousel ? Array.from(carousel.querySelectorAll('[data-carousel-slide]')) : [];
+  const activeIndex = Math.max(0, slides.findIndex((slide) => slide.classList.contains('is-active')));
+  let current = activeIndex;
+  slides.forEach((slide, index) => {
+    const active = index === activeIndex;
+    slide.classList.toggle('is-active', active);
+    slide.setAttribute('aria-hidden', active ? 'false' : 'true');
+  });
 
-  if (slides.length) {
-    const activeIndex = Math.max(0, slides.findIndex((slide) => slide.classList.contains('is-active')));
-    slides.forEach((slide, index) => {
-      const active = index === activeIndex;
-      gsap.set(slide, { autoAlpha: active ? 1 : 0, scale: active ? 1 : 1.045, x: 0, y: 0 });
-      slide.classList.toggle('is-active', active);
-      slide.setAttribute('aria-hidden', active ? 'false' : 'true');
-    });
+  const showSlide = (offset) => {
+    if (slides.length < 2) return;
+    const previous = slides[current];
+    current = (current + offset + slides.length) % slides.length;
+    const next = slides[current];
+    previous.setAttribute('aria-hidden', 'true');
+    next.setAttribute('aria-hidden', 'false');
+    previous.classList.remove('is-active');
+    next.classList.add('is-active');
 
-    if (!reduceMotion && slides.length > 1) {
-      let current = activeIndex;
-      let rotation;
-      let paused = false;
-      const queueNext = () => {
-        if (!paused) rotation = gsap.delayedCall(gsap.utils.random(3.2, 5.4), showNext);
-      };
-      const showNext = () => {
-        const previous = slides[current];
-        current = (current + 1) % slides.length;
-        const next = slides[current];
-        const driftX = gsap.utils.random(-5, 5);
-        const driftY = gsap.utils.random(-4, 4);
-
-        next.classList.add('is-active');
-        next.setAttribute('aria-hidden', 'false');
-        previous.setAttribute('aria-hidden', 'true');
-
-        gsap.timeline({ onComplete: queueNext })
-          .to(previous, { autoAlpha: 0, scale: 1.025, duration: 0.9, ease: 'power2.inOut' }, 0)
-          .fromTo(next, { autoAlpha: 0, scale: 1.06, x: driftX, y: driftY }, {
-            autoAlpha: 1,
-            scale: 1,
-            x: 0,
-            y: 0,
-            duration: 1.15,
-            ease: 'power2.inOut',
-            onComplete: () => previous.classList.remove('is-active'),
-          }, 0);
-      };
-      queueNext();
-
-      carousel.addEventListener('mouseenter', () => {
-        paused = true;
-        rotation?.pause();
-      });
-      carousel.addEventListener('mouseleave', () => {
-        paused = false;
-        rotation?.kill();
-        queueNext();
-      });
-      carousel.addEventListener('focusin', () => {
-        paused = true;
-        rotation?.pause();
-      });
-      carousel.addEventListener('focusout', () => {
-        paused = false;
-        rotation?.kill();
-        queueNext();
-      });
+    if (!reduceMotion) {
+      animate(previous, { opacity: [1, 0], scale: [1, 1.025] }, { duration: 0.28, ease: 'easeIn' });
+      animate(next, { opacity: [0, 1], scale: [1.045, 1] }, { duration: 0.58, ease: 'easeOut' });
     }
-  }
+  };
+
+  carousel?.querySelector('[data-carousel-previous]')?.addEventListener('click', () => showSlide(-1));
+  carousel?.querySelector('[data-carousel-next]')?.addEventListener('click', () => showSlide(1));
 
   if (reduceMotion) return;
 
-  marketingPage.querySelectorAll('[data-marketing-reveal]:not([data-marketing-reveal="card"])').forEach((element) => {
-    const kind = element.dataset.marketingReveal || 'copy';
-    const title = kind === 'title';
-    gsap.fromTo(element,
-      { autoAlpha: 0, y: title ? 28 : 18, clipPath: title ? 'inset(0 0 100% 0)' : 'inset(0 0 0 0)' },
-      {
-        autoAlpha: 1,
-        y: 0,
-        clipPath: 'inset(0 0 0 0)',
-        duration: title ? 0.85 : 0.7,
-        ease: 'power3.out',
-        clearProps: 'clipPath,transform,opacity,visibility',
-        scrollTrigger: { trigger: element, start: 'top 88%', once: true },
-      },
-    );
+  const heroElements = [
+    marketingPage.querySelector('[data-marketing-reveal="title"]'),
+    marketingPage.querySelector('.marketing-intro'),
+    marketingPage.querySelector('.marketing-hero-actions'),
+    marketingPage.querySelector('.marketing-proof'),
+    marketingPage.querySelector('.marketing-photo-frame'),
+  ].filter(Boolean);
+  heroElements.forEach((element, index) => {
+    const fromY = index === 0 ? 24 : 14;
+    animate(element, { opacity: [0, 1], y: [fromY, 0] }, { duration: 0.64, ease: 'easeOut' });
   });
 
-  const stepCards = marketingPage.querySelectorAll('.marketing-step[data-marketing-reveal]');
-  if (stepCards.length) {
-    gsap.fromTo(stepCards,
-      { autoAlpha: 0, y: 26 },
-      {
-        autoAlpha: 1,
-        y: 0,
-        duration: 0.72,
-        stagger: 0.13,
-        ease: 'power3.out',
-        clearProps: 'transform,opacity,visibility',
-        scrollTrigger: { trigger: stepCards[0].parentElement, start: 'top 82%', once: true },
-      },
-    );
-  }
+  const heroAnimated = new Set(heroElements);
+  marketingPage.querySelectorAll('[data-marketing-reveal]').forEach((element) => {
+    if (heroAnimated.has(element)) return;
+    inView(element, (target) => {
+      const animation = animate(target, { opacity: [0, 1], y: [20, 0] }, { duration: 0.62, ease: 'easeOut' });
+      return () => animation.stop();
+    }, { margin: '0px 0px -8% 0px' });
+  });
+
+  marketingPage.querySelectorAll('.marketing-art-orbit').forEach((orbit, index) => {
+    animate(orbit, { y: index % 2 ? [0, 8, 0] : [0, -8, 0] }, {
+      duration: index % 2 ? 5.2 : 6.4,
+      repeat: Infinity,
+      ease: 'easeInOut',
+    });
+  });
 }

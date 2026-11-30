@@ -5,6 +5,11 @@ from .models import ProblemReport, ReportEvidence
 _QUICK_INPUT = "w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-[#0e0e11] px-3.5 py-2 text-sm text-zinc-900 dark:text-zinc-100 outline-none focus:border-[#0094FC] focus:ring-2 focus:ring-[#0094FC]/15"
 
 class ProblemReportWizardForm(forms.ModelForm):
+    evidence_public = forms.BooleanField(
+        required=False,
+        label="Make uploaded evidence publicly visible if this report is accepted",
+        widget=forms.CheckboxInput(attrs={"class": "rounded border-zinc-300"}),
+    )
     evidence_file = forms.ImageField(
         required=False,
         widget=forms.ClearableFileInput(attrs={
@@ -16,6 +21,8 @@ class ProblemReportWizardForm(forms.ModelForm):
         image = self.cleaned_data.get("evidence_file")
         if image and image.size > 5 * 1024 * 1024:
             raise forms.ValidationError("Choose an image smaller than 5 MB.")
+        if image and getattr(image.image, "format", None) not in {"JPEG", "PNG", "WEBP", "GIF"}:
+            raise forms.ValidationError("Use a JPEG, PNG, WebP, or GIF image.")
         return image
     evidence_description = forms.CharField(
         required=False,
@@ -39,12 +46,14 @@ class ProblemReportWizardForm(forms.ModelForm):
             "latitude",
             "longitude",
             "has_map_pin",
+            "location_public",
             "public_alias",
         )
         widgets = {
             "latitude": forms.HiddenInput(),
             "longitude": forms.HiddenInput(),
             "has_map_pin": forms.HiddenInput(),
+            "location_public": forms.CheckboxInput(attrs={"class": "rounded border-zinc-300"}),
             "category": forms.Select(attrs={
                 "class": "w-full px-3.5 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-[#0e0e11] text-zinc-900 dark:text-zinc-100 outline-none focus:border-zinc-500 text-xs",
             }),
@@ -83,10 +92,11 @@ class ProblemReportWizardForm(forms.ModelForm):
 
 class QuickProblemReportForm(forms.ModelForm):
     """Small composer form; intentionally asks only for an actionable summary."""
+    evidence_public = forms.BooleanField(required=False, widget=forms.CheckboxInput(attrs={"class": "rounded border-zinc-300"}))
 
     class Meta:
         model = ProblemReport
-        fields = ("title", "description", "category", "locality", "approximate_location", "latitude", "longitude", "image")
+        fields = ("title", "description", "category", "locality", "approximate_location", "latitude", "longitude", "location_public", "image", "evidence_public")
         widgets = {
             "title": forms.TextInput(attrs={"class": _QUICK_INPUT, "maxlength": 200}),
             "description": forms.Textarea(attrs={"class": _QUICK_INPUT, "rows": 4}),
@@ -96,6 +106,7 @@ class QuickProblemReportForm(forms.ModelForm):
             "latitude": forms.HiddenInput(),
             "longitude": forms.HiddenInput(),
             "image": forms.ClearableFileInput(attrs={"accept": "image/*"}),
+            "location_public": forms.CheckboxInput(attrs={"class": "rounded border-zinc-300"}),
         }
 
     def clean(self):
@@ -112,6 +123,8 @@ class QuickProblemReportForm(forms.ModelForm):
         image = self.cleaned_data.get("image")
         if image and image.size > 5 * 1024 * 1024:
             raise forms.ValidationError("Choose an image smaller than 5 MB.")
+        if image and getattr(image.image, "format", None) not in {"JPEG", "PNG", "WEBP", "GIF"}:
+            raise forms.ValidationError("Use a JPEG, PNG, WebP, or GIF image.")
         return image
 
     def save(self, commit=True):

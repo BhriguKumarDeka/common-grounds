@@ -46,5 +46,6 @@ class ChallengeUpdateAdmin(admin.ModelAdmin):
 
 @admin.register(OutcomeReport)
 class OutcomeReportAdmin(admin.ModelAdmin):
-    list_display = ("challenge", "classification", "published_at")
-    list_filter = ("classification",)
+    list_display = ("challenge", "classification", "verification_status", "verified_by", "published_at")
+    list_filter = ("classification", "verification_status")
+    readonly_fields = ("verified_by", "verified_at", "published_at")

@@ -12,7 +12,8 @@
     "alpinejs": "^3.14.8",
     "gsap": "^3.12.7",
     "htmx.org": "^2.0.4",
-    "leaflet": "^1.9.4"
+    "leaflet": "^1.9.4",
+    "motion": "^14.14.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.9",

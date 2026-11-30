@@ -86,6 +86,7 @@
         <div>
             <div class="bg-white dark:bg-[#121215] rounded-xl border border-zinc-200 dark:border-zinc-800 p-6 space-y-4 shadow-xs sticky top-20">
                 <h3 class="text-base font-bold text-zinc-950 dark:text-zinc-50 font-display">Moderator Decision</h3>
+                <a href="{% url 'moderation:duplicate_review' report_ref=report.public_reference %}" class="block rounded-xl bg-[#10222c] px-4 py-3 text-sm font-bold text-[#72cdf8] hover:bg-[#153545]">Find related reports <span class="mt-1 block text-xs font-normal text-zinc-400">Optional Groq suggestions and moderator folders</span></a>
                 
                 <form method="post" class="space-y-4 text-xs">
                     {% csrf_token %}

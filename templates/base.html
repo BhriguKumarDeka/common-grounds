@@ -5,7 +5,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="icon" type="image/png" href="{% static 'dist/assets/commongroundslogo.png' %}">
+    <link rel="icon" type="image/png" href="{% static 'images/commongroundslogo.png' %}">
     <title>{% block title %}Common Grounds — Local Civic Problem-Solving{% endblock %}</title>
     
     <!-- Prevent theme flash & Config -->
@@ -39,7 +39,7 @@
     {% block app_rail %}
     <aside class="app-rail" aria-label="Main navigation">
         <a href="{% url 'public:landing' %}" class="rail-link rail-brand group" aria-label="Common Grounds home">
-            <img src="{% static 'dist/assets/commongroundslogo.png' %}" alt="Common Grounds" class="w-9 h-9 rounded-xl object-cover shadow-xs">
+            <img src="{% static 'images/commongroundslogo.png' %}" alt="Common Grounds" class="w-9 h-9 rounded-xl object-cover shadow-xs">
             <span class="rail-tooltip">Common Grounds</span>
         </a>
 

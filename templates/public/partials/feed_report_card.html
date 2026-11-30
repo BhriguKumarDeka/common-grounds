@@ -5,9 +5,9 @@
             <span class="post-category" style="--domain-hue: {{ item.category.slug|domain_hue }}">{{ item.category.name }}</span>
             {% if item.status == 'accepted' or item.status == 'linked' %}
                 {% if item.endorsements.count >= 5 %}
-                    <span class="community-backed-badge" title="Supported by at least five neighbours">
-                        <img src="{% static 'dist/assets/commongroundslogo.png' %}" alt="">
-                        <span>Neighbour-backed · {{ item.endorsements.count }}</span>
+                    <span class="community-backed-badge" title="At least five people have expressed support. Support does not verify a report.">
+                        <img src="{% static 'images/commongroundslogo.png' %}" alt="">
+                        <span>Community support · {{ item.endorsements.count }}</span>
                     </span>
                 {% endif %}
             {% endif %}
@@ -44,9 +44,9 @@
         </div>
     </div>
 
-    {% if item.get_image_url %}
-        <a class="post-photo" href="{{ item.get_image_url }}" target="_blank" rel="noopener" aria-label="Open attached photo">
-            <img src="{{ item.get_image_url }}" alt="Photo attached to this community post" loading="lazy">
+    {% if item.get_public_image_url %}
+        <a class="post-photo" href="{{ item.get_public_image_url }}" target="_blank" rel="noopener" aria-label="Open attached photo">
+            <img src="{{ item.get_public_image_url }}" alt="Photo attached to this community report" loading="lazy">
         </a>
     {% endif %}
 
@@ -70,7 +70,7 @@
                 <span class="post-action-count">{{ item.discussions.count }}</span>
             </button>
 
-            {% if item.has_map_pin and item.latitude and item.longitude %}
+            {% if item.location_public and item.has_map_pin and item.latitude and item.longitude %}
                 <button type="button" class="post-action" @click="showMap = !showMap; if (showMap && !mapInited) { $nextTick(() => { window.initMiniMap($refs.miniMap, {{ item.latitude }}, {{ item.longitude }}); mapInited = true; }); }">
                     {% hgi_stroke name="map-pinpoint-01" size="18" color="currentColor" stroke_width="1.8" %}
                     <span>Map</span>
@@ -111,7 +111,7 @@
         </div>
     </section>
 
-    {% if item.has_map_pin and item.latitude and item.longitude %}
+    {% if item.location_public and item.has_map_pin and item.latitude and item.longitude %}
         <div x-show="showMap" x-transition x-cloak class="post-map-panel">
             <div x-ref="miniMap" class="w-full h-44"></div>
         </div>

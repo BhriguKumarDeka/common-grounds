@@ -10,11 +10,12 @@
 <div class="marketing-page">
     <header class="marketing-header">
         <a class="marketing-brand" href="{% url 'public:landing' %}" aria-label="Common Grounds home">
-            <img src="{% static 'dist/assets/commongroundslogo.png' %}" alt="" width="42" height="42">
+            <img src="{% static 'images/commongroundslogo.png' %}" alt="" width="42" height="42">
             <span>common<br>grounds</span>
         </a>
         <nav class="marketing-nav" aria-label="Main navigation">
             <a href="#how-it-works">How it works</a>
+            <a href="#accountability">Built for accountability</a>
             <a href="#what-moves">What moves here</a>
         </nav>
         <div class="marketing-actions">
@@ -43,10 +44,14 @@
             </div>
 
             <div class="marketing-hero-art">
-                <div class="marketing-photo-frame" data-hero-carousel role="group" aria-roledescription="image carousel" aria-label="Scenes from the neighbourhood">
+                <div class="marketing-photo-frame" data-hero-carousel role="group" aria-roledescription="carousel" aria-label="Scenes from the neighbourhood">
                     <img class="marketing-hero-photo is-active" data-carousel-slide src="{% static 'images/marketing/neighborhood-street.webp' %}" alt="Colourful homes and shops along a neighbourhood street">
                     <img class="marketing-hero-photo" data-carousel-slide src="{% static 'images/marketing/corner-shop.webp' %}" alt="A local shopfront with a cat resting in the window" aria-hidden="true">
                     <div class="marketing-photo-caption"><span class="marketing-caption-pin" aria-hidden="true">•</span><span>Right here, together</span><span class="marketing-caption-arrow" aria-hidden="true">↗</span></div>
+                    <div class="marketing-carousel-controls" aria-label="Photo controls">
+                        <button type="button" data-carousel-previous aria-label="Previous neighbourhood photo">←</button>
+                        <button type="button" data-carousel-next aria-label="Next neighbourhood photo">→</button>
+                    </div>
                 </div>
                 <div class="marketing-note marketing-note-yellow"><span class="marketing-note-spark" aria-hidden="true">✳</span><span>Notice a thing?<br><strong>Start with that.</strong></span></div>
                 <div class="marketing-note marketing-note-blue"><span class="marketing-note-icon" aria-hidden="true">↗</span><span><strong>{{ stats.total_challenges|default:"0" }}</strong><small>ideas in motion</small></span></div>
@@ -86,6 +91,47 @@
             </div>
         </section>
 
+        <section class="marketing-accountability" id="accountability" aria-labelledby="accountability-title">
+            <div class="marketing-section-heading">
+                <p class="marketing-eyebrow">Good work needs trust</p>
+                <h2 id="accountability-title" data-marketing-reveal="title">Care for the people<br>behind the <em>work.</em></h2>
+                <p data-marketing-reveal>Every report, decision and outcome has a clear place in the story. People can see what is shared, what is reviewed, and what still needs proof.</p>
+            </div>
+            <div class="marketing-accountability-grid">
+                <article class="marketing-accountability-card" data-marketing-reveal>
+                    <span class="marketing-accountability-index">01 / PRIVACY</span>
+                    <h3>Share on your terms</h3>
+                    <p>Evidence photos and exact report locations stay private unless the person who submitted them chooses to make them public.</p>
+                </article>
+                <article class="marketing-accountability-card" data-marketing-reveal>
+                    <span class="marketing-accountability-index">02 / REVIEW</span>
+                    <h3>Decisions have reasons</h3>
+                    <p>People can follow report decisions and appeal a decline for a fresh review by a different moderator.</p>
+                </article>
+                <article class="marketing-accountability-card" data-marketing-reveal>
+                    <span class="marketing-accountability-index">03 / PRIORITY</span>
+                    <h3>Urgency stays explainable</h3>
+                    <p>Human reviewers publish why a challenge needs attention. Popularity does not decide what is urgent or true.</p>
+                </article>
+                <article class="marketing-accountability-card" data-marketing-reveal>
+                    <span class="marketing-accountability-index">04 / DELIVERY</span>
+                    <h3>Big work gets smaller</h3>
+                    <p>Challenges can hold focused initiatives, working teams and progress updates, so neighbours can find a practical next step.</p>
+                </article>
+                <article class="marketing-accountability-card" data-marketing-reveal>
+                    <span class="marketing-accountability-index">05 / OUTCOMES</span>
+                    <h3>Results include limits</h3>
+                    <p>Teams record what changed, what remains uncertain and what should happen next. A completion claim is not automatically verified.</p>
+                </article>
+                <article class="marketing-accountability-card" data-marketing-reveal>
+                    <span class="marketing-accountability-index">06 / PUBLIC VOICE</span>
+                    <h3>Official replies are labelled</h3>
+                    <p>Only manually verified institutions and representatives can post official challenge responses. Common Grounds does not imply government endorsement.</p>
+                </article>
+            </div>
+            <p class="marketing-governance-note">Moderator elections remain a proposal. Any future election rules need to be designed with the communities taking part.</p>
+        </section>
+
         <section class="marketing-moves" id="what-moves" aria-labelledby="moves-title">
             <div class="marketing-moves-photo" data-marketing-reveal="image">
                 <img src="{% static 'images/marketing/corner-shop.webp' %}" alt="A local shopfront with a cat resting in the window">
@@ -112,7 +158,7 @@
     </main>
 
     <footer class="marketing-footer">
-        <a class="marketing-brand" href="{% url 'public:landing' %}" aria-label="Common Grounds home"><img src="{% static 'dist/assets/commongroundslogo.png' %}" alt="" width="36" height="36"><span>common<br>grounds</span></a>
+        <a class="marketing-brand" href="{% url 'public:landing' %}" aria-label="Common Grounds home"><img src="{% static 'images/commongroundslogo.png' %}" alt="" width="36" height="36"><span>common<br>grounds</span></a>
         <p>Make good things happen, close to home.</p>
         <nav aria-label="Footer navigation"><a href="{% url 'public:how_it_works' %}">How it works</a><a href="{% url 'public:guidelines' %}">Guidelines</a><a href="{% url 'accounts:login' %}">Sign in</a></nav>
     </footer>

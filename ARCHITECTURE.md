@@ -128,8 +128,8 @@ erDiagram
 | `apps.accounts` | `User`, `UserProfile`, `Skill`, `Language` | Manages auth credentials, public pseudonyms, verified skill profiles, and privacy configurations. |
 | `apps.geography` | `Locality` | Hierarchical recursive adjacency tree (`Country -> State -> City -> District/Ward`) enforcing spatial data partitioning. |
 | `apps.taxonomy` | `Category`, `Tag` | Normalized classification matrix for problem domains (Infrastructure, Environment, Mobility, Sanitation). |
-| `apps.reports` | `ProblemReport`, `ReportEvidence`, `ReportRelation` | Immutable resident intake model tracking status (`draft`, `submitted`, `triaged`, `escalated`, `resolved`), coordinates, and endorsements. |
-| `apps.moderation` | `ModerationCase`, `ModerationAction`, `ModerationLog` | Audit-trailed triage queue managing case evaluation, duplicate merges, and challenge escalation. |
+| `apps.reports` | `ProblemReport`, `ReportEvidence`, `ReportRelation`, `ReportFolder` | Resident intake and evidence model. Moderator folders group related reports without merging records or changing report status/visibility. |
+| `apps.moderation` | `ModerationCase`, `ModerationAction`, `AuditEvent` | Audit-trailed triage queue. Optional moderator-triggered Groq matching suggests candidate duplicates; moderators confirm any grouping. |
 | `apps.challenges` | `Challenge`, `ChallengeNeed`, `Milestone`, `ChallengeUpdate`, `OutcomeReport` | The core civic ledger. Manages lifecycle stages (`draft`, `intake`, `open`, `review`, `pilot`, `eval`, `closed`), milestones, and final receipts. |
 | `apps.collaboration` | `SolutionProposal`, `Team`, `TeamMembership`, `TeamTask`, `DiscussionThread`, `Comment` | Coordination and forum layer. Powers multidisciplinary working groups, role capacity, Kanban boards, and nested deliberation trees. |
 | `apps.public` | View Controller Only | Aggregates feeds, spatial map APIs, public landing transitions, and onboarding guides. |
@@ -166,7 +166,7 @@ The user interface follows a dense, full-width 3-column operational layout model
 | **Client Interaction State** | Reactive Primitives | **Alpine.js 3.14** | Lightweight reactive state for non-network UI: modal dialogs, coordinate pickup bindings, image preview buffers, and collapsible accordions. |
 | **CSS Architecture** | Styling System | **Tailwind CSS v4** (`@tailwindcss/vite`) | CSS-first compilation pipeline. Enforces strict monochrome contrast tokens (`#09090b` dark ground, `#121215` card surface, `#fafafa` light ground) without external theme drift. |
 | **GIS & Interactive Maps** | Mapping Engine | **Leaflet 1.9 + Carto Basemaps** | Open-source, zero-dependency GIS interface. Utilizes Carto Dark Matter and Positron raster tiles with custom SVG coordinate markers. |
-| **Motion & Transitions** | Interaction Choreography | **GSAP 3 + ScrollTrigger + View Transitions** | Sub-pixel micro-interactions, scroll progress anchors, and cross-document page transitions coordinated with HTMX boost events. |
+| **Motion & Transitions** | Interaction Choreography | **Motion JavaScript + GSAP 3 + View Transitions** | Motion powers landing-page reveals and user-controlled photo transitions; GSAP remains for workspace interactions and HTMX page transitions. |
 | **Asset Pipeline** | Module Bundler | **Vite 6 + django-vite** | Instant Hot Module Replacement (HMR) during frontend iteration, compiling down to immutable, cache-busted production assets (`static/dist/`). |
 | **Production Server** | WSGI Runner | **Waitress + WhiteNoise** | Multi-threaded native WSGI execution for local and on-premise production deployments. WhiteNoise handles automated Gzip/Brotli static file caching. |
 | **Containerization** | Infrastructure | **Docker & Docker Compose** | Multi-stage container builds ensuring parity between local development and cloud production. |

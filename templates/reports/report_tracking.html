@@ -19,6 +19,26 @@
             <span class="post-status status-{{ report.status }}"><span class="status-dot"></span>{{ report.get_status_display }}</span>
         </div>
 
+        {% if review_actions %}
+            <section class="rounded-xl border border-zinc-200 dark:border-zinc-800 p-4 space-y-3">
+                <h2 class="text-sm font-bold text-zinc-900 dark:text-zinc-100">Review history</h2>
+                {% for action in review_actions %}
+                    <article class="border-l-2 border-zinc-300 dark:border-zinc-700 pl-3">
+                        <p class="text-xs font-semibold">
+                            {% if action.action == 'accept' %}Accepted for challenge consideration
+                            {% elif action.action == 'request_info' %}Clarification requested
+                            {% elif action.action == 'decline' %}Report declined
+                            {% elif action.action == 'appeal_reopen' %}Appeal accepted; report reopened for review
+                            {% elif action.action == 'appeal_uphold' %}Appeal reviewed; original decision upheld
+                            {% else %}{{ action.action|capfirst }}{% endif %}
+                        </p>
+                        <p class="text-xs text-zinc-600 dark:text-zinc-300">{{ action.reason }}</p>
+                        <time class="text-[10px] text-zinc-400">{{ action.created_at|date:"M d, Y H:i" }}</time>
+                    </article>
+                {% endfor %}
+            </section>
+        {% endif %}
+
         {% if report.status == 'needs_information' and can_manage %}
             <div class="p-5 bg-zinc-50 dark:bg-[#0e0e11] border border-zinc-200 dark:border-zinc-800 rounded-xl space-y-3">
                 <div class="flex items-center gap-2 text-zinc-900 dark:text-zinc-100 font-bold text-sm">
@@ -39,6 +59,28 @@
             </div>
         {% endif %}
 
+        {% if report.submitted_by_id == user.id and report.status == 'declined' %}
+            <section class="p-5 bg-zinc-50 dark:bg-[#0e0e11] border border-zinc-200 dark:border-zinc-800 rounded-xl space-y-3">
+                <h2 class="text-sm font-bold text-zinc-900 dark:text-zinc-100">Review decision</h2>
+                <p class="text-xs text-zinc-600 dark:text-zinc-300">If important context was missed, you can ask for a second moderator to review the decision. An appeal does not guarantee a change.</p>
+                {% for appeal in appeals %}
+                    <div class="border-t border-zinc-200 dark:border-zinc-700 pt-3 space-y-1">
+                        <p class="text-xs font-semibold">Appeal: {{ appeal.get_status_display }}</p>
+                        <p class="text-xs text-zinc-600 dark:text-zinc-300">{{ appeal.reason }}</p>
+                        {% if appeal.decision_reason %}<p class="text-xs text-zinc-600 dark:text-zinc-300">Decision: {{ appeal.decision_reason }}</p>{% endif %}
+                    </div>
+                {% endfor %}
+                {% if not has_pending_appeal %}
+                    <form method="post" action="{% url 'reports:submit_appeal' ref=report.public_reference %}" class="space-y-2">
+                        {% csrf_token %}
+                        <label for="appeal-reason" class="block text-xs font-semibold">Why should this decision be reviewed?</label>
+                        <textarea id="appeal-reason" name="reason" rows="3" minlength="20" maxlength="2000" required class="w-full px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-black text-xs text-zinc-900 dark:text-zinc-100" placeholder="Add relevant context or explain what you believe the review missed."></textarea>
+                        <button class="btn-warm px-4 py-2 text-xs font-bold" type="submit">Request a second review</button>
+                    </form>
+                {% endif %}
+            </section>
+        {% endif %}
+
         <div class="post-context">
             <span class="post-category" style="--domain-hue: {{ report.category.slug|domain_hue }}">{{ report.category.name }}</span>
             <span>{% hgi_stroke name="pin-location-01" size="16" color="currentColor" stroke_width="1.8" %}</span>
@@ -52,8 +94,8 @@
             {{ report.description|linebreaks }}
         </div>
 
-        {% if report.image %}
-            <div class="post-photo"><img src="{{ report.image.url }}" alt="Photo attached to this community post" loading="lazy"></div>
+        {% if report_image_url %}
+            <div class="post-photo"><img src="{{ report_image_url }}" alt="Photo attached to this community report" loading="lazy"></div>
         {% endif %}
 
         <!-- Linked Challenges (If Accepted) -->

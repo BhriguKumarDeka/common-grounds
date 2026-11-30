@@ -18,6 +18,9 @@ if env_file.exists():
 
 SECRET_KEY = env("SECRET_KEY")
 DEBUG = env("DEBUG")
+DEMO_MODE = env.bool("DEMO_MODE", default=DEBUG)
+GROQ_API_KEY = env("GROQ_API_KEY", default="")
+GROQ_MODEL = env("GROQ_MODEL", default="openai/gpt-oss-20b")
 
 CARTO_API_KEY = env("CARTO_API_KEY", default="")
 
@@ -42,6 +45,8 @@ INSTALLED_APPS = [
     "apps.taxonomy.apps.TaxonomyConfig",
     "apps.reports.apps.ReportsConfig",
     "apps.challenges.apps.ChallengesConfig",
+    "apps.initiatives.apps.InitiativesConfig",
+    "apps.authorities.apps.AuthoritiesConfig",
     "apps.collaboration.apps.CollaborationConfig",
     "apps.moderation.apps.ModerationConfig",
     "apps.social.apps.SocialConfig",

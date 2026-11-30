@@ -5,7 +5,7 @@ import { setupTransitions } from './transitions.js';
 import { initAnimations } from './animations.js';
 import { initNeighborhoodRadar, initLocationPicker, initMiniMap } from './map.js';
 import { reportWizard } from './report-wizard.js';
-import { initAccountForms } from './account-forms.js';
+import { initAccountForms, installAvatarFallbacks } from './account-forms.js';
 
 // Attach to window for Alpine and inline template access
 window.Alpine = Alpine;
@@ -46,6 +46,7 @@ Alpine.start();
 
 // Initialize ScrollTrigger animations on DOM load
 document.addEventListener('DOMContentLoaded', () => {
+  installAvatarFallbacks();
   initAccountForms();
   initAnimations();
 });

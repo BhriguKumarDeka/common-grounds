@@ -10,6 +10,8 @@ urlpatterns = [
     path("accounts/", include("apps.accounts.urls")),
     path("reports/", include("apps.reports.urls")),
     path("challenges/", include("apps.challenges.urls")),
+    path("initiatives/", include("apps.initiatives.urls")),
+    path("authorities/", include("apps.authorities.urls")),
     path("collaboration/", include("apps.collaboration.urls")),
     path("moderation/", include("apps.moderation.urls")),
     path("social/", include("apps.social.urls")),

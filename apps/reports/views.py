@@ -9,17 +9,21 @@ import mimetypes
 from .models import ProblemReport, ReportEvidence, PUBLIC_REPORT_STATUSES
 from .forms import ProblemReportWizardForm, QuickProblemReportForm
 from .services import submit_report
+from apps.moderation.models import ReportAppeal, AuditEvent
 
 
 def private_report_file_view(request, name):
     """Serve report media only to its owner, reviewers, or everyone after publication."""
-    report = ProblemReport.objects.filter(image=name).select_related("submitted_by").first()
-    evidence = None
-    if report is None:
-        evidence = ReportEvidence.objects.filter(file=name).select_related(
-            "problem_report", "uploaded_by"
-        ).first()
-        report = evidence.problem_report if evidence else None
+    # Evidence visibility is authoritative even when the same file is also the
+    # report's cover image. Check it first so publication of the report cannot
+    # accidentally publish restricted evidence.
+    evidence = ReportEvidence.objects.filter(file=name).select_related(
+        "problem_report", "problem_report__submitted_by", "uploaded_by"
+    ).first()
+    if evidence:
+        report = evidence.problem_report
+    else:
+        report = ProblemReport.objects.filter(image=name).select_related("submitted_by").first()
     if report is None:
         raise Http404
 
@@ -48,6 +52,7 @@ def report_wizard_view(request):
                 submitted_by=request.user,
                 evidence_file=form.cleaned_data.get("evidence_file"),
                 evidence_description=form.cleaned_data.get("evidence_description", ""),
+                evidence_public=form.cleaned_data.get("evidence_public", False),
             )
 
             messages.success(request, "Your observation is saved privately while the community team reviews it.")
@@ -98,6 +103,9 @@ def report_tracking_view(request, ref):
     if not can_manage and report.status not in PUBLIC_REPORT_STATUSES:
         raise Http404
 
+    latest_case = report.moderation_cases.order_by("-opened_at").first()
+    review_actions = latest_case.actions.select_related("moderator").order_by("created_at") if latest_case else []
+
     if report.submitted_by == request.user and request.method == "POST" and "submitter_response" in request.POST:
         response_text = request.POST.get("submitter_response", "").strip()
         if response_text:
@@ -111,7 +119,43 @@ def report_tracking_view(request, ref):
     return render(request, "reports/report_tracking.html", {
         "report": report,
         "can_manage": can_manage,
+        "report_image_url": (
+            report.image.url if report.image and can_manage
+            else report.get_public_image_url()
+        ),
+        "appeals": report.appeals.select_related("reviewed_by").all(),
+        "has_pending_appeal": report.appeals.filter(status=ReportAppeal.Status.PENDING).exists(),
+        "review_actions": review_actions,
     })
+
+
+@login_required
+@require_POST
+def submit_report_appeal(request, ref):
+    report = get_object_or_404(
+        ProblemReport,
+        public_reference=ref,
+        submitted_by=request.user,
+        status=ProblemReport.Status.DECLINED,
+    )
+    reason = request.POST.get("reason", "").strip()
+    if len(reason) < 20:
+        messages.error(request, "Explain what you believe the review missed (at least 20 characters).")
+        return redirect("reports:report_tracking", ref=ref)
+    if report.appeals.filter(status=ReportAppeal.Status.PENDING).exists():
+        messages.info(request, "Your report already has an appeal awaiting review.")
+        return redirect("reports:report_tracking", ref=ref)
+
+    appeal = ReportAppeal.objects.create(report=report, appellant=request.user, reason=reason)
+    AuditEvent.objects.create(
+        actor=request.user,
+        action="report.appeal_submitted",
+        target_type="ProblemReport",
+        target_id=str(report.public_reference),
+        details={"appeal_id": appeal.id},
+    )
+    messages.success(request, "Your appeal was submitted for review by a different moderator.")
+    return redirect("reports:report_tracking", ref=ref)
 
 def suggest_related_htmx(request):
     """HTMX endpoint to suggest potentially related reports as user types"""
@@ -167,7 +211,11 @@ def quick_create_report(request):
         form_data["locality"] = form_data.get("locality_id", "")
         form = QuickProblemReportForm(form_data, request.FILES)
         if form.is_valid():
-            report = submit_report(form.save(commit=False), submitted_by=request.user)
+            report = submit_report(
+                form.save(commit=False),
+                submitted_by=request.user,
+                evidence_public=form.cleaned_data.get("evidence_public", False),
+            )
             messages.success(request, "Your observation is saved privately while the community team reviews it.")
             return redirect("reports:report_tracking", ref=report.public_reference)
 

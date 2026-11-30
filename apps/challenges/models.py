@@ -2,6 +2,7 @@ import uuid
 from django.db import models
 from django.conf import settings
 from django.utils.text import slugify
+from django.core.validators import MinValueValidator, MaxValueValidator
 
 class Challenge(models.Model):
     class Stage(models.TextChoices):
@@ -68,6 +69,21 @@ class Challenge(models.Model):
         help_text="Optional geographic coordinate"
     )
     has_map_pin = models.BooleanField(default=False)
+    priority_severity = models.PositiveSmallIntegerField(null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(5)])
+    priority_impact = models.PositiveSmallIntegerField(null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(5)])
+    priority_urgency = models.PositiveSmallIntegerField(null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(5)])
+    priority_evidence = models.PositiveSmallIntegerField(null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(5)])
+    priority_reason = models.TextField(blank=True)
+    urgent_review = models.BooleanField(default=False)
+    urgent_review_reason = models.TextField(blank=True)
+    priority_updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="priority_assessments",
+    )
+    priority_updated_at = models.DateTimeField(null=True, blank=True)
     image = models.ImageField(
         upload_to="challenges/%Y/%m/",
         null=True,
@@ -80,6 +96,24 @@ class Challenge(models.Model):
         if self.image:
             return self.image.url
         return self.image_url or ""
+
+    @property
+    def priority_score(self):
+        factors = (
+            self.priority_severity,
+            self.priority_impact,
+            self.priority_urgency,
+            self.priority_evidence,
+        )
+        if any(value is None for value in factors):
+            return None
+        weighted = (
+            self.priority_severity * 0.30
+            + self.priority_impact * 0.25
+            + self.priority_urgency * 0.20
+            + self.priority_evidence * 0.25
+        )
+        return round(weighted / 5 * 100)
     endorsements = models.ManyToManyField(
         settings.AUTH_USER_MODEL,
         blank=True,
@@ -250,6 +284,13 @@ class ChallengeUpdate(models.Model):
         return f"Update: {self.title} on {self.challenge.title}"
 
 class OutcomeReport(models.Model):
+    class VerificationStatus(models.TextChoices):
+        CLAIMED = "claimed", "Completion claimed"
+        EVIDENCE_REVIEW = "evidence_review", "Evidence reviewed"
+        COMMUNITY_CORROBORATED = "community_corroborated", "Community corroborated"
+        INDEPENDENTLY_VERIFIED = "independently_verified", "Independently verified"
+        DISPUTED = "disputed", "Outcome disputed"
+
     class Classification(models.TextChoices):
         SUCCESSFUL = "successful", "Successful with Evidence"
         PARTIAL = "partial", "Partially Achieved"
@@ -273,6 +314,20 @@ class OutcomeReport(models.Model):
         choices=Classification.choices,
         default=Classification.SUCCESSFUL
     )
+    verification_status = models.CharField(
+        max_length=32,
+        choices=VerificationStatus.choices,
+        default=VerificationStatus.CLAIMED,
+    )
+    verification_notes = models.TextField(blank=True)
+    verified_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="verified_outcomes",
+    )
+    verified_at = models.DateTimeField(null=True, blank=True)
     published_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):

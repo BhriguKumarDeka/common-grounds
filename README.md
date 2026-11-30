@@ -10,7 +10,7 @@ A local-first digital platform for collective problem-solving, structured civic 
 
 | Component | Implementation | Description |
 | :--- | :--- | :--- |
-| Backend | Django 5.1 (Python 3.13) | Modular monolithic architecture partitioned into domain apps (`accounts`, `geography`, `taxonomy`, `reports`, `challenges`, `collaboration`, `moderation`). |
+| Backend | Django 5.1 (Python 3.13) | Modular monolithic architecture partitioned into domain apps (`accounts`, `social`, `geography`, `taxonomy`, `reports`, `moderation`, `challenges`, `initiatives`, `authorities`, `collaboration`). |
 | Database | PostgreSQL 16 / SQLite | Primary relational storage with PostgreSQL full-text search and trigram indexing. SQLite supported for standalone local testing. |
 | Authentication | Django Auth (`accounts.User`) | Custom user model with unique email credentials, UUID public references, and pseudonymous display handles for citizen privacy. |
 | Geographic Mapping | Leaflet + OpenStreetMap / CartoDB | Free open-source map engine with zero API key dependencies. Interactive pin picker for post creation, live neighbourhood radar map, and mini card map previews with automatic Dark/Light tile switching. |
@@ -19,7 +19,7 @@ A local-first digital platform for collective problem-solving, structured civic 
 | Frontend Interactivity | HTMX 2.0 | Partial DOM swapping for real-time duplicate checks, live stream filtering, endorsements, Kanban status transitions, and modal workflows without a client-side SPA. |
 | Client UI State | Alpine.js 3.14 | Lightweight reactive state for multi-step report intake wizards, mobile navigation menus, inline map preview drawers, and modal dialogs. |
 | Styling | Tailwind CSS v4 (`@tailwindcss/vite`) | CSS-first configuration using `@tailwindcss/vite` plugin without legacy config files. |
-| Motion & Transitions | GSAP 3 + ScrollTrigger + View Transitions | Coordinated animations leveraging the browser View Transitions API via HTMX `hx-boost` lifecycle events. |
+| Motion & Transitions | Motion JavaScript + GSAP 3 + View Transitions | Motion powers landing-page reveals and user-controlled photo transitions; GSAP remains for existing workspace interactions. |
 | Asset Bundler | Vite 6 + `django-vite` | Dual-mode asset pipeline: serves precompiled static assets by default and supports instant HMR via Vite dev server when configured. |
 | Local Production WSGI | Waitress + WhiteNoise | Native multi-threaded Windows WSGI runner with Brotli/Gzip static asset compression and hashed cache headers. |
 | Containerization | Docker & Docker Compose | Multi-stage Dockerfile (Node asset builder + Python runtime) with isolated PostgreSQL service. |
@@ -28,7 +28,7 @@ A local-first digital platform for collective problem-solving, structured civic 
 
 ## Architecture and Directory Structure
 
-For complete architectural specifications, entity-relationship diagrams, information architecture, and technical details on the Django hypermedia implementation, see [ARCHITECTURE.md](ARCHITECTURE.md).
+For the current technical design, see [ARCHITECTURE.md](ARCHITECTURE.md). The product direction, trust and safety principles, and staged V2 roadmap are in [docs/ARCHITECTURE_V2.md](docs/ARCHITECTURE_V2.md).
 
 ```text
 common-grounds/
@@ -38,8 +38,11 @@ common-grounds/
 │   ├── taxonomy/          # Problem domain categories and discovery tags
 │   ├── reports/           # ProblemReport, ReportEvidence, ReportRelation models & wizard
 │   ├── challenges/        # Challenge briefs, contribution needs, milestones, outcomes
+│   ├── initiatives/       # Independently led workstreams under a challenge
+│   ├── authorities/       # Verified institutional accounts and public responses
 │   ├── collaboration/     # Solution proposals, working teams, Kanban task management
 │   ├── moderation/        # Moderation queues, case review workflows, audit logging
+│   ├── social/            # Community feed, posts, comments, and membership
 │   └── public/            # 3-column feed hub, map marker API, participation guide
 ├── config/
 │   ├── settings/
@@ -53,10 +56,10 @@ common-grounds/
 │   ├── src/
 │   │   ├── css/main.css   # Tailwind v4, fogmorphism tokens, and Leaflet dark/light styles
 │   │   └── js/
-│   │       ├── main.js    # Entry point initializing Alpine, HTMX, ThemeManager, and GSAP
+│   │       ├── main.js    # Entry point initializing Alpine, HTMX, ThemeManager, and motion
 │   │       ├── map.js     # Leaflet map helpers: Radar overview, Pin picker, Mini card map
 │   │       ├── transitions.js # HTMX lifecycle integration with View Transitions API
-│   │       └── animations.js  # GSAP ScrollTrigger timeline definitions
+│   │       └── animations.js  # Motion landing animations and GSAP workspace effects
 │   └── package.json
 ├── templates/             # Server-rendered Django templates and partials
 ├── static/                # Uncompiled static assets and Vite build targets (static/dist/)
@@ -100,6 +103,8 @@ npm install
 # Initialize environment configuration
 copy .env.example .env
 ```
+
+For moderator assisted duplicate suggestions, set `GROQ_API_KEY` in `.env`. The key is optional; moderators can still group reports manually. AI suggestions are advisory and never change report status or visibility.
 
 #### 2. Database Migrations and Demonstration Seed
 
@@ -193,8 +198,12 @@ The `seed_demo_data` command generates accounts for verifying role-based workflo
 | Role | Email | Password | Permissions |
 | :--- | :--- | :--- | :--- |
 | Moderator | `moderator@commongrounds.local` | `pass1234` | Report intake triage, clarification requests, linking, audit log access |
+| Appeal reviewer | `reviewer@commongrounds.local` | `pass1234` | Independent review of appealed report decisions |
 | Challenge Steward | `steward@commongrounds.local` | `pass1234` | Challenge stage management, proposal evaluations, team coordination |
 | Resident / Citizen | `resident@commongrounds.local` | `pass1234` | Observation submission, proposal authoring, task execution |
+| Student volunteer | `student@commongrounds.local` | `pass1234` | Field observations, evidence gathering, initiative participation |
+
+These credentials are for local demo use only. The login page shows role buttons when `DEMO_MODE=True`; each button fills the sign-in form and never submits it automatically.
 
 ---
 

@@ -1,4 +1,5 @@
 import uuid
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.conf import settings
 
@@ -76,6 +77,13 @@ class Team(models.Model):
         blank=True,
         related_name="teams"
     )
+    initiative = models.ForeignKey(
+        "initiatives.Initiative",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="teams",
+    )
     name = models.CharField(max_length=150)
     description = models.TextField(help_text="Team mandate and workstream objectives.")
     lead = models.ForeignKey(
@@ -94,6 +102,10 @@ class Team(models.Model):
 
     def active_members_count(self):
         return self.memberships.filter(status=TeamMembership.Status.ACCEPTED).count()
+
+    def clean(self):
+        if self.initiative_id and self.challenge_id != self.initiative.challenge_id:
+            raise ValidationError({"initiative": "A team can only join an initiative under the same challenge."})
 
     def has_capacity(self):
         return self.active_members_count() < self.capacity

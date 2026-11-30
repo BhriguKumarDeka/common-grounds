@@ -4,7 +4,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.views.decorators.http import require_POST
 from .forms import CustomUserCreationForm, EmailLoginForm, ProfileForm
 from .models import User, Skill, UserFollow, Notification
@@ -49,11 +49,13 @@ def login_view(request):
         form = EmailLoginForm()
 
     demo_role_accounts = []
-    if settings.DEBUG:
+    if settings.DEMO_MODE:
         demo_role_accounts = [
             ("Resident", "resident@commongrounds.local"),
             ("Community steward", "steward@commongrounds.local"),
+            ("Student volunteer", "student@commongrounds.local"),
             ("Moderator", "moderator@commongrounds.local"),
+            ("Appeal reviewer", "reviewer@commongrounds.local"),
         ]
     return render(request, "accounts/login.html", {
         "form": form,
@@ -102,25 +104,38 @@ def profile_view(request):
 
     return render(request, "accounts/profile.html", {"form": form, "profile": profile})
 
-@login_required
 def member_detail_view(request, user_id):
     """Public Civic Member & Steward Profile"""
     member = get_object_or_404(
         User.objects.select_related("profile", "profile__locality").prefetch_related("profile__skills", "profile__interests"),
         id=user_id
     )
-    if not member.profile.public_profile_visibility and member != request.user and not (request.user.is_staff or request.user.is_moderator):
+    is_moderator = request.user.is_authenticated and (request.user.is_staff or request.user.is_moderator)
+    is_self = request.user.is_authenticated and member == request.user
+    if not member.profile.public_profile_visibility and not is_self and not is_moderator:
         from django.http import Http404
         raise Http404
-    stewarded_challenges = Challenge.objects.filter(steward=member, is_public=True)
-    teams = Team.objects.filter(memberships__user=member, memberships__status=TeamMembership.Status.ACCEPTED).select_related("challenge")
+    stewarded_challenges = Challenge.objects.filter(steward=member, is_public=True).exclude(
+        stage__in=[Challenge.Stage.DRAFT, Challenge.Stage.UNDER_REVIEW]
+    ).select_related("category", "locality").annotate(team_count=Count("teams", distinct=True))
+    teams = Team.objects.filter(
+        memberships__user=member,
+        memberships__status=TeamMembership.Status.ACCEPTED,
+        status__in=[Team.Status.FORMING, Team.Status.ACTIVE],
+    ).select_related("challenge", "challenge__locality").distinct()
     
     from apps.social.models import Post, CommunityMembership
-    member_posts = Post.objects.filter(author=member).select_related("category", "locality", "community")[:10]
-    member_reports = ProblemReport.objects.filter(submitted_by=member, status__in=PUBLIC_REPORT_STATUSES)
-    if member == request.user or request.user.is_staff or request.user.is_moderator:
+    posts_qs = Post.objects.filter(author=member).select_related("category", "locality", "community").order_by("-created_at")
+    member_posts_count = posts_qs.count()
+    member_posts = posts_qs[:9]
+    member_reports = ProblemReport.objects.filter(submitted_by=member, status__in=PUBLIC_REPORT_STATUSES).select_related("category", "locality")
+    if is_self or is_moderator:
         member_reports = ProblemReport.objects.filter(submitted_by=member).exclude(status=ProblemReport.Status.DRAFT)
+    member_reports = member_reports.select_related("category", "locality")
+    member_reports_count = member_reports.count()
     member_reports = member_reports[:6]
+    stewarded_challenges_count = stewarded_challenges.count()
+    teams_count = teams.count()
     communities = CommunityMembership.objects.filter(user=member).select_related("community")
 
     followers_count = member.follower_relations.count()
@@ -140,6 +155,12 @@ def member_detail_view(request, user_id):
         "followers_count": followers_count,
         "following_count": following_count,
         "is_following": is_following,
+        "profile_is_self": is_self,
+        "member_posts_count": member_posts_count,
+        "member_reports_count": member_reports_count,
+        "stewarded_challenges_count": stewarded_challenges_count,
+        "teams_count": teams_count,
+        "contribution_count": member_posts_count + member_reports_count + stewarded_challenges_count,
     }
     return render(request, "accounts/member_detail.html", context)
 

@@ -112,6 +112,70 @@
 
         <!-- Sidebar: Source Reports -->
         <div class="space-y-6">
+            <section class="bg-white dark:bg-[#121215] rounded-xl border border-zinc-200 dark:border-zinc-800 p-5 space-y-3 shadow-xs">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <h3 class="text-sm font-bold text-zinc-950 dark:text-zinc-50">Civic priority assessment</h3>
+                        <p class="mt-1 text-[11px] text-zinc-500">Human-assessed decision aid; it does not establish that a claim is true.</p>
+                    </div>
+                    {% if challenge.urgent_review %}<span class="rounded-full bg-amber-100 px-2 py-1 text-[10px] font-bold text-amber-900">Urgent review</span>{% endif %}
+                </div>
+                {% if challenge.priority_score %}
+                    <p class="text-2xl font-extrabold text-zinc-950 dark:text-zinc-50">{{ challenge.priority_score }}<span class="text-sm font-medium text-zinc-400"> / 100</span></p>
+                    <dl class="grid grid-cols-2 gap-2 text-[11px] text-zinc-600 dark:text-zinc-300">
+                        <div>Severity <strong>{{ challenge.priority_severity }}/5</strong></div>
+                        <div>Public impact <strong>{{ challenge.priority_impact }}/5</strong></div>
+                        <div>Urgency <strong>{{ challenge.priority_urgency }}/5</strong></div>
+                        <div>Evidence confidence <strong>{{ challenge.priority_evidence }}/5</strong></div>
+                    </dl>
+                    <p class="text-xs text-zinc-600 dark:text-zinc-400">{{ challenge.priority_reason }}</p>
+                    <p class="text-[10px] text-zinc-400">Support: {{ challenge.endorsements.count }} · shown separately and not used in this score.</p>
+                    <p class="text-[10px] text-zinc-400">Weights: severity 30%, impact 25%, urgency 20%, evidence 25%.</p>
+                {% else %}
+                    <p class="text-xs text-zinc-500">No assessment has been published. Community support alone does not determine urgency.</p>
+                {% endif %}
+                {% if challenge.urgent_review %}<p class="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">{{ challenge.urgent_review_reason }}</p>{% endif %}
+                {% if challenge.priority_updated_by %}<p class="text-[10px] text-zinc-400">Updated by {{ challenge.priority_updated_by.get_public_name }} · {{ challenge.priority_updated_at|date:"M d, Y" }}</p>{% endif %}
+                {% if user.is_staff or user.is_moderator or user.id == challenge.steward_id %}
+                    <details class="border-t border-zinc-200 pt-3 dark:border-zinc-800">
+                        <summary class="cursor-pointer text-xs font-semibold text-zinc-700 dark:text-zinc-300">Update assessment</summary>
+                        <form method="post" action="{% url 'challenges:update_priority' slug=challenge.slug %}" class="mt-3 space-y-2 text-xs">
+                            {% csrf_token %}
+                            <label class="block">Severity {{ priority_form.priority_severity }}</label>
+                            <label class="block">Public impact {{ priority_form.priority_impact }}</label>
+                            <label class="block">Urgency {{ priority_form.priority_urgency }}</label>
+                            <label class="block">Evidence confidence {{ priority_form.priority_evidence }}</label>
+                            <label class="block">Reason for scores {{ priority_form.priority_reason }}</label>
+                            <label class="flex items-center gap-2">{{ priority_form.urgent_review }} Request urgent review</label>
+                            <label class="block">Urgent review reason {{ priority_form.urgent_review_reason }}</label>
+                            <button class="btn-warm px-3 py-2 text-xs font-bold" type="submit">Publish assessment</button>
+                        </form>
+                    </details>
+                {% endif %}
+            </section>
+            <section class="bg-white dark:bg-[#121215] rounded-xl border border-zinc-200 dark:border-zinc-800 p-5 space-y-3 shadow-xs">
+                <div>
+                    <h3 class="text-sm font-bold text-zinc-950 dark:text-zinc-50">Public authority record</h3>
+                    <p class="mt-1 text-[11px] text-zinc-500">Only responses from institution and representative accounts verified by a platform administrator appear as official.</p>
+                </div>
+                {% for response in authority_responses %}
+                    <article class="border-l-2 border-sky-500 pl-3">
+                        <p class="text-xs font-bold">{{ response.authority.name }} · {{ response.get_response_type_display }}</p>
+                        <p class="mt-1 whitespace-pre-line text-xs text-zinc-700 dark:text-zinc-300">{{ response.content }}</p>
+                        <p class="mt-1 text-[10px] text-zinc-400">{{ response.created_at|date:"M d, Y H:i" }} · {{ response.representative.title|default:response.representative.user.get_public_name }}</p>
+                        {% if response.external_reference %}<a class="text-[10px] font-semibold underline" href="{{ response.external_reference }}" target="_blank" rel="noopener">External reference</a>{% endif %}
+                    </article>
+                {% empty %}<p class="text-xs text-zinc-500">No verified authority response has been recorded.</p>{% endfor %}
+                {% for authority in respondent_authorities %}
+                    <details class="border-t border-zinc-200 pt-3 dark:border-zinc-800"><summary class="cursor-pointer text-xs font-semibold">Respond as {{ authority.name }}</summary>
+                        <form method="post" action="{% url 'authorities:respond' challenge_slug=challenge.slug authority_id=authority.id %}" class="mt-3 space-y-2 text-xs">
+                            {% csrf_token %}
+                            {% for field in authority_response_form %}<label class="block space-y-1"><span class="font-semibold">{{ field.label }}</span>{{ field }}</label>{% endfor %}
+                            <button type="submit" class="btn-warm px-3 py-2 text-xs font-bold">Publish official response</button>
+                        </form>
+                    </details>
+                {% endfor %}
+            </section>
             <div class="bg-white dark:bg-[#121215] rounded-xl border border-zinc-200 dark:border-zinc-800 p-6 space-y-4 shadow-xs">
                 <h3 class="text-sm font-bold text-zinc-950 dark:text-zinc-50 font-display">Source Community Reports</h3>
                 <div class="space-y-2.5">
@@ -124,6 +188,22 @@
                         <p class="text-xs text-zinc-400 italic">No consolidated reports linked.</p>
                     {% endfor %}
                 </div>
+            </div>
+            <div class="bg-white dark:bg-[#121215] rounded-xl border border-zinc-200 dark:border-zinc-800 p-6 space-y-3 shadow-xs">
+                <div class="flex items-center justify-between gap-2">
+                    <h3 class="text-sm font-bold text-zinc-950 dark:text-zinc-50">Initiatives</h3>
+                    {% if user.is_staff or user.is_moderator or user.id == challenge.steward_id %}
+                        <a class="text-[11px] font-semibold hover:underline" href="{% url 'initiatives:create' challenge_slug=challenge.slug %}">+ Plan work</a>
+                    {% endif %}
+                </div>
+                {% for initiative in initiatives %}
+                    <a href="{% url 'initiatives:detail' initiative_id=initiative.id %}" class="block rounded-lg border border-zinc-200 dark:border-zinc-800 p-3 hover:bg-zinc-50 dark:hover:bg-zinc-900">
+                        <span class="text-xs font-bold text-zinc-900 dark:text-zinc-100">{{ initiative.title }}</span>
+                        <span class="block mt-1 text-[10px] text-zinc-500">{{ initiative.get_status_display }} · {{ initiative.teams.count }} team{{ initiative.teams.count|pluralize }}</span>
+                    </a>
+                {% empty %}
+                    <p class="text-xs text-zinc-400">No separate initiatives are planned. Teams and milestones can stay directly under this challenge.</p>
+                {% endfor %}
             </div>
         </div>
     </div>
@@ -255,7 +335,7 @@
             <div class="flex items-center justify-between">
                 <div>
                     <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Impact Receipt</span>
-                    <h2 class="text-xl sm:text-2xl font-extrabold text-zinc-950 dark:text-zinc-50 font-display mt-1">Verified Outcome & Learnings</h2>
+                    <h2 class="text-xl sm:text-2xl font-extrabold text-zinc-950 dark:text-zinc-50 font-display mt-1">Outcome report & learnings</h2>
                 </div>
                 <span class="px-2.5 py-1 rounded text-xs font-mono font-bold uppercase bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-700">
                     {{ outcome.get_classification_display }}
@@ -279,6 +359,20 @@
                     <strong class="text-zinc-950 dark:text-zinc-50 font-semibold block">Recommended Next Steps:</strong>
                     <p>{{ outcome.next_steps }}</p>
                 </div>
+            </div>
+
+            <div class="rounded-xl border border-zinc-200 dark:border-zinc-800 p-4 text-xs space-y-1">
+                <p class="font-bold">Verification: {{ outcome.get_verification_status_display }}</p>
+                {% if outcome.verification_notes %}<p class="text-zinc-600 dark:text-zinc-300">{{ outcome.verification_notes }}</p>{% endif %}
+                {% if outcome.verified_by %}<p class="text-[10px] text-zinc-400">Reviewed by {{ outcome.verified_by.get_public_name }} · {{ outcome.verified_at|date:"M d, Y" }}</p>{% endif %}
+                {% if user.is_staff and user.id != challenge.steward_id or user.is_moderator and user.id != challenge.steward_id %}
+                    <form method="post" action="{% url 'challenges:review_outcome' slug=challenge.slug %}" class="border-t border-zinc-200 pt-3 dark:border-zinc-800 space-y-2">
+                        {% csrf_token %}
+                        <label class="block">Review status {{ outcome_verification_form.verification_status }}</label>
+                        <label class="block">Review reason {{ outcome_verification_form.verification_notes }}</label>
+                        <button class="btn-warm px-3 py-2 text-xs font-bold" type="submit">Publish review</button>
+                    </form>
+                {% endif %}
             </div>
         </div>
     {% endif %}

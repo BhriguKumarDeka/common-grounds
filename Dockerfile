@@ -5,6 +5,8 @@ COPY package.json package-lock.json* ./
 RUN npm install
 COPY vite.config.js ./
 COPY frontend/ ./frontend/
+# Tailwind scans Django templates to generate the utility classes used by pages.
+COPY templates/ ./templates/
 RUN npm run build
 
 # Stage 2: Python Application

@@ -1,5 +1,4 @@
 import os
-import random
 from django.conf import settings
 from django.core.management.base import BaseCommand
 from django.utils import timezone
@@ -14,6 +13,8 @@ from apps.collaboration.models import SolutionProposal, Team, TeamMembership, Te
 from apps.moderation.models import ModerationCase
 from apps.social.models import Community, CommunityMembership, Post, PostComment
 from apps.accounts.models import UserFollow, Notification
+from apps.moderation.models import ModerationAction, ModerationCase, ReportAppeal
+from apps.initiatives.models import Initiative, InitiativeUpdate
 
 class Command(BaseCommand):
     help = "Seeds comprehensive demo data for Common Grounds matching the PRD demonstration scenario."
@@ -94,18 +95,16 @@ class Command(BaseCommand):
         resident.set_password("pass1234")
         resident.save()
 
-        # Use stable DiceBear seeds for demo profiles; avoid external portrait fetching.
-        self.stdout.write("Preparing deterministic demo avatars and local post visuals...")
-        images_dir = os.path.join(settings.BASE_DIR, "static", "dist", "images")
+        self.stdout.write("Preparing demo avatars and local post visuals...")
+        images_dir = os.path.join(settings.BASE_DIR, "static", "images", "marketing")
         local_images = []
         if os.path.isdir(images_dir):
             local_images = [
-                f"/static/dist/images/{fname}"
+                f"/static/images/marketing/{fname}"
                 for fname in sorted(os.listdir(images_dir))
                 if fname.lower().endswith((".webp", ".jpg", ".jpeg", ".png"))
             ]
-        random.shuffle(local_images)
-        scene_urls = local_images or ["/static/dist/assets/commongroundslogo.png"]
+        scene_urls = local_images or ["/static/images/commongroundslogo.png"]
 
         student_user, _ = User.objects.get_or_create(
             email="student@commongrounds.local",
@@ -117,8 +116,19 @@ class Command(BaseCommand):
         student_user.set_password("pass1234")
         student_user.save()
 
+        reviewer, _ = User.objects.get_or_create(
+            email="reviewer@commongrounds.local",
+            defaults={
+                "display_name": "Independent Appeal Reviewer",
+                "is_moderator": True,
+                "is_staff": True,
+            }
+        )
+        reviewer.set_password("pass1234")
+        reviewer.save()
+
         # Refresh generated avatars for seeded demo profiles; uploaded photos win.
-        for demo_user in (resident, steward, moderator, student_user):
+        for demo_user in (resident, steward, moderator, student_user, reviewer):
             if not demo_user.profile.profile_image:
                 demo_user.profile.avatar_style, demo_user.profile.avatar_seed = randomized_avatar()
                 demo_user.profile.save(update_fields=["avatar_style", "avatar_seed"])
@@ -142,6 +152,10 @@ class Command(BaseCommand):
         student_user.profile.bio = "Environmental research student conducting urban stream & biodiversity surveys."
         student_user.profile.skills.add(skill_res, skill_data)
         student_user.profile.save()
+
+        reviewer.profile.locality = locality
+        reviewer.profile.bio = "Independent moderator reviewing appealed community decisions."
+        reviewer.profile.save()
 
         # 5. Problem Report (matching PRD Section 17.4 demonstration scenario)
         report, _ = ProblemReport.objects.get_or_create(
@@ -187,6 +201,50 @@ class Command(BaseCommand):
         )
         report2.endorsements.add(resident)
 
+        # A declined observation with a pending appeal demonstrates independent review.
+        appeal_report, _ = ProblemReport.objects.get_or_create(
+            title="Demo: Unsafe crossing visibility near the neighbourhood market",
+            defaults={
+                "submitted_by": student_user,
+                "category": infra_cat,
+                "locality": locality,
+                "description": "This demonstration report asks for a review of limited sightlines at a busy pedestrian crossing. The submitter has added context about peak-hour foot traffic and requests another look at the original decision.",
+                "affected_group": "Pedestrians and nearby residents",
+                "recurrence": ProblemReport.Recurrence.RECURRING,
+                "approximate_location": "Near the neighbourhood market entrance",
+                "status": ProblemReport.Status.DECLINED,
+                "decline_reason": "The initial submission did not include enough detail to establish the location and timing of the concern.",
+                "reviewed_at": timezone.now(),
+            }
+        )
+        appeal_case, _ = ModerationCase.objects.get_or_create(
+            report=appeal_report,
+            defaults={
+                "assigned_moderator": moderator,
+                "status": ModerationCase.Status.RESOLVED,
+                "priority": ModerationCase.Priority.MEDIUM,
+                "closed_at": timezone.now(),
+            }
+        )
+        ModerationAction.objects.get_or_create(
+            case=appeal_case,
+            action="decline",
+            defaults={
+                "moderator": moderator,
+                "reason": appeal_report.decline_reason,
+                "before_state": ProblemReport.Status.UNDER_REVIEW,
+                "after_state": ProblemReport.Status.DECLINED,
+            }
+        )
+        ReportAppeal.objects.get_or_create(
+            report=appeal_report,
+            defaults={
+                "appellant": student_user,
+                "reason": "I can provide the nearby landmark and the busiest times. Please have another moderator review whether the report can be considered with that added context.",
+                "status": ReportAppeal.Status.PENDING,
+            }
+        )
+
         # 6. Public Challenge
         challenge, _ = Challenge.objects.get_or_create(
             title="Solar-Powered Safe Pedestrian Walkway in Hauz Khas Park",
@@ -209,6 +267,17 @@ class Command(BaseCommand):
             }
         )
         challenge.endorsements.add(resident, steward, moderator)
+        challenge.priority_severity = 4
+        challenge.priority_impact = 4
+        challenge.priority_urgency = 4
+        challenge.priority_evidence = 3
+        challenge.priority_reason = "Demo assessment: repeated reports and an evening-use audit support timely review; the evidence still needs follow-up during the pilot. Community support is shown separately and does not affect this score."
+        challenge.priority_updated_by = moderator
+        challenge.priority_updated_at = timezone.now()
+        challenge.save(update_fields=(
+            "priority_severity", "priority_impact", "priority_urgency", "priority_evidence",
+            "priority_reason", "priority_updated_by", "priority_updated_at", "updated_at",
+        ))
 
         challenge2, _ = Challenge.objects.get_or_create(
             title="Decentralized Rainwater Recharge Pits at Green Park Public Squares",
@@ -298,6 +367,42 @@ class Command(BaseCommand):
                 "role": TeamMembership.Role.MEMBER,
                 "status": TeamMembership.Status.ACCEPTED,
                 "motivation": "Daily commuter and park user with local survey experience.",
+                "joined_at": timezone.now(),
+            }
+        )
+
+        initiative, _ = Initiative.objects.get_or_create(
+            challenge=challenge,
+            title="Western Pathway Lighting Pilot",
+            defaults={
+                "purpose": "Coordinate the first 100-metre test section, including community measurement, safe placement, and maintenance planning.",
+                "intended_outcome": "A documented pilot proposal with measured lighting levels, resident feedback, and a maintenance owner.",
+                "lead": steward,
+                "created_by": steward,
+                "status": Initiative.Status.ACTIVE,
+                "target_date": (timezone.now() + timedelta(days=30)).date(),
+            }
+        )
+        InitiativeUpdate.objects.get_or_create(
+            initiative=initiative,
+            author=steward,
+            title="Baseline audit is complete",
+            defaults={
+                "content": "Residents and student volunteers recorded low light levels at five checkpoints. The team is comparing pilot locations and checking access requirements before installation.",
+                "previous_status": Initiative.Status.PLANNED,
+                "new_status": Initiative.Status.ACTIVE,
+            }
+        )
+        if team.initiative_id != initiative.id:
+            team.initiative = initiative
+            team.save(update_fields=("initiative", "updated_at"))
+        TeamMembership.objects.get_or_create(
+            team=team,
+            user=student_user,
+            defaults={
+                "role": TeamMembership.Role.MEMBER,
+                "status": TeamMembership.Status.ACCEPTED,
+                "motivation": "I can help document field readings and summarize resident feedback.",
                 "joined_at": timezone.now(),
             }
         )
@@ -540,5 +645,7 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS("Demo database successfully seeded!"))
         self.stdout.write(self.style.SUCCESS("Demo accounts created:"))
         self.stdout.write("  - Moderator: moderator@commongrounds.local / pass1234")
+        self.stdout.write("  - Appeal reviewer: reviewer@commongrounds.local / pass1234")
         self.stdout.write("  - Steward:   steward@commongrounds.local   / pass1234")
         self.stdout.write("  - Resident:  resident@commongrounds.local  / pass1234")
+        self.stdout.write("  - Student:   student@commongrounds.local   / pass1234")

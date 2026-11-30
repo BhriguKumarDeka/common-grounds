@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+
+{% block title %}Find related reports · Moderation{% endblock %}
+{% block content %}
+<div class="page-shell py-8 sm:py-10">
+  {% if case %}<a href="{% url 'moderation:case_review' case_id=case.id %}" class="text-sm font-semibold text-zinc-400 hover:text-white">← Back to report review</a>{% else %}<a href="{% url 'moderation:queue' %}" class="text-sm font-semibold text-zinc-400 hover:text-white">← Moderation centre</a>{% endif %}
+  <header class="mt-6 max-w-3xl"><p class="text-xs font-bold uppercase tracking-[.16em] text-[#72cdf8]">Moderator workspace</p><h1 class="mt-2 font-display text-4xl font-extrabold text-white">Find reports about the same issue</h1><p class="mt-3 text-sm leading-6 text-zinc-400">Compare reports in the same category and locality. Similarity suggestions are advisory; you choose which reports belong together.</p></header>
+
+  <section class="mt-8 rounded-3xl bg-[#141417] p-6 sm:p-8">
+    <p class="text-xs font-bold uppercase tracking-[.14em] text-[#f6cf3d]">Starting report</p><h2 class="mt-2 font-display text-2xl font-bold text-white">{{ report.title }}</h2><p class="mt-3 text-sm leading-6 text-zinc-400">{{ report.description }}</p><div class="mt-5 flex flex-wrap gap-2 text-xs text-zinc-400"><span class="rounded-full bg-[#222227] px-3 py-1.5">{{ report.category.name }}</span><span class="rounded-full bg-[#222227] px-3 py-1.5">{{ report.locality.name }}</span><span class="rounded-full bg-[#222227] px-3 py-1.5">{{ report.get_status_display }}</span></div>
+  </section>
+
+  <section class="mt-8 rounded-2xl bg-[#10222c] p-5 text-sm leading-6 text-zinc-200">
+    <h2 class="font-bold text-white">AI review is optional</h2>
+    <p class="mt-1">When you choose “Suggest matches”, report titles and descriptions are sent to Groq. Other fields and attachments are excluded, but personal details written inside the report text may be included. Use manual review if that is a concern. Suggestions need your confirmation and never merge records or change visibility or status.</p>
+  </section>
+
+  {% if analysis_error %}<p class="mt-5 rounded-xl bg-[#3a2020] px-4 py-3 text-sm text-[#ffb5a9]">{{ analysis_error }}</p>{% endif %}
+  {% if messages %}<div class="mt-4 space-y-2">{% for message in messages %}<p class="rounded-xl bg-[#1b2b20] px-4 py-3 text-sm text-[#a7e6b6]">{{ message }}</p>{% endfor %}</div>{% endif %}
+
+  <form method="post" class="mt-8">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="analyze">
+    <button type="submit" class="rounded-full bg-[#0798e8] px-5 py-3 text-sm font-bold text-white hover:bg-[#20a9f4]">Suggest matches with Groq</button>
+  </form>
+
+  <form method="post" class="mt-8">
+    {% csrf_token %}<input type="hidden" name="action" value="create_folder">
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"><div><p class="text-xs font-bold uppercase tracking-[.14em] text-zinc-500">Candidate reports</p><h2 class="mt-1 font-display text-2xl font-bold text-white">Choose reports to group</h2></div><p class="text-xs text-zinc-500">{{ candidate_reports|length }} in the same category and locality</p></div>
+    <div class="mt-4 divide-y divide-white/10 rounded-2xl bg-[#141417] px-5">
+      {% for candidate in candidate_reports %}
+        <label class="flex cursor-pointer gap-4 py-5">
+          <input type="checkbox" name="selected_reports" value="{{ candidate.public_reference }}" {% if candidate.public_reference|stringformat:"s" in selected_refs %}checked{% endif %} class="mt-1 h-4 w-4 accent-[#0798e8]">
+          <span class="min-w-0 flex-1"><span class="flex flex-wrap items-center gap-2"><strong class="text-sm text-white">{{ candidate.title }}</strong><span class="rounded-full bg-[#222227] px-2.5 py-1 text-[11px] text-zinc-400">{{ candidate.get_status_display }}</span></span><span class="mt-2 block text-sm leading-6 text-zinc-400">{{ candidate.description|truncatechars:260 }}</span><span class="mt-2 block text-xs text-zinc-500">{{ candidate.locality.name }} · {{ candidate.submitted_at|date:"M j, Y" }}</span>
+            {% for match in matches %}{% if match.reference == candidate.public_reference|stringformat:"s" %}<span class="mt-3 inline-flex rounded-full bg-[#3d3516] px-3 py-1 text-xs font-bold text-[#f6cf3d]">Groq suggestion · {{ match.confidence|floatformat:0 }}%</span><span class="mt-2 block text-xs text-zinc-400">{{ match.reason }}</span>{% endif %}{% endfor %}
+          </span>
+        </label>
+      {% empty %}<p class="py-8 text-sm text-zinc-500">No other reports share this category and locality.</p>{% endfor %}
+    </div>
+    <div class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2"><label class="text-xs font-semibold text-zinc-400">Folder name<input name="folder_name" maxlength="180" placeholder="e.g. Unsafe crossing near the market" class="mt-2 w-full rounded-xl bg-[#1b1b20] px-4 py-3 text-sm text-white placeholder:text-zinc-600"></label><label class="text-xs font-semibold text-zinc-400">Moderator note<input name="folder_summary" maxlength="500" placeholder="Optional context for other moderators" class="mt-2 w-full rounded-xl bg-[#1b1b20] px-4 py-3 text-sm text-white placeholder:text-zinc-600"></label></div>
+    <button type="submit" class="mt-5 rounded-full bg-[#f6cf3d] px-5 py-3 text-sm font-bold text-[#171717] hover:bg-[#ffe16a]">Create moderator folder</button>
+  </form>
+</div>
+{% endblock %}

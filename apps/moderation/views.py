@@ -1,10 +1,20 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib import messages
+from django.db import transaction
+from django.db.models import Count, Q
 from django.utils import timezone
-from .models import ModerationCase, ModerationAction, AuditEvent
-from apps.reports.models import ProblemReport, ReportRelation
+from .models import ModerationCase, ModerationAction, AuditEvent, ReportAppeal
+from apps.reports.models import (
+    ProblemReport,
+    ReportFolder,
+    PUBLIC_REPORT_STATUSES,
+    REVIEW_QUEUE_STATUSES,
+)
 from apps.challenges.models import Challenge, ChallengeSource
+from apps.geography.models import Locality
+from apps.taxonomy.models import Category
+from .services import DuplicateAnalysisError, find_similar_reports
 
 def is_moderator(user):
     return user.is_authenticated and (user.is_staff or user.is_moderator)
@@ -12,9 +22,21 @@ def is_moderator(user):
 @user_passes_test(is_moderator)
 def queue_view(request):
     status_filter = request.GET.get("status", ModerationCase.Status.OPEN)
+    valid_statuses = {value for value, _label in ModerationCase.Status.choices}
+    if status_filter not in valid_statuses:
+        status_filter = ModerationCase.Status.OPEN
     cases = ModerationCase.objects.filter(status=status_filter).select_related(
         "report", "report__submitted_by", "report__category", "report__locality"
     )
+    category_id = request.GET.get("category", "")
+    locality_id = request.GET.get("locality", "")
+    query = request.GET.get("q", "").strip()
+    if category_id.isdecimal():
+        cases = cases.filter(report__category_id=category_id)
+    if locality_id.isdecimal():
+        cases = cases.filter(report__locality_id=locality_id)
+    if query:
+        cases = cases.filter(Q(report__title__icontains=query) | Q(report__description__icontains=query))
     counts = {
         "open": ModerationCase.objects.filter(status=ModerationCase.Status.OPEN).count(),
         "under_review": ModerationCase.objects.filter(status=ModerationCase.Status.UNDER_REVIEW).count(),
@@ -23,8 +45,183 @@ def queue_view(request):
     return render(request, "moderation/queue.html", {
         "cases": cases,
         "selected_status": status_filter,
+        "selected_category": category_id,
+        "selected_locality": locality_id,
+        "query": query,
+        "categories": Category.objects.filter(is_active=True).order_by("name"),
+        "localities": Locality.objects.filter(is_active=True).order_by("name"),
+        "report_folders_count": ReportFolder.objects.count(),
         "counts": counts,
     })
+
+
+@user_passes_test(is_moderator)
+def duplicate_review_view(request, report_ref):
+    report = get_object_or_404(
+        ProblemReport.objects.select_related("category", "locality"),
+        public_reference=report_ref,
+    )
+    comparable_statuses = (*REVIEW_QUEUE_STATUSES, *PUBLIC_REPORT_STATUSES)
+    candidate_reports = list(
+        ProblemReport.objects.filter(
+            status__in=comparable_statuses,
+            category=report.category,
+            locality=report.locality,
+        ).exclude(pk=report.pk).order_by("-submitted_at")[:15]
+    )
+    matches = []
+    selected_refs = set()
+    analysis_error = ""
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "analyze":
+            try:
+                suggestions = find_similar_reports(report, candidate_reports)
+                candidate_by_ref = {str(item.public_reference): item for item in candidate_reports}
+                matches = [
+                    {**suggestion, "report": candidate_by_ref[suggestion["reference"]]}
+                    for suggestion in suggestions
+                    if suggestion["reference"] in candidate_by_ref
+                ]
+                selected_refs = {match["reference"] for match in matches}
+                if not candidate_reports:
+                    messages.info(request, "No reports share this report's category and locality yet.")
+            except DuplicateAnalysisError as error:
+                analysis_error = str(error)
+
+        elif action == "create_folder":
+            selected_ids = set(request.POST.getlist("selected_reports"))
+            selected_candidates = [
+                item for item in candidate_reports
+                if str(item.public_reference) in selected_ids
+            ]
+            if not selected_candidates:
+                analysis_error = "Select at least one related report to create a folder."
+            else:
+                name = request.POST.get("folder_name", "").strip()[:180]
+                summary = request.POST.get("folder_summary", "").strip()[:500]
+                if not name:
+                    name = f"Related issue: {report.title}"[:180]
+                with transaction.atomic():
+                    folder = ReportFolder.objects.create(
+                        name=name,
+                        summary=summary,
+                        created_by=request.user,
+                    )
+                    folder.reports.add(report, *selected_candidates)
+                    AuditEvent.objects.create(
+                        actor=request.user,
+                        action="moderation.reports_foldered",
+                        target_type="ReportFolder",
+                        target_id=str(folder.id),
+                        details={
+                            "report_references": [
+                                str(item.public_reference)
+                                for item in [report, *selected_candidates]
+                            ]
+                        },
+                    )
+                messages.success(request, "The related reports were grouped in a moderator folder.")
+                return redirect("moderation:report_folder_detail", folder_id=folder.id)
+
+    return render(request, "moderation/duplicate_review.html", {
+        "report": report,
+        "case": report.moderation_cases.order_by("-opened_at").first(),
+        "candidate_reports": candidate_reports,
+        "matches": matches,
+        "selected_refs": selected_refs,
+        "analysis_error": analysis_error,
+    })
+
+
+@user_passes_test(is_moderator)
+def report_folders_view(request):
+    folders = ReportFolder.objects.select_related("created_by").annotate(
+        report_count=Count("reports", distinct=True)
+    )
+    return render(request, "moderation/report_folders.html", {"folders": folders})
+
+
+@user_passes_test(is_moderator)
+def report_folder_detail_view(request, folder_id):
+    folder = get_object_or_404(
+        ReportFolder.objects.select_related("created_by").prefetch_related(
+            "reports__category", "reports__locality"
+        ),
+        id=folder_id,
+    )
+    return render(request, "moderation/report_folder_detail.html", {"folder": folder})
+
+
+@user_passes_test(is_moderator)
+def appeals_queue_view(request):
+    appeals = ReportAppeal.objects.filter(status=ReportAppeal.Status.PENDING).select_related(
+        "report", "appellant", "report__submitted_by"
+    )
+    return render(request, "moderation/appeals_queue.html", {"appeals": appeals})
+
+
+@user_passes_test(is_moderator)
+def review_appeal_view(request, appeal_id):
+    appeal = get_object_or_404(
+        ReportAppeal.objects.select_related("report", "appellant"),
+        id=appeal_id,
+        status=ReportAppeal.Status.PENDING,
+    )
+    case = appeal.report.moderation_cases.order_by("-opened_at").first()
+
+    if request.method == "POST":
+        decision = request.POST.get("decision")
+        reason = request.POST.get("decision_reason", "").strip()
+        if decision not in {"reopen", "uphold"} or len(reason) < 10:
+            messages.error(request, "Choose a decision and provide a clear reason (at least 10 characters).")
+            return redirect("moderation:appeal_review", appeal_id=appeal.id)
+        if case and case.assigned_moderator_id == request.user.id:
+            messages.error(request, "For an independent review, another moderator must decide this appeal.")
+            return redirect("moderation:appeals")
+
+        with transaction.atomic():
+            report = appeal.report
+            before_state = report.status
+            appeal.status = (
+                ReportAppeal.Status.REOPENED if decision == "reopen" else ReportAppeal.Status.UPHELD
+            )
+            appeal.decision_reason = reason
+            appeal.reviewed_by = request.user
+            appeal.reviewed_at = timezone.now()
+            appeal.save(update_fields=("status", "decision_reason", "reviewed_by", "reviewed_at"))
+
+            if decision == "reopen":
+                report.status = ProblemReport.Status.UNDER_REVIEW
+                report.save(update_fields=("status", "updated_at"))
+                if case:
+                    case.status = ModerationCase.Status.OPEN
+                    case.assigned_moderator = None
+                    case.closed_at = None
+                    case.save(update_fields=("status", "assigned_moderator", "closed_at"))
+
+            if case:
+                ModerationAction.objects.create(
+                    case=case,
+                    moderator=request.user,
+                    action=f"appeal_{decision}",
+                    reason=reason,
+                    before_state=before_state,
+                    after_state=report.status,
+                )
+            AuditEvent.objects.create(
+                actor=request.user,
+                action=f"moderation.appeal_{decision}",
+                target_type="ProblemReport",
+                target_id=str(report.public_reference),
+                details={"appeal_id": appeal.id, "reason": reason},
+            )
+
+        messages.success(request, "Appeal reviewed. The report was reopened for fresh review." if decision == "reopen" else "Appeal reviewed; the original decision stands.")
+        return redirect("moderation:appeals")
+
+    return render(request, "moderation/appeal_review.html", {"appeal": appeal, "case": case})
 
 @user_passes_test(is_moderator)
 def case_review_view(request, case_id):
@@ -50,7 +247,6 @@ def case_review_view(request, case_id):
             report.status = ProblemReport.Status.ACCEPTED
             case.status = ModerationCase.Status.RESOLVED
             case.closed_at = timezone.now()
-            report.evidence.update(visibility="public")
             messages.success(request, f"Report #{report.public_reference} accepted for challenge consideration.")
 
         elif action_type == "request_info":

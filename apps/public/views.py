@@ -42,7 +42,7 @@ def landing_view(request):
     radar_markers = []
     marker_reports = ProblemReport.objects.filter(
         status__in=[ProblemReport.Status.ACCEPTED, ProblemReport.Status.LINKED],
-        has_map_pin=True, latitude__isnull=False
+        has_map_pin=True, location_public=True, latitude__isnull=False
     )
     marker_challenges = Challenge.objects.filter(
         has_map_pin=True, latitude__isnull=False, is_public=True
@@ -140,7 +140,7 @@ def hub_view(request):
 
     # Apply Pinned Only filter
     if pinned_only:
-        reports_qs = reports_qs.filter(has_map_pin=True, latitude__isnull=False)
+        reports_qs = reports_qs.filter(has_map_pin=True, location_public=True, latitude__isnull=False)
         challenges_qs = challenges_qs.filter(has_map_pin=True, latitude__isnull=False)
 
     # Apply Search query
@@ -206,7 +206,7 @@ def hub_view(request):
     radar_markers = []
     marker_reports = ProblemReport.objects.filter(
         status__in=PUBLIC_REPORT_STATUSES,
-        has_map_pin=True, latitude__isnull=False
+        has_map_pin=True, location_public=True, latitude__isnull=False
     )
     marker_challenges = Challenge.objects.filter(
         has_map_pin=True, latitude__isnull=False, is_public=True
@@ -279,7 +279,7 @@ def api_map_markers(request):
     locality_id = request.GET.get("locality")
     reports_qs = ProblemReport.objects.filter(
         status__in=PUBLIC_REPORT_STATUSES,
-        has_map_pin=True, latitude__isnull=False
+        has_map_pin=True, location_public=True, latitude__isnull=False
     )
     challenges_qs = Challenge.objects.filter(
         has_map_pin=True, latitude__isnull=False, is_public=True

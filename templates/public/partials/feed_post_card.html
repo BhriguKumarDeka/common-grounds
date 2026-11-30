@@ -138,12 +138,14 @@
             </div>
 
             {% if user.is_authenticated and not item.escalated_report %}
+              {% if item.author_id == user.id or user.is_staff or user.is_moderator %}
                 <form action="{% url 'social:escalate_post' ref=item.public_reference %}" method="POST">
                     {% csrf_token %}
                     <button type="submit" class="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 hover:text-indigo-600 dark:hover:text-indigo-300 transition-colors cursor-pointer">
                         Report issue
                     </button>
                 </form>
+              {% endif %}
             {% elif item.escalated_report.status == "accepted" or item.escalated_report.status == "linked" %}
                 <a href="{% url 'reports:report_tracking' ref=item.escalated_report.public_reference %}" class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-300 hover:underline">
                     View report

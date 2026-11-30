@@ -10,7 +10,6 @@
         
         <!-- Header & Progress Bar -->
         <div class="report-wizard-header space-y-3">
-            <span class="report-wizard-kicker">Community report</span>
             <h1 class="text-2xl sm:text-3xl font-extrabold text-zinc-950 dark:text-zinc-50 font-display">What needs attention in your neighbourhood?</h1>
             <p class="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 max-w-2xl">
                 Share one clear observation. Add detail only where it helps.
@@ -68,7 +67,7 @@
 
             <!-- STEP 3: Context, Affected Group, Recurrence & Map Location -->
             <div x-show="step === 3" data-report-step="3" x-transition.opacity class="space-y-5">
-                <h3 tabindex="-1" class="text-base font-bold text-zinc-950 dark:text-zinc-50 font-display">Who is affected and where exactly?</h3>
+                <h3 tabindex="-1" class="text-base font-bold text-zinc-950 dark:text-zinc-50 font-display">Who is affected and where is the issue?</h3>
 
                 <div>
                     <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Who is most affected?</label>
@@ -94,7 +93,7 @@
                                 <span class="hgi-inline w-4 h-4 text-zinc-600 dark:text-zinc-400">{% hgi_stroke name="pin-location-01" size="16" color="currentColor" stroke_width="1.8" %}</span>
                                 Map pin (optional)
                             </span>
-                            <p class="text-[11px] text-zinc-500 dark:text-zinc-400">Pin the location on the map to display it in the community radar.</p>
+                            <p class="text-[11px] text-zinc-500 dark:text-zinc-400">A pin stays private by default. Choose below if you want the exact pin shown publicly.</p>
                         </div>
                         <button type="button" @click="toggleMap()" class="report-text-button inline-flex items-center gap-1.5">
                             <span class="hgi-inline w-3.5 h-3.5">{% hgi_stroke name="pin-location-01" size="14" color="currentColor" stroke_width="1.8" %}</span>
@@ -106,6 +105,10 @@
                         <div id="wizard-map-picker" class="w-full h-56 rounded-lg overflow-hidden"></div>
                         <p class="text-[10px] text-zinc-400">Click anywhere on the map to set or move the pin. You can also drag the pin directly.</p>
                     </div>
+                    <label class="flex items-start gap-2 rounded-lg border border-zinc-200 dark:border-zinc-800 p-3 text-xs text-zinc-700 dark:text-zinc-300">
+                        {{ form.location_public }}
+                        <span><strong>Show this exact map pin publicly</strong><br><span class="text-[10px] text-zinc-500">Leave unchecked for sensitive locations or places near a home. The approximate neighbourhood still appears on a published report.</span></span>
+                    </label>
                 </div>
             </div>
 
@@ -118,6 +121,10 @@
                     {{ form.evidence_file }}
                     {{ form.evidence_description }}
                     <p class="text-[11px] text-zinc-400">Ensure photos do not include identifiable faces of private individuals without permission.</p>
+                    <label class="flex items-start gap-2 rounded-lg border border-zinc-200 dark:border-zinc-800 p-3 text-xs text-zinc-700 dark:text-zinc-300">
+                        {{ form.evidence_public }}
+                        <span><strong>Allow this evidence to be shown publicly if my report is accepted</strong><br><span class="text-[10px] text-zinc-500">Unchecked evidence stays visible only to you and authorized reviewers.</span></span>
+                    </label>
                 </div>
 
                 <div>

@@ -5,6 +5,43 @@ const avatarApi = (style, seed) => {
   return `https://api.dicebear.com/11.x/${safeStyle}/svg?seed=${encodeURIComponent(seed || 'common-grounds')}`;
 };
 
+export function installAvatarFallbacks() {
+  const isDicebearAvatar = (image) => image instanceof HTMLImageElement
+    && image.src.startsWith('https://api.dicebear.com/');
+
+  const showFallback = (image) => {
+    if (!isDicebearAvatar(image) || image.dataset.avatarFallbackApplied === 'true') return;
+    const fallback = document.createElement('span');
+    fallback.className = image.className;
+    fallback.dataset.avatarFallbackFor = 'dicebear';
+    fallback.textContent = image.dataset.avatarFallback
+      || image.alt.trim().charAt(0).toLocaleUpperCase()
+      || '?';
+    fallback.setAttribute('role', 'img');
+    fallback.setAttribute('aria-label', image.alt || 'Avatar unavailable');
+    fallback.style.cssText = 'display:grid;place-items:center;flex:0 0 auto;border-radius:inherit;background:#dbeafe;color:#075985;font-weight:700;';
+    image.before(fallback);
+    image.hidden = true;
+    image.dataset.avatarFallbackApplied = 'true';
+  };
+
+  const restoreImage = (image) => {
+    if (!isDicebearAvatar(image)) return;
+    image.parentElement?.querySelector('[data-avatar-fallback-for="dicebear"]')?.remove();
+    image.hidden = false;
+    delete image.dataset.avatarFallbackApplied;
+  };
+
+  document.querySelectorAll('img[src^="https://api.dicebear.com/"]').forEach((image) => {
+    image.addEventListener('error', () => showFallback(image));
+    image.addEventListener('load', () => restoreImage(image));
+    if (image.complete && image.naturalWidth === 0) showFallback(image);
+  });
+
+  // Feed cards can arrive after page load through HTMX.
+  document.addEventListener('error', (event) => showFallback(event.target), true);
+}
+
 export function initAccountForms() {
   document.querySelectorAll('[data-avatar-picker]').forEach((form) => {
     const preview = form.querySelector('[data-avatar-preview]');

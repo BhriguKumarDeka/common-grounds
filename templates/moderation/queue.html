@@ -103,11 +103,13 @@
             </div>
 
             <!-- Quick Links -->
-            <div class="bg-white dark:bg-[#121215] rounded-xl border border-zinc-200 dark:border-zinc-800 p-3 flex items-center justify-between text-xs shadow-xs">
-                <span class="text-zinc-500 dark:text-zinc-400">Need help?</span>
-                <a href="{% url 'public:guidelines' %}" class="font-semibold text-zinc-950 dark:text-zinc-50 hover:underline">
-                    View Guidelines &rarr;
-                </a>
+            <div class="space-y-3 bg-white dark:bg-[#121215] rounded-xl border border-zinc-200 dark:border-zinc-800 p-4 text-xs shadow-xs">
+                <a href="{% url 'moderation:report_folders' %}" class="flex items-center justify-between font-semibold text-zinc-950 dark:text-zinc-50 hover:text-sky-500"><span>Related issue folders</span><span class="rounded-full bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5">{{ report_folders_count }}</span></a>
+                <a href="{% url 'moderation:appeals' %}" class="block border-t border-zinc-100 pt-3 font-semibold text-zinc-950 dark:text-zinc-50 hover:text-sky-500 dark:border-zinc-800">Report appeals</a>
+                <div class="flex items-center justify-between border-t border-zinc-100 pt-3 dark:border-zinc-800">
+                    <span class="text-zinc-500 dark:text-zinc-400">Need help?</span>
+                    <a href="{% url 'public:guidelines' %}" class="font-semibold text-zinc-950 dark:text-zinc-50 hover:underline">View Guidelines →</a>
+                </div>
             </div>
 
         </aside>
@@ -116,6 +118,14 @@
         <!-- MAIN COLUMN: Moderation Cases Stream                              -->
         <!-- ================================================================= -->
         <main class="lg:col-span-9 space-y-4">
+
+            <form method="get" class="grid grid-cols-1 gap-3 rounded-xl bg-white p-4 shadow-xs dark:bg-[#121215] sm:grid-cols-2 xl:grid-cols-4">
+                <input type="hidden" name="status" value="{{ selected_status }}">
+                <label class="text-[11px] font-semibold text-zinc-500">Search reports<input name="q" value="{{ query }}" placeholder="Title or description" class="mt-1.5 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-900 dark:border-zinc-700 dark:bg-[#0e0e11] dark:text-zinc-100"></label>
+                <label class="text-[11px] font-semibold text-zinc-500">Category<select name="category" class="mt-1.5 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-900 dark:border-zinc-700 dark:bg-[#0e0e11] dark:text-zinc-100"><option value="">All categories</option>{% for category in categories %}<option value="{{ category.id }}" {% if selected_category == category.id|stringformat:"s" %}selected{% endif %}>{{ category.name }}</option>{% endfor %}</select></label>
+                <label class="text-[11px] font-semibold text-zinc-500">Locality<select name="locality" class="mt-1.5 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-900 dark:border-zinc-700 dark:bg-[#0e0e11] dark:text-zinc-100"><option value="">All localities</option>{% for locality in localities %}<option value="{{ locality.id }}" {% if selected_locality == locality.id|stringformat:"s" %}selected{% endif %}>{{ locality.name }}</option>{% endfor %}</select></label>
+                <div class="flex items-end gap-2"><button class="btn-warm flex-1 px-4 py-2 text-xs font-bold" type="submit">Apply filters</button><a href="?status={{ selected_status }}" class="rounded-lg px-3 py-2 text-xs font-semibold text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">Clear</a></div>
+            </form>
             
             <!-- Cases List Surface (Pure Dark Surface in Dark Mode, Zero Naked White) -->
             <div class="bg-white dark:bg-[#121215] rounded-xl border border-zinc-200 dark:border-zinc-800 divide-y divide-zinc-200 dark:divide-zinc-800/80 shadow-xs overflow-hidden">
@@ -154,6 +164,7 @@
                         </div>
 
                         <div class="sm:shrink-0 pt-2 sm:pt-0">
+                            <a href="{% url 'moderation:duplicate_review' report_ref=case.report.public_reference %}" class="mb-2 block text-center text-xs font-semibold text-sky-600 hover:underline">Find related reports</a>
                             <a href="{% url 'moderation:case_review' case_id=case.id %}" class="btn-warm inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-bold w-full sm:w-auto">
                                 <span>Review Case</span>
                                 <span class="hgi-inline w-3.5 h-3.5">{% hgi_stroke name="user-shield-01" size="14" color="currentColor" stroke_width="1.8" %}</span>
