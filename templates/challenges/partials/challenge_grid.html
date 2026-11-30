@@ -1,8 +1,8 @@
-{% load hugeicons_stroke ui_tags %}
-<div class="challenge-grid grid grid-cols-1 xl:grid-cols-2 gap-3">
+{% load hugeicons_stroke ui_tags static %}
+<div class="challenge-grid grid grid-cols-1 2xl:grid-cols-2 gap-4">
     {% for challenge in challenges %}
         {% with img_url=challenge.get_image_url %}
-            <article class="challenge-card challenge-card-compact frost-surface-layer group {% if not img_url %}challenge-card-no-image{% endif %}">
+            <article class="challenge-card frost-surface-layer group {% if img_url %}challenge-card-compact{% else %}challenge-card-no-image{% endif %}">
                 {% if img_url %}
                     <a href="{% url 'challenges:challenge_detail' slug=challenge.slug %}" class="challenge-card-thumb" tabindex="-1" aria-hidden="true">
                         <img src="{{ img_url }}" alt="" loading="lazy">
@@ -11,7 +11,7 @@
 
                 <div class="challenge-card-body">
                     <div class="challenge-card-meta">
-                        <span class="post-category domain-pill" style="--domain-hue: {{ challenge.category.slug|domain_hue }}">{{ challenge.category.name }}</span>
+                        <span class="post-category domain-pill" style="--domain-hue: {{ challenge.category.slug|domain_hue }}">{% include "public/partials/domain_illustration.html" with domain_slug=challenge.category.slug %}{{ challenge.category.name }}</span>
                         <span class="challenge-stage-label"><span class="challenge-stage-dot" aria-hidden="true"></span>{{ challenge.get_stage_display }}</span>
                     </div>
 
@@ -27,15 +27,15 @@
                         {% for need in challenge.contribution_needs.all|slice:":2" %}
                             <span class="challenge-need-chip">{{ need.get_contribution_type_display }}</span>
                         {% endfor %}
-                        {% if challenge.contribution_needs.count > 2 %}<span class="challenge-need-more">+{{ challenge.contribution_needs.count|add:"-2" }}</span>{% endif %}
+                        {% if challenge.contribution_needs.all|length > 2 %}<span class="challenge-need-more">+{{ challenge.contribution_needs.all|length|add:"-2" }}</span>{% endif %}
                     </div>
 
                     <div class="challenge-card-footer">
                         <div class="challenge-card-signals">
-                            {% include "challenges/partials/endorse_button.html" with challenge=challenge count=challenge.endorsements.count %}
-                            <a href="{% url 'collaboration:forum_index' %}?challenge={{ challenge.id }}" class="challenge-card-discussions" aria-label="{{ challenge.discussions.count }} discussions">
+                            {% include "challenges/partials/endorse_button.html" with challenge=challenge count=challenge.endorsements.all|length %}
+                            <a href="{% url 'collaboration:forum_index' %}?challenge={{ challenge.id }}" class="challenge-card-discussions" aria-label="{{ challenge.discussions.all|length }} discussions">
                                 {% hgi_stroke name="bubble-chat" size="15" color="currentColor" stroke_width="1.8" %}
-                                <span>{{ challenge.discussions.count }}</span>
+                                <span>{{ challenge.discussions.all|length }}</span>
                             </a>
                         </div>
                         <a href="{% url 'challenges:challenge_detail' slug=challenge.slug %}" class="challenge-card-link">See the plan <span aria-hidden="true">&rarr;</span></a>
@@ -50,3 +50,8 @@
         </div>
     {% endfor %}
 </div>
+{% if challenges.has_other_pages %}<nav class="flex items-center justify-center gap-3 py-5" aria-label="Challenge pages">
+    {% if challenges.has_previous %}<a href="?q={{ query|urlencode }}&category={{ selected_category|urlencode }}&locality={{ selected_locality|urlencode }}&stage={{ selected_stage|urlencode }}&need={{ selected_need|urlencode }}&page={{ challenges.previous_page_number }}" class="btn-cool px-4 py-2 text-sm">Previous</a>{% endif %}
+    <span class="text-sm text-zinc-500">Page {{ challenges.number }} of {{ challenges.paginator.num_pages }}</span>
+    {% if challenges.has_next %}<a href="?q={{ query|urlencode }}&category={{ selected_category|urlencode }}&locality={{ selected_locality|urlencode }}&stage={{ selected_stage|urlencode }}&need={{ selected_need|urlencode }}&page={{ challenges.next_page_number }}" class="btn-cool px-4 py-2 text-sm">Next</a>{% endif %}
+</nav>{% endif %}

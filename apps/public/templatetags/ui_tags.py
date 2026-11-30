@@ -3,6 +3,14 @@ from django.utils import timezone
 
 register = template.Library()
 
+DOMAIN_ARTWORK = {
+    "environment-greenery": "illustrations/cleaning-planet-earth.svg",
+    "public-infrastructure-lighting": "illustrations/woman-laying-bricks.svg",
+    "education-skill-sharing": "illustrations/collaborating-on-architectural-plans.svg",
+    "accessibility-safe-spaces": "illustrations/couple-jogging-in-park.svg",
+    "community-health-hygiene": "illustrations/woman-harvesting-vegetables.svg",
+}
+
 
 @register.filter
 def domain_hue(value):
@@ -11,6 +19,13 @@ def domain_hue(value):
     palette = (18, 38, 70, 145, 175, 205, 235, 270, 305, 335)
     index = sum((position + 1) * ord(char) for position, char in enumerate(slug)) % len(palette)
     return palette[index]
+
+
+@register.filter
+def domain_artwork(value):
+    """Return a local illustration fallback for civic domain artwork."""
+    slug = getattr(value, "slug", value)
+    return DOMAIN_ARTWORK.get(str(slug or ""), "illustrations/cleaning-planet-earth.svg")
 
 
 @register.filter

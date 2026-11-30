@@ -8,6 +8,7 @@ import sys
 
 def run_prod():
     os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings.production"
+    os.environ.setdefault("LOCAL_PROD_DEMO", "1")
     
     print("=" * 70)
     print("  COMMON GROUNDS - LOCAL PRODUCTION WSGI RUNNER (WAITRESS)")

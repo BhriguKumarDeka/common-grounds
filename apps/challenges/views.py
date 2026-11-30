@@ -1,13 +1,23 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
+from django.core.paginator import Paginator
 from django.views.decorators.http import require_POST
+from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
-from .models import Challenge, ChallengeFollow, ChallengeNeed, OutcomeReport
-from .forms import ChallengePriorityForm, OutcomeVerificationForm
+from .models import Challenge, ChallengeFollow, ChallengeNeed, ChallengeSource, Milestone, OutcomeReport
+from .forms import (
+    ChallengeCreateForm,
+    ChallengePriorityForm,
+    ChallengeUpdateForm,
+    MilestoneForm,
+    OutcomeReportForm,
+    OutcomeVerificationForm,
+)
 from apps.moderation.models import AuditEvent
 from apps.moderation.models import ModerationCase
+from apps.reports.models import ProblemReport, ReportFolder, PUBLIC_REPORT_STATUSES
 from apps.authorities.models import Authority, AuthorityRepresentative
 from apps.authorities.forms import AuthorityResponseForm
 from apps.taxonomy.models import Category
@@ -41,7 +51,7 @@ def explore_view(request):
     if contribution_type:
         challenges_qs = challenges_qs.filter(contribution_needs__contribution_type=contribution_type, contribution_needs__is_open=True)
 
-    challenges = challenges_qs.distinct()[:20]
+    challenges = Paginator(challenges_qs.distinct(), 12).get_page(request.GET.get("page"))
     categories = Category.objects.filter(is_active=True, parent__isnull=True)
     localities = Locality.objects.filter(is_active=True)[:15]
 
@@ -83,7 +93,7 @@ def challenge_detail_view(request, slug):
 
     needs = challenge.contribution_needs.filter(is_open=True)
     teams = challenge.teams.filter(status__in=["forming", "active"]).select_related("lead")
-    proposals = challenge.proposals.exclude(status="draft").select_related("author")
+    proposals = challenge.proposals.exclude(status="draft").select_related("author").prefetch_related("teams")
     milestones = challenge.milestones.all()
     updates = challenge.updates.select_related("author")[:10]
     discussions = challenge.discussions.select_related("created_by").prefetch_related("comments").order_by("-created_at")
@@ -93,6 +103,7 @@ def challenge_detail_view(request, slug):
 
     context = {
         "challenge": challenge,
+        "is_steward": challenge.steward_id == request.user.id,
         "is_following": is_following,
         "needs": needs,
         "teams": teams,
@@ -101,6 +112,9 @@ def challenge_detail_view(request, slug):
         "updates": updates,
         "discussions": discussions,
         "outcome": outcome,
+        "outcome_form": OutcomeReportForm(instance=outcome),
+        "milestone_form": MilestoneForm(),
+        "challenge_update_form": ChallengeUpdateForm(),
         "outcome_verification_form": OutcomeVerificationForm(),
         "priority_form": ChallengePriorityForm(instance=challenge),
         "source_reports": challenge.sources.filter(
@@ -127,6 +141,172 @@ def challenge_detail_view(request, slug):
         "authority_response_form": AuthorityResponseForm(),
     }
     return render(request, "challenges/challenge_detail.html", context)
+
+
+@login_required
+def create_challenge_view(request):
+    if not (request.user.is_staff or request.user.is_moderator):
+        from django.http import HttpResponseForbidden
+        return HttpResponseForbidden("Only moderators or staff can synthesize a public challenge.")
+
+    source_reports = []
+    report_ref = request.GET.get("report") or request.POST.get("report_ref")
+    folder_id = request.GET.get("folder") or request.POST.get("folder_id")
+
+    if report_ref:
+        rep = ProblemReport.objects.filter(
+            public_reference=report_ref, status__in=PUBLIC_REPORT_STATUSES
+        ).select_related("category", "locality").first()
+        if rep:
+            source_reports.append(rep)
+    elif folder_id and str(folder_id).isdecimal():
+        folder = ReportFolder.objects.filter(id=folder_id).prefetch_related(
+            "reports__category", "reports__locality"
+        ).first()
+        if folder:
+            source_reports = [r for r in folder.reports.all() if r.status in PUBLIC_REPORT_STATUSES]
+
+    initial = {}
+    if source_reports:
+        first_rep = source_reports[0]
+        initial = {
+            "title": first_rep.title,
+            "category": first_rep.category_id,
+            "locality": first_rep.locality_id,
+            "problem_statement": first_rep.description,
+            "background": f"Synthesized from {len(source_reports)} reviewed community observation(s).",
+            "stage": Challenge.Stage.OPEN_CONTRIBUTIONS,
+        }
+
+    form = ChallengeCreateForm(request.POST or None, initial=initial)
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            challenge = form.save(commit=False)
+            challenge.steward = request.user
+            challenge.is_public = challenge.stage != Challenge.Stage.DRAFT
+            if challenge.is_public:
+                challenge.published_at = timezone.now()
+            if source_reports and source_reports[0].location_public and source_reports[0].has_map_pin:
+                challenge.latitude = source_reports[0].latitude
+                challenge.longitude = source_reports[0].longitude
+                challenge.has_map_pin = True
+            challenge.save()
+            for rep in source_reports:
+                ChallengeSource.objects.get_or_create(
+                    challenge=challenge,
+                    problem_report=rep,
+                    defaults={"linked_by": request.user, "relationship_note": "Synthesized from reviewed report."},
+                )
+            AuditEvent.objects.create(
+                actor=request.user,
+                action="challenge.created",
+                target_type="Challenge",
+                target_id=str(challenge.public_reference),
+                details={"source_report_count": len(source_reports)},
+            )
+        messages.success(request, f"Challenge '{challenge.title}' created.")
+        return redirect("challenges:challenge_detail", slug=challenge.slug)
+
+    return render(request, "challenges/create_challenge.html", {
+        "form": form,
+        "source_reports": source_reports,
+        "report_ref": report_ref or "",
+        "folder_id": folder_id or "",
+    })
+
+
+@login_required
+@require_POST
+def add_milestone_view(request, slug):
+    challenge = get_object_or_404(Challenge, slug=slug)
+    if not (request.user.is_staff or request.user.is_moderator or challenge.steward_id == request.user.id):
+        from django.http import HttpResponseForbidden
+        return HttpResponseForbidden("Only the challenge steward or a moderator can add milestones.")
+    form = MilestoneForm(request.POST)
+    if form.is_valid():
+        milestone = form.save(commit=False)
+        milestone.challenge = challenge
+        if milestone.status == Milestone.Status.COMPLETED:
+            milestone.completed_at = timezone.now()
+        milestone.save()
+        messages.success(request, "Milestone added.")
+    else:
+        messages.error(request, "Please check the milestone fields.")
+    return redirect("challenges:challenge_detail", slug=challenge.slug)
+
+
+@login_required
+@require_POST
+def add_challenge_update_view(request, slug):
+    challenge = get_object_or_404(Challenge, slug=slug)
+    if not (request.user.is_staff or request.user.is_moderator or challenge.steward_id == request.user.id):
+        from django.http import HttpResponseForbidden
+        return HttpResponseForbidden("Only the challenge steward or a moderator can post updates.")
+    form = ChallengeUpdateForm(request.POST)
+    if form.is_valid():
+        update = form.save(commit=False)
+        update.challenge = challenge
+        update.author = request.user
+        update.save()
+        messages.success(request, "Progress update published.")
+    else:
+        messages.error(request, "Add a title and update content.")
+    return redirect("challenges:challenge_detail", slug=challenge.slug)
+
+
+@login_required
+@require_POST
+def publish_outcome_view(request, slug):
+    challenge = get_object_or_404(Challenge, slug=slug)
+    if not (request.user.is_staff or request.user.is_moderator or challenge.steward_id == request.user.id):
+        from django.http import HttpResponseForbidden
+        return HttpResponseForbidden("Only the challenge steward or a moderator can publish an outcome.")
+    existing = getattr(challenge, "outcome_report", None)
+    form = OutcomeReportForm(request.POST, instance=existing)
+    if not form.is_valid():
+        messages.error(request, "Complete all outcome report fields before publishing.")
+        return redirect("challenges:challenge_detail", slug=challenge.slug)
+    with transaction.atomic():
+        outcome = form.save(commit=False)
+        outcome.challenge = challenge
+        outcome.verification_status = OutcomeReport.VerificationStatus.CLAIMED
+        outcome.verified_by = None
+        outcome.verified_at = None
+        outcome.verification_notes = ""
+        outcome.save()
+        challenge.stage = Challenge.Stage.OUTCOME_PUBLISHED
+        challenge.save(update_fields=["stage", "updated_at"])
+        AuditEvent.objects.create(
+            actor=request.user,
+            action="challenge.outcome_published",
+            target_type="OutcomeReport",
+            target_id=str(outcome.id),
+            details={"challenge": str(challenge.public_reference)},
+        )
+    messages.success(request, "Outcome report published. Independent verification remains separate.")
+    return redirect("challenges:challenge_detail", slug=challenge.slug)
+
+
+@login_required
+@require_POST
+def manage_challenge_view(request, slug):
+    challenge = get_object_or_404(Challenge, slug=slug)
+    if challenge.steward_id != request.user.id and not request.user.is_staff:
+        from django.http import HttpResponseForbidden
+        return HttpResponseForbidden("Only the challenge steward can manage this challenge.")
+    action = request.POST.get("action")
+    if action in {"close", "reopen"}:
+        challenge.stage = Challenge.Stage.CLOSED if action == "close" else Challenge.Stage.OPEN_CONTRIBUTIONS
+        challenge.save(update_fields=["stage", "updated_at"])
+        messages.success(request, "Challenge closed." if action == "close" else "Challenge reopened for contributions.")
+    elif action == "delete":
+        if challenge.stage != Challenge.Stage.DRAFT or challenge.teams.exists() or challenge.sources.exists() or challenge.proposals.exists() or challenge.discussions.exists() or challenge.updates.exists():
+            messages.error(request, "This challenge has entered civic work. Close it to preserve its history.")
+        else:
+            challenge.delete()
+            messages.success(request, "Draft challenge deleted.")
+            return redirect("challenges:explore")
+    return redirect("challenges:challenge_detail", slug=challenge.slug)
 
 
 @login_required
@@ -203,8 +383,14 @@ def review_outcome_view(request, slug):
     return redirect("challenges:challenge_detail", slug=slug)
 
 @login_required
+@require_POST
 def follow_toggle_htmx(request, slug):
     challenge = get_object_or_404(Challenge, slug=slug)
+    if (not challenge.is_public or challenge.stage == Challenge.Stage.DRAFT) and not (
+        challenge.steward_id == request.user.id or request.user.is_staff or request.user.is_moderator
+    ):
+        from django.http import Http404
+        raise Http404
     follow_record = ChallengeFollow.objects.filter(challenge=challenge, user=request.user).first()
     
     if follow_record:
@@ -223,6 +409,11 @@ def follow_toggle_htmx(request, slug):
 @require_POST
 def endorse_challenge_htmx(request, slug):
     challenge = get_object_or_404(Challenge, slug=slug)
+    if (not challenge.is_public or challenge.stage == Challenge.Stage.DRAFT) and not (
+        challenge.steward_id == request.user.id or request.user.is_staff or request.user.is_moderator
+    ):
+        from django.http import Http404
+        raise Http404
     is_endorsed = False
     
     if request.user.is_authenticated:

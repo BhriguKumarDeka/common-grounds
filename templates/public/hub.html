@@ -56,6 +56,10 @@
             <div class="frost-surface-layer rounded-3xl p-3 space-y-1">
                 <span class="px-3 py-1 text-[11px] font-bold text-zinc-400 dark:text-zinc-500 block">Explore spaces</span>
 
+                <a href="{% url 'public:feed' %}" class="flex items-center justify-between px-3 py-2.5 rounded-2xl text-xs font-semibold {% if request.resolver_match.url_name == 'feed' %}bg-[#E0F2FE] text-[#0369A1] dark:bg-[#009FFD]/15 dark:text-[#7DD3FC]{% else %}text-zinc-700 dark:text-zinc-300 hover:bg-[#E0F2FE]/60 dark:hover:bg-[#009FFD]/10{% endif %} transition-colors">
+                    <span class="flex items-center gap-2.5"><span class="hgi-inline w-4 h-4 text-[#0094FC]">{% hgi_stroke name="home-01" size="16" color="currentColor" stroke_width="1.8" %}</span>Community feed</span>
+                </a>
+
                 <a href="{% url 'social:communities_list' %}" 
                    class="flex items-center justify-between px-3 py-2.5 rounded-2xl text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-[#E0F2FE]/60 dark:hover:bg-[#009FFD]/10 hover:text-[#0369A1] dark:hover:text-[#7DD3FC] transition-colors">
                     <span class="flex items-center gap-2.5">
@@ -94,13 +98,13 @@
                 <div class="flex items-center justify-between">
                     <span class="text-xs font-bold text-zinc-800 dark:text-zinc-200">Topics &amp; domains</span>
                     {% if selected_category %}
-                        <a href="?locality={{ current_locality.id }}&stream={{ stream_type }}" hx-get="?locality={{ current_locality.id }}&stream={{ stream_type }}" hx-target="#feed-stream" @click="selectedCategory = ''" class="text-[11px] font-bold text-[#0094FC] hover:underline">Reset</a>
+                        <a href="?locality={{ current_locality.id }}&stream={{ stream_type }}&pinned={% if pinned_only %}1{% else %}0{% endif %}&q={{ query|urlencode }}" hx-get="?locality={{ current_locality.id }}&stream={{ stream_type }}&pinned={% if pinned_only %}1{% else %}0{% endif %}&q={{ query|urlencode }}" hx-target="#feed-stream" hx-push-url="true" @click="selectedCategory = ''" class="text-[11px] font-bold text-[#0094FC] hover:underline">Reset</a>
                     {% endif %}
                 </div>
                 <div class="flex flex-wrap gap-1.5">
                     {% for cat in categories %}
-                        <a href="?locality={{ current_locality.id }}&category={{ cat.slug }}"
-                           hx-get="?locality={{ current_locality.id }}&category={{ cat.slug }}&stream={{ stream_type }}"
+                        <a href="?locality={{ current_locality.id }}&category={{ cat.slug }}&stream={{ stream_type }}&pinned={% if pinned_only %}1{% else %}0{% endif %}&q={{ query|urlencode }}"
+                           hx-get="?locality={{ current_locality.id }}&category={{ cat.slug }}&stream={{ stream_type }}&pinned={% if pinned_only %}1{% else %}0{% endif %}&q={{ query|urlencode }}"
                            hx-target="#feed-stream"
                            hx-push-url="true"
                            @click="selectedCategory = '{{ cat.slug }}'"
@@ -177,7 +181,7 @@
                     <div class="flex items-center gap-4 overflow-x-auto py-2 px-1.5">
                         {% for person in active_stewards %}
                             <a href="{% url 'accounts:member_detail' user_id=person.id %}" class="flex flex-col items-center gap-1.5 min-w-[68px] group shrink-0">
-                                <span class="w-12 h-12 rounded-full overflow-hidden ring-2 ring-offset-2 ring-offset-white dark:ring-offset-[#141417] {% if forloop.counter0 == 0 %}ring-[#009FFD]/80{% elif forloop.counter0 == 1 %}ring-[#FFD426]/90{% elif forloop.counter0 == 2 %}ring-[#00BCFD]/80{% else %}ring-[#FFD426]/70{% endif %} shadow-xs bg-[#E0F2FE] dark:bg-[#0C4A6E] flex items-center justify-center text-xs font-bold text-[#0369A1] dark:text-[#E0F2FE] group-hover:ring-[#009FFD] transition-all">
+                                <span class="w-12 h-12 rounded-full overflow-hidden bg-[#E0F2FE] dark:bg-[#0C4A6E] flex items-center justify-center text-xs font-bold text-[#0369A1] dark:text-[#E0F2FE]">
                                     {% if person.get_avatar_url %}
                                         <img src="{{ person.get_avatar_url }}" alt="{{ person.get_public_name }}" class="w-full h-full object-cover" loading="lazy">
                                     {% else %}
@@ -185,9 +189,6 @@
                                     {% endif %}
                                 </span>
                                 <span class="text-[11px] font-semibold text-zinc-800 dark:text-zinc-200 truncate max-w-[70px] group-hover:text-[#0088E8]">{{ person.get_public_name|truncatechars:11 }}</span>
-                                <span class="text-[10px] text-zinc-400 dark:text-zinc-500 truncate max-w-[70px]">
-                                    {% if person.is_moderator %}Moderator{% elif person.is_staff %}Steward{% else %}Neighbor{% endif %}
-                                </span>
                             </a>
                         {% endfor %}
                     </div>
@@ -198,9 +199,12 @@
             <form method="get" action="" class="relative">
                 <input type="hidden" name="locality" value="{{ current_locality.id }}">
                 <input type="hidden" name="stream" value="{{ stream_type }}">
+                <input type="hidden" name="category" value="{{ selected_category }}">
+                {% if pinned_only %}<input type="hidden" name="pinned" value="1">{% endif %}
                 <div class="frost-surface-layer rounded-2xl px-4 py-2.5 flex items-center gap-3">
                     <span class="hgi-inline w-4 h-4 text-[#0094FC] shrink-0">{% hgi_stroke name="search-01" size="16" color="currentColor" stroke_width="1.8" %}</span>
                     <input type="text" 
+                           id="hub-search-input"
                            name="q" 
                            value="{{ query|default:'' }}"
                            placeholder="Search posts, challenges, or topics..." 
@@ -231,7 +235,7 @@
             <!-- Quick Problem & Community Post Composer -->
             <div class="frost-surface-layer rounded-3xl p-4 space-y-3" x-data="{ composerMode: 'post' }">
                 <div class="flex items-center gap-3">
-                    <span class="w-9 h-9 rounded-full overflow-hidden bg-[#E0F2FE] text-[#0369A1] dark:bg-[#0C4A6E] dark:text-[#E0F2FE] ring-2 ring-[#009FFD]/25 font-bold flex items-center justify-center text-xs shrink-0">
+                    <span class="w-9 h-9 rounded-full overflow-hidden bg-[#E0F2FE] text-[#0369A1] dark:bg-[#0C4A6E] dark:text-[#E0F2FE] font-bold flex items-center justify-center text-xs shrink-0">
                         {% if user.is_authenticated and user.get_avatar_url %}
                             <img src="{{ user.get_avatar_url }}" alt="{{ user.get_public_name }}" class="w-full h-full object-cover">
                         {% elif user.is_authenticated %}
@@ -364,7 +368,7 @@
                             <button type="button" @click="composeExpanded = false" class="px-3 py-1.5 text-xs font-semibold text-zinc-500 hover:text-zinc-950 dark:hover:text-zinc-200 cursor-pointer">
                                 Cancel
                             </button>
-                            <button type="submit" class="btn-warm px-5 py-2 font-bold text-xs cursor-pointer">
+                            <button type="submit" class="btn-warm px-5 py-2 font-bold text-xs cursor-pointer" x-text="composerMode === 'post' ? 'Post Observation' : 'Submit Private Report'">
                                 Post Observation
                             </button>
                         </div>
@@ -375,8 +379,8 @@
             <!-- Feed Stream Controls & Pill Filter Tabs (Reference-Inspired) -->
             <div class="flex items-center justify-between gap-2 text-xs flex-wrap">
                 <div class="inline-flex items-center gap-1 flex-wrap p-1 rounded-xl bg-zinc-100/90 dark:bg-white/[0.03] border border-zinc-200/80 dark:border-white/[0.06]">
-                    <a href="?locality={{ current_locality.id }}&stream=all"
-                       hx-get="?locality={{ current_locality.id }}&stream=all"
+                    <a href="?locality={{ current_locality.id }}&stream=all&category={{ selected_category|urlencode }}&pinned={% if pinned_only %}1{% else %}0{% endif %}&q={{ query|urlencode }}"
+                       hx-get="?locality={{ current_locality.id }}&stream=all&category={{ selected_category|urlencode }}&pinned={% if pinned_only %}1{% else %}0{% endif %}&q={{ query|urlencode }}"
                        hx-target="#feed-stream"
                        hx-push-url="true"
                        @click="activeTab = 'all'"
@@ -384,8 +388,8 @@
                        class="pill-tab">
                         <span>All Activity</span>
                     </a>
-                    <a href="?locality={{ current_locality.id }}&stream=posts"
-                       hx-get="?locality={{ current_locality.id }}&stream=posts"
+                    <a href="?locality={{ current_locality.id }}&stream=posts&category={{ selected_category|urlencode }}&pinned={% if pinned_only %}1{% else %}0{% endif %}&q={{ query|urlencode }}"
+                       hx-get="?locality={{ current_locality.id }}&stream=posts&category={{ selected_category|urlencode }}&pinned={% if pinned_only %}1{% else %}0{% endif %}&q={{ query|urlencode }}"
                        hx-target="#feed-stream"
                        hx-push-url="true"
                        @click="activeTab = 'posts'"
@@ -393,8 +397,8 @@
                        class="pill-tab">
                         <span>Posts</span>
                     </a>
-                    <a href="?locality={{ current_locality.id }}&stream=reports"
-                       hx-get="?locality={{ current_locality.id }}&stream=reports"
+                    <a href="?locality={{ current_locality.id }}&stream=reports&category={{ selected_category|urlencode }}&pinned={% if pinned_only %}1{% else %}0{% endif %}&q={{ query|urlencode }}"
+                       hx-get="?locality={{ current_locality.id }}&stream=reports&category={{ selected_category|urlencode }}&pinned={% if pinned_only %}1{% else %}0{% endif %}&q={{ query|urlencode }}"
                        hx-target="#feed-stream"
                        hx-push-url="true"
                        @click="activeTab = 'reports'"
@@ -402,8 +406,8 @@
                        class="pill-tab">
                         <span>Reports</span>
                     </a>
-                    <a href="?locality={{ current_locality.id }}&stream=challenges"
-                       hx-get="?locality={{ current_locality.id }}&stream=challenges"
+                    <a href="?locality={{ current_locality.id }}&stream=challenges&category={{ selected_category|urlencode }}&pinned={% if pinned_only %}1{% else %}0{% endif %}&q={{ query|urlencode }}"
+                       hx-get="?locality={{ current_locality.id }}&stream=challenges&category={{ selected_category|urlencode }}&pinned={% if pinned_only %}1{% else %}0{% endif %}&q={{ query|urlencode }}"
                        hx-target="#feed-stream"
                        hx-push-url="true"
                        @click="activeTab = 'challenges'"
@@ -412,8 +416,8 @@
                         <span>Challenges</span>
                     </a>
                     {% if can_review %}
-                        <a href="?locality={{ current_locality.id }}&stream=review"
-                           hx-get="?locality={{ current_locality.id }}&stream=review"
+                        <a href="?locality={{ current_locality.id }}&stream=review&category={{ selected_category|urlencode }}&pinned={% if pinned_only %}1{% else %}0{% endif %}&q={{ query|urlencode }}"
+                           hx-get="?locality={{ current_locality.id }}&stream=review&category={{ selected_category|urlencode }}&pinned={% if pinned_only %}1{% else %}0{% endif %}&q={{ query|urlencode }}"
                            hx-target="#feed-stream"
                            hx-push-url="true"
                            @click="activeTab = 'review'"
@@ -426,9 +430,10 @@
 
                 <!-- Toggle Map Pinned Filter -->
                 <div class="flex items-center gap-2">
-                    <a href="?locality={{ current_locality.id }}&stream={{ stream_type }}&pinned={% if pinned_only %}0{% else %}1{% endif %}"
-                       hx-get="?locality={{ current_locality.id }}&stream={{ stream_type }}&pinned={% if pinned_only %}0{% else %}1{% endif %}"
+                    <a href="?locality={{ current_locality.id }}&stream={{ stream_type }}&category={{ selected_category|urlencode }}&pinned={% if pinned_only %}0{% else %}1{% endif %}&q={{ query|urlencode }}"
+                       hx-get="?locality={{ current_locality.id }}&stream={{ stream_type }}&category={{ selected_category|urlencode }}&pinned={% if pinned_only %}0{% else %}1{% endif %}&q={{ query|urlencode }}"
                        hx-target="#feed-stream"
+                       hx-push-url="true"
                        class="pill-tab border border-zinc-200/80 dark:border-white/[0.08] {% if pinned_only %}is-active{% endif %}">
                         <span class="hgi-inline w-3.5 h-3.5">{% hgi_stroke name="pin-location-01" size="14" color="currentColor" stroke_width="1.8" %}</span>
                         <span>Pinned</span>
@@ -451,10 +456,7 @@
             <div class="frost-surface-layer rounded-3xl p-4 space-y-3">
                 <div class="flex items-center justify-between text-xs">
                     <span class="text-sm font-bold text-zinc-900 dark:text-zinc-100">Neighbourhood radar</span>
-                    <span class="highlight-yellow inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold">
-                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                        Live map
-                    </span>
+                    <span class="w-2 h-2 rounded-full bg-emerald-500" role="img" aria-label="Map available"></span>
                 </div>
 
                 <!-- Live Map Canvas -->
@@ -485,9 +487,8 @@
                             <a href="{% url 'social:community_detail' slug=comm.slug %}" class="group block p-3 rounded-2xl bg-zinc-50/90 dark:bg-white/[0.03] border border-zinc-200/70 dark:border-white/[0.06] hover:border-[#009FFD]/40 hover:bg-[#F0F9FF]/60 dark:hover:bg-[#009FFD]/10 transition-all">
                                 <div class="flex items-center justify-between gap-2">
                                     <span class="text-xs font-bold text-zinc-900 dark:text-zinc-50 group-hover:text-[#006CE6] dark:group-hover:text-[#7DD3FC] truncate transition-colors">{{ comm.name }}</span>
-                                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#E0F2FE] text-[#0369A1] dark:bg-[#009FFD]/20 dark:text-[#7DD3FC] tabular-nums shrink-0">{{ comm.member_count }}</span>
+                                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#E0F2FE] text-[#0369A1] dark:bg-[#009FFD]/20 dark:text-[#7DD3FC] tabular-nums shrink-0">{{ comm.num_members|default:comm.member_count }}</span>
                                 </div>
-                                <p class="text-[11px] text-zinc-500 dark:text-zinc-400 line-clamp-1 mt-1">{{ comm.description }}</p>
                             </a>
                         {% endfor %}
                     </div>
@@ -498,14 +499,13 @@
             <div class="frost-surface-layer rounded-3xl p-4 space-y-3">
                 <div class="flex items-center justify-between text-xs">
                     <span class="text-sm font-bold text-zinc-900 dark:text-zinc-100">Community stewards</span>
-                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">Verified</span>
                 </div>
 
                 <div class="space-y-2.5">
                     {% for steward in active_stewards %}
                         <div class="flex items-center justify-between gap-3 text-xs p-1.5 -mx-1.5 rounded-2xl hover:bg-zinc-100/70 dark:hover:bg-white/[0.04] transition-colors">
                             <div class="flex items-center gap-2.5 min-w-0">
-                                <span class="w-9 h-9 rounded-full overflow-hidden bg-[#E0F2FE] dark:bg-[#0C4A6E] text-[#0369A1] dark:text-[#E0F2FE] font-bold flex items-center justify-center text-xs shrink-0 ring-2 ring-[#009FFD]/25">
+                                <span class="w-9 h-9 rounded-full overflow-hidden bg-[#E0F2FE] dark:bg-[#0C4A6E] text-[#0369A1] dark:text-[#E0F2FE] font-bold flex items-center justify-center text-xs shrink-0">
                                     {% if steward.get_avatar_url %}
                                         <img src="{{ steward.get_avatar_url }}" alt="{{ steward.get_public_name }}" class="w-full h-full object-cover" loading="lazy">
                                     {% else %}
@@ -515,11 +515,7 @@
                                 <div class="min-w-0">
                                     <a href="{% url 'accounts:member_detail' user_id=steward.id %}" class="flex items-center gap-1 group">
                                         <span class="font-bold text-zinc-950 dark:text-zinc-50 truncate text-xs group-hover:text-[#0094FC] transition-colors">{{ steward.get_public_name }}</span>
-                                        <span class="hgi-inline w-3.5 h-3.5 text-[#0094FC] shrink-0">{% hgi_stroke name="user-check-01" size="13" color="currentColor" stroke_width="2" %}</span>
                                     </a>
-                                    <span class="text-[11px] text-zinc-400 truncate block">
-                                        {% if steward.is_moderator %}Moderator{% elif steward.is_staff %}Civic Lead{% else %}Contributor{% endif %}
-                                    </span>
                                 </div>
                             </div>
                             <a href="{% url 'accounts:member_detail' user_id=steward.id %}" class="px-3 py-1 rounded-full text-[11px] font-bold bg-[#E0F2FE] text-[#0369A1] hover:bg-[#0094FC] hover:text-white dark:bg-[#009FFD]/15 dark:text-[#7DD3FC] dark:hover:bg-[#0094FC] dark:hover:text-white transition-all shrink-0">
@@ -568,7 +564,7 @@
                         <div class="p-3.5 rounded-2xl bg-zinc-50/90 dark:bg-white/[0.03] border border-zinc-200/70 dark:border-white/[0.06] text-xs flex items-center justify-between gap-3">
                             <div class="min-w-0">
                                 <span class="font-bold text-zinc-950 dark:text-zinc-50 block truncate">{{ team.name }}</span>
-                                <span class="text-[11px] text-zinc-500 dark:text-zinc-400">{{ team.active_members_count }}/{{ team.capacity }} members &middot; {{ team.get_status_display }}</span>
+                                <span class="text-[11px] text-zinc-500 dark:text-zinc-400">{{ team.num_active_members|default:team.active_members_count }}/{{ team.capacity }} members &middot; {{ team.get_status_display }}</span>
                             </div>
                             <a href="{% url 'collaboration:team_workspace' ref=team.public_reference %}" class="px-3 py-1 rounded-full text-[11px] font-bold bg-white dark:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-700 text-zinc-800 dark:text-zinc-200 hover:border-[#0094FC] hover:text-[#0094FC] transition-colors shrink-0 shadow-2xs">
                                 Workspace

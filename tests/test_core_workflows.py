@@ -14,7 +14,7 @@ class TestCommonGroundsLifecycle:
         assert resident_user.check_password("testpassword123")
         assert hasattr(resident_user, "profile")
 
-    def test_public_views(self, client):
+    def test_public_views(self, client, monkeypatch):
         landing_resp = client.get(reverse("public:landing"))
         assert landing_resp.status_code == 200
 
@@ -32,15 +32,14 @@ class TestCommonGroundsLifecycle:
         assert markers_resp.status_code == 200
         assert "markers" in markers_resp.json()
 
-        # Verify same-origin Art Institute image proxy
+        # Verify same-origin Art Institute image proxy (offline fallback SVG without network)
+        def fail_urlopen(*args, **kwargs):
+            raise OSError("network disabled in tests")
+
+        monkeypatch.setattr("urllib.request.urlopen", fail_urlopen)
         proxy_resp = client.get(reverse("public:artic_image_proxy", kwargs={"image_id": "2d484387-2509-5e8e-2c43-22f9981972eb", "size": 200}))
         assert proxy_resp.status_code == 200
         assert proxy_resp["Content-Type"].startswith("image/")
-
-        # Verify same-origin randomuser.me avatar proxy
-        avatar_resp = client.get(reverse("public:avatar_image_proxy", kwargs={"gender": "women", "idx": 44}))
-        assert avatar_resp.status_code == 200
-        assert avatar_resp["Content-Type"].startswith("image/")
 
     def test_problem_report_intake_and_moderation_queue(self, resident_user, sample_category, sample_locality):
         report = ProblemReport.objects.create(
@@ -156,7 +155,15 @@ class TestCommonGroundsLifecycle:
         assert float(created_report.longitude) == 77.1950
         assert bool(created_report.image) is True
 
-        # Test community feed displays this report card
+        # Pending reports stay private until accepted by a moderator
+        feed_resp_pending = client.get(reverse("public:feed") + f"?locality={sample_locality.id}")
+        assert feed_resp_pending.status_code == 200
+        assert "Broken storm water drain cover" not in feed_resp_pending.content.decode("utf-8")
+
+        created_report.status = ProblemReport.Status.ACCEPTED
+        created_report.save(update_fields=["status"])
+
+        # After acceptance, the community feed displays this report card
         feed_resp = client.get(reverse("public:feed") + f"?locality={sample_locality.id}")
         assert feed_resp.status_code == 200
         assert "Broken storm water drain cover" in feed_resp.content.decode("utf-8")

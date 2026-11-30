@@ -118,14 +118,14 @@
         <!-- Action Row -->
         <div class="pt-2 flex items-center justify-between gap-2 text-xs">
             <div class="flex items-center gap-1.5">
-                {% include "social/partials/post_like_btn.html" with post=item count=item.likes.count %}
+                {% include "social/partials/post_like_btn.html" with post=item count=item.likes.all|length %}
 
-                <button type="button"
+                {% if not item.author.is_staff and not item.author.is_moderator %}<button type="button"
                         @click="showComments = !showComments"
                         class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-white/[0.06] hover:text-zinc-950 dark:hover:text-zinc-100 transition-colors cursor-pointer">
                     <span class="hgi-inline w-3.5 h-3.5">{% hgi_stroke name="bubble-chat" size="14" color="currentColor" stroke_width="1.8" %}</span>
-                    <span class="tabular-nums">{{ item.comments.count }}</span>
-                </button>
+                    <span class="tabular-nums">{{ item.comments.all|length }}</span>
+                </button>{% endif %}
 
                 {% if item.has_map_pin and item.latitude and item.longitude %}
                     <button type="button"
@@ -155,8 +155,12 @@
             {% endif %}
         </div>
 
-        <!-- Inline Comments & Quick Reply Bar (Reference-inspired) -->
-        <div x-show="showComments" x-cloak class="pt-2 border-t border-zinc-100 dark:border-white/[0.06] space-y-2">
+        {% if user.is_authenticated and item.author_id == user.id and item.delete_window_open %}
+            <form method="post" action="{% url 'social:delete_own_post' ref=item.public_reference %}" onsubmit="return confirm('Delete this post? This cannot be undone.');" class="pt-2">{% csrf_token %}<button type="submit" class="cursor-pointer text-[11px] font-semibold text-rose-600 hover:text-rose-700 dark:text-rose-400">Delete post</button></form>
+        {% endif %}
+
+        <!-- Inline comments for community discussion posts -->
+        {% if not item.author.is_staff and not item.author.is_moderator %}<div x-show="showComments" x-cloak class="pt-2 border-t border-zinc-100 dark:border-white/[0.06] space-y-2">
             <div id="post-comments-{{ item.public_reference }}" class="divide-y divide-zinc-100 dark:divide-white/[0.05]">
                 {% for comment in item.comments.all|slice:":4" %}
                     {% include "social/partials/post_comment_item.html" with comment=comment post=item %}
@@ -183,6 +187,6 @@
                     </button>
                 </form>
             {% endif %}
-        </div>
+        </div>{% endif %}
     </div>
 </article>

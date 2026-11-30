@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static hugeicons_stroke %}
 
 {% block title %}Common Grounds — Neighbourhoods, in motion{% endblock %}
 
@@ -20,7 +20,7 @@
         </nav>
         <div class="marketing-actions">
             <a class="marketing-signin" href="{% url 'accounts:login' %}">Sign in</a>
-            <a class="marketing-button marketing-button-blue" href="{% url 'accounts:signup' %}">Find your people <span aria-hidden="true">↗</span></a>
+            <a class="marketing-button marketing-button-blue" href="{% url 'accounts:signup' %}">Find your people {% hgi_stroke name="arrow-up-right-01" size="18" color="currentColor" stroke_width="2" %}</a>
         </div>
     </header>
 
@@ -30,8 +30,8 @@
                 <h1 id="hero-title" data-marketing-reveal="title">Good things happen when <span>we show up.</span></h1>
                 <p class="marketing-intro">A brighter way to notice what needs care, find neighbours who care too, and make your corner of the world better.</p>
                 <div class="marketing-hero-actions">
-                    <a class="marketing-button marketing-button-blue" href="{% url 'accounts:signup' %}">Make a little good <span aria-hidden="true">↗</span></a>
-                    <a class="marketing-text-link" href="#how-it-works">See how it works <span aria-hidden="true">↓</span></a>
+                    <a class="marketing-button marketing-button-blue" href="{% url 'accounts:signup' %}">Make a little good {% hgi_stroke name="arrow-up-right-01" size="18" color="currentColor" stroke_width="2" %}</a>
+                    <a class="marketing-text-link" href="#how-it-works">See how it works {% hgi_stroke name="arrow-down-01" size="18" color="currentColor" stroke_width="2" %}</a>
                 </div>
                 <div class="marketing-proof" aria-label="Community activity">
                     <div class="marketing-avatars" aria-hidden="true">
@@ -44,24 +44,18 @@
             </div>
 
             <div class="marketing-hero-art">
-                <div class="marketing-photo-frame" data-hero-carousel role="group" aria-roledescription="carousel" aria-label="Scenes from the neighbourhood">
-                    <img class="marketing-hero-photo is-active" data-carousel-slide src="{% static 'images/marketing/neighborhood-street.webp' %}" alt="Colourful homes and shops along a neighbourhood street">
-                    <img class="marketing-hero-photo" data-carousel-slide src="{% static 'images/marketing/corner-shop.webp' %}" alt="A local shopfront with a cat resting in the window" aria-hidden="true">
-                    <div class="marketing-photo-caption"><span class="marketing-caption-pin" aria-hidden="true">•</span><span>Right here, together</span><span class="marketing-caption-arrow" aria-hidden="true">↗</span></div>
-                    <div class="marketing-carousel-controls" aria-label="Photo controls">
-                        <button type="button" data-carousel-previous aria-label="Previous neighbourhood photo">←</button>
-                        <button type="button" data-carousel-next aria-label="Next neighbourhood photo">→</button>
-                    </div>
+                <div class="marketing-illustration-stage" data-hero-carousel role="region" aria-label="Community action illustrations">
+                    <img class="marketing-illustration-slide is-active" data-carousel-slide src="{% static 'illustrations/collaborating-on-architectural-plans.svg' %}" alt="Neighbours planning a local project">
+                    <img class="marketing-illustration-slide" data-carousel-slide src="{% static 'illustrations/woman-laying-bricks.svg' %}" alt="A neighbour building an improvement">
+                    <img class="marketing-illustration-slide" data-carousel-slide src="{% static 'illustrations/cleaning-planet-earth.svg' %}" alt="Community care for the environment">
                 </div>
                 <div class="marketing-note marketing-note-yellow"><span class="marketing-note-spark" aria-hidden="true">✳</span><span>Notice a thing?<br><strong>Start with that.</strong></span></div>
-                <div class="marketing-note marketing-note-blue"><span class="marketing-note-icon" aria-hidden="true">↗</span><span><strong>{{ stats.total_challenges|default:"0" }}</strong><small>ideas in motion</small></span></div>
-                <span class="marketing-art-orbit marketing-orbit-one" aria-hidden="true"></span>
-                <span class="marketing-art-orbit marketing-orbit-two" aria-hidden="true"></span>
+                <div class="marketing-note marketing-note-blue"><span class="marketing-note-icon" aria-hidden="true">{% hgi_stroke name="arrow-up-right-01" size="20" color="currentColor" stroke_width="2" %}</span><span><strong>{{ stats.total_challenges|default:"0" }}</strong><small>ideas in motion</small></span></div>
             </div>
         </section>
 
         <section class="marketing-ribbon" aria-label="How change happens">
-            <span>NOTICE</span><i aria-hidden="true">✳</i><span>FIND YOUR PEOPLE</span><i aria-hidden="true">✳</i><span>MAKE IT HAPPEN</span><i aria-hidden="true">✳</i><span>NOTICE</span>
+            <span>Notice</span><i aria-hidden="true">✳</i><span>Find your people</span><i aria-hidden="true">✳</i><span>Make it happen</span><i aria-hidden="true">✳</i><span>Notice</span>
         </section>
 
         <section class="marketing-how" id="how-it-works" aria-labelledby="how-title">
@@ -71,19 +65,19 @@
             </div>
             <div class="marketing-steps">
                 <article class="marketing-step" data-marketing-reveal="card">
-                    <span class="marketing-step-number">01</span>
+                    <span class="marketing-step-number">Notice</span>
                     <div class="marketing-step-icon marketing-step-icon-blue" aria-hidden="true">◎</div>
                     <h3>Spot a possibility</h3>
                     <p>A broken light, a lonely park, an idea you can’t stop thinking about. Put it on the map.</p>
                 </article>
                 <article class="marketing-step" data-marketing-reveal="card">
-                    <span class="marketing-step-number">02</span>
+                    <span class="marketing-step-number">Connect</span>
                     <div class="marketing-step-icon marketing-step-icon-yellow" aria-hidden="true">✳</div>
                     <h3>Meet your people</h3>
                     <p>Find local know-how, extra hands and neighbours who want to make it happen with you.</p>
                 </article>
                 <article class="marketing-step" data-marketing-reveal="card">
-                    <span class="marketing-step-number">03</span>
+                    <span class="marketing-step-number">Act</span>
                     <div class="marketing-step-icon marketing-step-icon-green" aria-hidden="true">✓</div>
                     <h3>Make change visible</h3>
                     <p>Turn a shared plan into real progress—and let everyone see the difference they made.</p>
@@ -93,38 +87,37 @@
 
         <section class="marketing-accountability" id="accountability" aria-labelledby="accountability-title">
             <div class="marketing-section-heading">
-                <p class="marketing-eyebrow">Good work needs trust</p>
                 <h2 id="accountability-title" data-marketing-reveal="title">Care for the people<br>behind the <em>work.</em></h2>
                 <p data-marketing-reveal>Every report, decision and outcome has a clear place in the story. People can see what is shared, what is reviewed, and what still needs proof.</p>
             </div>
             <div class="marketing-accountability-grid">
                 <article class="marketing-accountability-card" data-marketing-reveal>
-                    <span class="marketing-accountability-index">01 / PRIVACY</span>
+                    <span class="marketing-accountability-index">Privacy</span>
                     <h3>Share on your terms</h3>
                     <p>Evidence photos and exact report locations stay private unless the person who submitted them chooses to make them public.</p>
                 </article>
                 <article class="marketing-accountability-card" data-marketing-reveal>
-                    <span class="marketing-accountability-index">02 / REVIEW</span>
+                    <span class="marketing-accountability-index">Review</span>
                     <h3>Decisions have reasons</h3>
                     <p>People can follow report decisions and appeal a decline for a fresh review by a different moderator.</p>
                 </article>
                 <article class="marketing-accountability-card" data-marketing-reveal>
-                    <span class="marketing-accountability-index">03 / PRIORITY</span>
+                    <span class="marketing-accountability-index">Priority</span>
                     <h3>Urgency stays explainable</h3>
                     <p>Human reviewers publish why a challenge needs attention. Popularity does not decide what is urgent or true.</p>
                 </article>
                 <article class="marketing-accountability-card" data-marketing-reveal>
-                    <span class="marketing-accountability-index">04 / DELIVERY</span>
+                    <span class="marketing-accountability-index">Delivery</span>
                     <h3>Big work gets smaller</h3>
                     <p>Challenges can hold focused initiatives, working teams and progress updates, so neighbours can find a practical next step.</p>
                 </article>
                 <article class="marketing-accountability-card" data-marketing-reveal>
-                    <span class="marketing-accountability-index">05 / OUTCOMES</span>
+                    <span class="marketing-accountability-index">Outcomes</span>
                     <h3>Results include limits</h3>
                     <p>Teams record what changed, what remains uncertain and what should happen next. A completion claim is not automatically verified.</p>
                 </article>
                 <article class="marketing-accountability-card" data-marketing-reveal>
-                    <span class="marketing-accountability-index">06 / PUBLIC VOICE</span>
+                    <span class="marketing-accountability-index">Public voice</span>
                     <h3>Official replies are labelled</h3>
                     <p>Only manually verified institutions and representatives can post official challenge responses. Common Grounds does not imply government endorsement.</p>
                 </article>
@@ -145,14 +138,14 @@
                     <div><strong>{{ stats.total_teams|default:"0" }}</strong><span>neighbour teams</span></div>
                     <div><strong>{{ stats.total_localities|default:"0" }}</strong><span>local areas</span></div>
                 </div>
-                <a class="marketing-text-link" href="{% url 'public:how_it_works' %}">A little more about us <span aria-hidden="true">↗</span></a>
+                <a class="marketing-text-link" href="{% url 'public:how_it_works' %}">A little more about us {% hgi_stroke name="arrow-up-right-01" size="18" color="currentColor" stroke_width="2" %}</a>
             </div>
         </section>
 
         <section class="marketing-final" aria-labelledby="final-title">
             <div class="marketing-final-mark" aria-hidden="true">✳</div>
             <div><h2 id="final-title" data-marketing-reveal="title">Let’s make it<br><em>feel like it.</em></h2></div>
-            <a class="marketing-button marketing-button-dark" data-marketing-reveal="copy" href="{% url 'accounts:signup' %}">Come on in <span aria-hidden="true">↗</span></a>
+            <a class="marketing-button marketing-button-dark" data-marketing-reveal="copy" href="{% url 'accounts:signup' %}">Come on in {% hgi_stroke name="arrow-up-right-01" size="18" color="currentColor" stroke_width="2" %}</a>
             <span class="marketing-final-scribble" aria-hidden="true">good grows here</span>
         </section>
     </main>

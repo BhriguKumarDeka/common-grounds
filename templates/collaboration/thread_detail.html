@@ -68,6 +68,7 @@
                 {{ thread.title }}
             </h1>
             <div class="post-author"><span class="avatar-bubble avatar-bubble--discussion">{{ thread.created_by.get_public_name|slice:":1"|upper }}</span><span class="post-author-name">{{ thread.created_by.get_public_name }}</span><span class="post-author-handle">@member-{{ thread.created_by.public_reference|slice:":8" }}</span><time class="post-time">{{ thread.created_at|timesince }} ago</time></div>
+            {% if is_owner %}<div class="flex items-center gap-2"><form method="post" action="{% url 'collaboration:manage_thread' thread_id=thread.id %}">{% csrf_token %}<button name="action" value="{% if thread.is_closed %}reopen{% else %}close{% endif %}" class="btn-cool px-3 py-2 text-xs cursor-pointer">{% if thread.is_closed %}Reopen discussion{% else %}Close discussion{% endif %}</button></form>{% if can_delete_thread %}<form method="post" action="{% url 'collaboration:manage_thread' thread_id=thread.id %}" onsubmit="return confirm('Delete this empty discussion?')">{% csrf_token %}<button name="action" value="delete" class="px-3 py-2 rounded-full text-xs text-red-700 bg-red-50 hover:bg-red-100 cursor-pointer">Delete empty discussion</button></form>{% endif %}</div>{% endif %}
         </div>
 
         {% if thread.description %}
@@ -78,7 +79,7 @@
     </div>
 
     <!-- Add Root Comment Box -->
-    <div class="bg-white dark:bg-[#121215] rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 p-5 sm:p-6 space-y-4 shadow-xs">
+    {% if thread.is_closed %}<div class="rounded-2xl bg-zinc-100 dark:bg-zinc-900 p-4 text-sm text-zinc-600 dark:text-zinc-300">This discussion is closed. The conversation remains available to read.</div>{% else %}<div class="bg-white dark:bg-[#121215] rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 p-5 sm:p-6 space-y-4 shadow-xs">
         <h2 class="text-xs font-mono font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
             Join the Conversation
         </h2>
@@ -114,7 +115,9 @@
                 </a>
             </div>
         {% endif %}
-    </div>
+    </div>{% endif %}
+
+    {% if is_owner and participants %}<section class="rounded-2xl border border-zinc-200 dark:border-zinc-800 p-4"><h2 class="text-sm font-semibold mb-3">People in this discussion</h2><div class="flex flex-wrap gap-2">{% for participant in participants %}<a href="{% url 'accounts:member_detail' user_id=participant.id %}" class="inline-flex items-center gap-2 rounded-full bg-zinc-100 dark:bg-zinc-900 px-3 py-1.5 text-xs hover:bg-sky-50 dark:hover:bg-sky-950"><span class="grid w-6 h-6 place-items-center rounded-full bg-sky-100 dark:bg-sky-900">{{ participant.get_public_name|slice:":1"|upper }}</span>{{ participant.get_public_name }}</a>{% endfor %}</div></section>{% endif %}
 
     <!-- Comment Stream / Thread Tree -->
     <div class="bg-white dark:bg-[#121215] rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 p-5 sm:p-6 space-y-6 shadow-xs">

@@ -130,3 +130,49 @@ class ReportAppeal(models.Model):
 
     def __str__(self):
         return f"Appeal for {self.report.public_reference} ({self.get_status_display()})"
+
+
+class ModerationWorkUpdate(models.Model):
+    """Publicly visible, evidence based update on work done for a report."""
+    case = models.ForeignKey(ModerationCase, on_delete=models.CASCADE, related_name="work_updates")
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="moderation_work_updates")
+    summary = models.CharField(max_length=180)
+    details = models.TextField(max_length=3000)
+    evidence_url = models.URLField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    @property
+    def confirmation_count(self):
+        return self.responses.filter(response=ModerationWorkResponse.Response.CONFIRM).count()
+
+    @property
+    def dispute_count(self):
+        return self.responses.filter(response=ModerationWorkResponse.Response.DISPUTE).count()
+
+    @property
+    def community_status(self):
+        if self.dispute_count:
+            return "community feedback raises a concern"
+        if self.confirmation_count:
+            return "community members confirmed this update"
+        return "awaiting community feedback"
+
+
+class ModerationWorkResponse(models.Model):
+    class Response(models.TextChoices):
+        CONFIRM = "confirm", "I can confirm this"
+        DISPUTE = "dispute", "I see a concern"
+
+    update = models.ForeignKey(ModerationWorkUpdate, on_delete=models.CASCADE, related_name="responses")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="work_update_responses")
+    response = models.CharField(max_length=10, choices=Response.choices)
+    note = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=("update", "user"), name="unique_work_update_response")]
+        ordering = ["created_at"]

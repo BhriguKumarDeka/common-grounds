@@ -5,17 +5,55 @@ import urllib.request
 from django.conf import settings
 from django.http import JsonResponse, HttpResponse
 from django.shortcuts import render, redirect
-from django.db.models import Q
+from django.db.models import Count, Q
 from apps.challenges.models import Challenge, ChallengeNeed
 from apps.reports.models import ProblemReport, PUBLIC_REPORT_STATUSES, REVIEW_QUEUE_STATUSES
 from apps.taxonomy.models import Category
 from apps.geography.models import Locality
-from apps.collaboration.models import Team
+from apps.collaboration.models import Team, TeamMembership
 from apps.social.models import Post, Community
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
 
 User = get_user_model()
+
+
+def _descendant_locality_ids(locality_id):
+    loc_ids = [locality_id]
+    frontier = [locality_id]
+    while frontier:
+        children_ids = list(
+            Locality.objects.filter(parent_id__in=frontier, is_active=True).values_list("id", flat=True)
+        )
+        if not children_ids:
+            break
+        loc_ids.extend(children_ids)
+        frontier = children_ids
+    return loc_ids
+
+
+def _active_stewards_queryset(limit=4):
+    stewards = list(
+        User.objects.filter(
+            is_active=True,
+            profile__public_profile_visibility=True,
+            stewarded_challenges__is_public=True,
+        )
+        .select_related("profile")
+        .distinct()
+        .order_by("id")[:limit]
+    )
+    if len(stewards) < limit:
+        existing_ids = {u.id for u in stewards}
+        extras = list(
+            User.objects.filter(is_active=True, profile__public_profile_visibility=True)
+            .exclude(id__in=existing_ids)
+            .select_related("profile")
+            .order_by("id")[: limit - len(stewards)]
+        )
+        stewards.extend(extras)
+    return stewards
 
 def landing_view(request):
     """
@@ -72,7 +110,7 @@ def landing_view(request):
             "url": f"/challenges/{c.slug}/",
         })
 
-    active_stewards = User.objects.filter(is_active=True).select_related("profile").order_by("id")[:4]
+    active_stewards = _active_stewards_queryset(limit=4)
 
     context = {
         "stats": stats,
@@ -120,14 +158,7 @@ def hub_view(request):
 
     # Apply Locality filter (including descendant localities so parent regions show child neighborhoods)
     if current_locality:
-        loc_ids = [current_locality.id]
-        frontier = [current_locality.id]
-        while frontier:
-            children_ids = list(Locality.objects.filter(parent_id__in=frontier, is_active=True).values_list("id", flat=True))
-            if not children_ids:
-                break
-            loc_ids.extend(children_ids)
-            frontier = children_ids
+        loc_ids = _descendant_locality_ids(current_locality.id)
         reports_qs = reports_qs.filter(locality_id__in=loc_ids)
         challenges_qs = challenges_qs.filter(locality_id__in=loc_ids)
     else:
@@ -148,15 +179,21 @@ def hub_view(request):
         reports_qs = reports_qs.filter(Q(title__icontains=query) | Q(description__icontains=query))
         challenges_qs = challenges_qs.filter(Q(title__icontains=query) | Q(problem_statement__icontains=query))
 
+    try:
+        page_num = max(1, int(request.GET.get("page") or 1))
+    except (TypeError, ValueError):
+        page_num = 1
+    slice_limit = min(page_num * 12 + 12, 240)
+
     # Combine items into unified feed stream
     feed_items = []
     
     if stream_type == "review":
-        for r in reports_qs[:25]:
+        for r in reports_qs[:slice_limit]:
             feed_items.append({"type": "report", "id": str(r.public_reference), "obj": r, "timestamp": r.submitted_at})
 
-    if stream_type in ["all", "reports"]:
-        for r in reports_qs[:25]:
+    elif stream_type in ["all", "reports"]:
+        for r in reports_qs[:slice_limit]:
             feed_items.append({
                 "type": "report",
                 "id": str(r.public_reference),
@@ -166,7 +203,7 @@ def hub_view(request):
 
     if stream_type in ["all", "posts"]:
         posts_qs = Post.objects.select_related(
-            "author", "category", "locality", "community", "escalated_report"
+            "author", "author__profile", "category", "locality", "community", "escalated_report"
         ).prefetch_related("likes", "comments__author")
         if loc_ids:
             posts_qs = posts_qs.filter(Q(locality_id__in=loc_ids) | Q(locality__isnull=True))
@@ -177,7 +214,7 @@ def hub_view(request):
         if query:
             posts_qs = posts_qs.filter(Q(title__icontains=query) | Q(content__icontains=query))
 
-        for p in posts_qs[:25]:
+        for p in posts_qs[:slice_limit]:
             feed_items.append({
                 "type": "post",
                 "id": str(p.public_reference),
@@ -191,7 +228,7 @@ def hub_view(request):
         else:
             c_qs = challenges_qs
             
-        for c in c_qs[:25]:
+        for c in c_qs[:slice_limit]:
             feed_items.append({
                 "type": "challenge",
                 "id": str(c.slug),
@@ -201,6 +238,7 @@ def hub_view(request):
 
     # Sort reverse-chronologically
     feed_items.sort(key=lambda x: x["timestamp"], reverse=True)
+    feed_page = Paginator(feed_items, 12).get_page(page_num)
 
     # Map markers for the Right Column Radar
     radar_markers = []
@@ -241,12 +279,21 @@ def hub_view(request):
 
     categories = Category.objects.filter(is_active=True, parent__isnull=True)
     open_needs = ChallengeNeed.objects.filter(is_open=True, challenge__is_public=True).select_related("challenge")[:4]
-    active_teams = Team.objects.filter(status__in=[Team.Status.FORMING, Team.Status.ACTIVE]).select_related("challenge", "lead")[:3]
-    active_stewards = User.objects.filter(is_active=True).select_related("profile").order_by("id")[:4]
-    featured_communities = Community.objects.filter(is_active=True).select_related("category", "locality")[:4]
+    active_teams = (
+        Team.objects.filter(status__in=[Team.Status.FORMING, Team.Status.ACTIVE])
+        .select_related("challenge", "lead")
+        .annotate(num_active_members=Count("memberships", filter=Q(memberships__status=TeamMembership.Status.ACCEPTED), distinct=True))[:3]
+    )
+    active_stewards = _active_stewards_queryset(limit=4)
+    featured_communities = (
+        Community.objects.filter(is_active=True)
+        .select_related("category", "locality")
+        .annotate(num_members=Count("memberships", distinct=True))[:4]
+    )
 
     context = {
-        "feed_items": feed_items,
+        "feed_items": feed_page,
+        "feed_page": feed_page,
         "categories": categories,
         "localities": localities,
         "current_locality": current_locality,
@@ -280,14 +327,15 @@ def api_map_markers(request):
     reports_qs = ProblemReport.objects.filter(
         status__in=PUBLIC_REPORT_STATUSES,
         has_map_pin=True, location_public=True, latitude__isnull=False
-    )
+    ).select_related("category")
     challenges_qs = Challenge.objects.filter(
         has_map_pin=True, latitude__isnull=False, is_public=True
-    ).exclude(stage=Challenge.Stage.DRAFT)
+    ).exclude(stage=Challenge.Stage.DRAFT).select_related("category")
 
-    if locality_id:
-        reports_qs = reports_qs.filter(locality_id=locality_id)
-        challenges_qs = challenges_qs.filter(locality_id=locality_id)
+    if locality_id and str(locality_id).isdecimal():
+        loc_ids = _descendant_locality_ids(int(locality_id))
+        reports_qs = reports_qs.filter(locality_id__in=loc_ids)
+        challenges_qs = challenges_qs.filter(locality_id__in=loc_ids)
 
     markers = []
     for r in reports_qs[:50]:

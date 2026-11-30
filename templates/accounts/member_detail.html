@@ -1,96 +1,95 @@
 {% extends "base.html" %}
+{% load hugeicons_stroke %}
 
 {% block title %}{{ member.get_public_name }} · Common Grounds{% endblock %}
 
 {% block content %}
-<div class="page-shell py-8 sm:py-12" x-data="{ connectModal: false }">
-  <section class="overflow-hidden rounded-[2rem] bg-[#111114] text-[#f6f3eb]">
-    <div class="h-3 bg-[#0798e8]"></div>
-    <div class="px-6 py-8 sm:px-10 sm:py-10 lg:px-14">
-      <div class="flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
-        <div class="flex min-w-0 items-center gap-5 sm:gap-7">
-          <img src="{{ member.get_avatar_url }}" alt="{{ member.get_public_name }}" class="h-24 w-24 shrink-0 rounded-full border-4 border-[#f6cf3d] bg-[#242428] object-cover sm:h-32 sm:w-32">
-          <div class="min-w-0">
-            <p class="mb-2 text-xs font-bold uppercase tracking-[.18em] text-[#72cdf8]">{% if member.is_moderator %}Community moderator{% elif member.is_staff %}Community steward{% else %}Neighbourhood member{% endif %}</p>
-            <h1 class="break-words font-display text-4xl font-extrabold tracking-tight sm:text-5xl lg:text-6xl">{{ member.get_public_name }}</h1>
-            <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-zinc-300">
-              {% if profile.locality %}<span>{{ profile.locality.name }}</span>{% endif %}
-              <span>Here since {{ member.date_joined|date:"Y" }}</span>
-            </div>
-          </div>
+<div class="page-shell profile-page py-6 sm:py-9" x-data="{ activeTab: '{{ active_profile_tab|default:'posts' }}', connectModal: false }">
+  <section class="profile-header">
+    <div class="profile-identity">
+      <img src="{{ member.get_avatar_url }}" alt="{{ member.get_public_name }}" class="profile-avatar-large">
+      <div class="profile-heading">
+        <div class="profile-title-line">
+          <h1>{{ member.get_public_name }}</h1>
+          {% if profile.locality %}<span class="profile-location"><span class="hgi-inline">{% hgi_stroke name="pin-location-01" size="15" color="currentColor" stroke_width="1.8" %}</span>{{ profile.locality.name }}</span>{% endif %}
         </div>
-        <div class="flex flex-wrap gap-2 md:justify-end">
-          {% if profile_is_self %}
-            <a href="{% url 'accounts:profile' %}" class="rounded-full bg-[#f6cf3d] px-5 py-3 text-sm font-bold text-[#151515] hover:bg-[#ffe16a]">Edit profile</a>
-          {% else %}
-            {% if user.is_authenticated %}{% include "accounts/partials/follow_btn.html" with member=member is_following=is_following followers_count=followers_count %}{% endif %}
-            <button type="button" @click="connectModal = true" class="rounded-full border border-white/25 px-5 py-3 text-sm font-bold text-white hover:bg-white/10">Connect</button>
-          {% endif %}
-        </div>
+        {% if profile.bio %}<p class="profile-bio">{{ profile.bio }}</p>{% endif %}
+        <p class="profile-joined">Joined {{ member.date_joined|date:"F Y" }}</p>
       </div>
-      {% if profile.bio %}<p class="mt-8 max-w-3xl text-base leading-relaxed text-zinc-300 sm:text-lg">{{ profile.bio }}</p>{% endif %}
-      <div class="mt-9 grid grid-cols-2 gap-4 border-t border-white/10 pt-6 sm:grid-cols-5">
-        <div><strong class="block text-2xl font-bold text-white">{{ member_posts_count }}</strong><span class="text-xs text-zinc-400">Community posts</span></div>
-        <div><strong class="block text-2xl font-bold text-white">{{ member_reports_count }}</strong><span class="text-xs text-zinc-400">Public reports</span></div>
-        <div><strong class="block text-2xl font-bold text-white">{{ stewarded_challenges_count }}</strong><span class="text-xs text-zinc-400">Challenges</span></div>
-        <div><strong class="block text-2xl font-bold text-white">{{ followers_count }}</strong><span class="text-xs text-zinc-400">Neighbours following</span></div>
-        <div><strong class="block text-2xl font-bold text-white">{{ following_count }}</strong><span class="text-xs text-zinc-400">Following</span></div>
-      </div>
+    </div>
+    <div class="profile-actions">
+      {% if profile_is_self %}
+        <a href="{% url 'accounts:profile' %}" class="profile-action profile-action-primary">Edit profile</a>
+        <a href="{% url 'reports:my_reports' %}" class="profile-action">My reports</a>
+        {% if moderation_queue_count %}<a href="{% url 'moderation:queue' %}" class="profile-action">Review reports · {{ moderation_queue_count }}</a>{% endif %}
+      {% else %}
+        {% if user.is_authenticated %}{% include "accounts/partials/follow_btn.html" with member=member is_following=is_following followers_count=followers_count %}{% endif %}
+        <button type="button" @click="connectModal = true" class="profile-action cursor-pointer">Connect</button>
+      {% endif %}
+      <a href="{% url 'public:feed' %}" class="profile-back-link">Back to feed</a>
     </div>
   </section>
 
-  <nav class="sticky top-16 z-20 -mx-2 mt-6 flex gap-6 overflow-x-auto border-b border-zinc-800 bg-[#0a0a0c]/95 px-3 backdrop-blur" aria-label="Profile sections">
-    <a href="#posts" class="whitespace-nowrap border-b-2 border-[#0798e8] py-4 text-sm font-bold text-white">Posts</a>
-    <a href="#reports" class="whitespace-nowrap py-4 text-sm font-semibold text-zinc-400 hover:text-white">Reports</a>
-    <a href="#challenges" class="whitespace-nowrap py-4 text-sm font-semibold text-zinc-400 hover:text-white">Challenges</a>
-    <a href="#teams" class="whitespace-nowrap py-4 text-sm font-semibold text-zinc-400 hover:text-white">Teams</a>
-  </nav>
-
-  <div class="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-14">
-    <aside class="space-y-8 lg:col-span-4">
-      <section>
-        <h2 class="font-display text-xl font-bold text-white">A little about {{ member.get_public_name }}</h2>
-        <p class="mt-3 text-sm leading-7 text-zinc-400">{% if profile.bio %}{{ profile.bio }}{% else %}Showing up for the neighbourhood, one small step at a time.{% endif %}</p>
-        <p class="mt-4 text-xs text-zinc-500">{{ contribution_count }} contributions · {{ teams_count }} active team{{ teams_count|pluralize }}</p>
-      </section>
-      {% if profile.skills.all %}<section><h2 class="text-xs font-bold uppercase tracking-[.16em] text-zinc-500">What they bring</h2><div class="mt-3 flex flex-wrap gap-2">{% for skill in profile.skills.all %}<span class="rounded-full bg-[#1a1a1e] px-3 py-1.5 text-xs text-zinc-200">{{ skill.name }}</span>{% endfor %}</div></section>{% endif %}
-      {% if profile.interests.all %}<section><h2 class="text-xs font-bold uppercase tracking-[.16em] text-zinc-500">What they care about</h2><div class="mt-3 flex flex-wrap gap-2">{% for interest in profile.interests.all %}<span class="rounded-full bg-[#1a1a1e] px-3 py-1.5 text-xs text-zinc-300">{{ interest.name }}</span>{% endfor %}</div></section>{% endif %}
-      {% if communities %}<section><h2 class="text-xs font-bold uppercase tracking-[.16em] text-zinc-500">Communities</h2><div class="mt-3 space-y-2">{% for membership in communities %}<div class="flex items-center justify-between rounded-xl bg-[#141417] px-4 py-3"><span class="text-sm font-semibold text-zinc-200">{{ membership.community.name }}</span><span class="text-xs text-zinc-500">{{ membership.get_role_display }}</span></div>{% endfor %}</div></section>{% endif %}
-    </aside>
-
-    <main class="space-y-14 lg:col-span-8">
-      <section id="posts" class="scroll-mt-32">
-        <div class="mb-5 flex items-end justify-between"><div><p class="text-xs font-bold uppercase tracking-[.16em] text-[#72cdf8]">From the neighbourhood</p><h2 class="mt-1 font-display text-3xl font-bold text-white">Posts <span class="text-lg font-medium text-zinc-500">{{ member_posts_count }}</span></h2></div></div>
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {% for post in member_posts %}<article class="overflow-hidden rounded-2xl bg-[#141417] p-5 transition-colors hover:bg-[#19191d]">
-            <div class="flex items-center justify-between gap-3"><span class="rounded-full bg-[#0b3550] px-3 py-1 text-[11px] font-bold text-[#72cdf8]">{{ post.get_post_type_display }}</span><time class="text-xs text-zinc-500">{{ post.created_at|date:"M j" }}</time></div>
-            {% if post.title %}<h3 class="mt-4 font-display text-xl font-bold leading-snug text-white">{{ post.title }}</h3>{% endif %}<p class="mt-3 line-clamp-4 text-sm leading-6 text-zinc-400">{{ post.content }}</p>
-            <div class="mt-5 flex flex-wrap gap-2 text-xs text-zinc-500">{% if post.category %}<span>{{ post.category.name }}</span>{% endif %}{% if post.locality %}<span>· {{ post.locality.name }}</span>{% endif %}{% if post.community %}<span>· {{ post.community.name }}</span>{% endif %}</div>
-          </article>{% empty %}<p class="col-span-full py-8 text-sm text-zinc-500">No community posts here yet.</p>{% endfor %}
-        </div>
-      </section>
-
-      <section id="reports" class="scroll-mt-32">
-        <div class="mb-5"><p class="text-xs font-bold uppercase tracking-[.16em] text-[#f6cf3d]">Things raised for care</p><h2 class="mt-1 font-display text-3xl font-bold text-white">Public reports <span class="text-lg font-medium text-zinc-500">{{ member_reports_count }}</span></h2></div>
-        <div class="divide-y divide-white/10">{% for report in member_reports %}<article class="py-5 first:pt-0"><div class="flex flex-wrap items-center gap-2 text-xs text-zinc-500"><span>{{ report.category.name }}</span><span>·</span><span>{{ report.locality.name }}</span>{% if profile_is_self or user.is_staff or user.is_moderator %}<span class="rounded-full bg-[#202025] px-2.5 py-1 text-zinc-300">{{ report.get_status_display }}</span>{% endif %}</div><h3 class="mt-2 font-display text-xl font-bold text-white">{{ report.title }}</h3><p class="mt-2 line-clamp-3 text-sm leading-6 text-zinc-400">{{ report.description }}</p></article>{% empty %}<p class="py-6 text-sm text-zinc-500">No public reports to show.</p>{% endfor %}</div>
-      </section>
-
-      <section id="challenges" class="scroll-mt-32">
-        <div class="mb-5"><p class="text-xs font-bold uppercase tracking-[.16em] text-[#72cdf8]">Made possible together</p><h2 class="mt-1 font-display text-3xl font-bold text-white">Stewarded challenges <span class="text-lg font-medium text-zinc-500">{{ stewarded_challenges_count }}</span></h2></div>
-        <div class="space-y-3">{% for challenge in stewarded_challenges %}<a href="{% url 'challenges:challenge_detail' slug=challenge.slug %}" class="block rounded-2xl bg-[#141417] p-5 transition-colors hover:bg-[#19191d]"><div class="flex flex-wrap items-center gap-2 text-xs text-zinc-500"><span>{{ challenge.category.name }}</span><span>·</span><span>{{ challenge.locality.name }}</span><span class="ml-auto rounded-full bg-[#202025] px-3 py-1 text-zinc-300">{{ challenge.get_stage_display }}</span></div><h3 class="mt-3 font-display text-xl font-bold text-white">{{ challenge.title }}</h3><p class="mt-2 line-clamp-2 text-sm leading-6 text-zinc-400">{{ challenge.problem_statement }}</p><p class="mt-4 text-xs text-zinc-500">{{ challenge.team_count }} working team{{ challenge.team_count|pluralize }}</p></a>{% empty %}<p class="py-6 text-sm text-zinc-500">No public challenges stewarded yet.</p>{% endfor %}</div>
-      </section>
-
-      <section id="teams" class="scroll-mt-32">
-        <div class="mb-5"><p class="text-xs font-bold uppercase tracking-[.16em] text-[#f6cf3d]">Doing the work</p><h2 class="mt-1 font-display text-3xl font-bold text-white">Working teams <span class="text-lg font-medium text-zinc-500">{{ teams_count }}</span></h2></div>
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">{% for team in teams %}<a href="{% url 'collaboration:team_workspace' ref=team.public_reference %}" class="rounded-2xl bg-[#141417] p-5 hover:bg-[#19191d]"><span class="text-xs text-zinc-500">{{ team.challenge.title }}</span><h3 class="mt-2 font-display text-lg font-bold text-white">{{ team.name }}</h3><div class="mt-4 flex justify-between text-xs text-zinc-500"><span>{{ team.get_status_display }}</span><span>{{ team.active_members_count }}/{{ team.capacity }} neighbours</span></div></a>{% empty %}<p class="py-6 text-sm text-zinc-500">No active team memberships yet.</p>{% endfor %}</div>
-      </section>
-    </main>
+  <div class="profile-stat-row" aria-label="Profile activity">
+    <button type="button" @click="activeTab='posts'" class="profile-stat" :class="activeTab === 'posts' ? 'is-selected' : ''"><strong>{{ member_posts_count }}</strong><span>Posts</span></button>
+    <button type="button" @click="activeTab='reports'" class="profile-stat" :class="activeTab === 'reports' ? 'is-selected' : ''"><strong>{{ member_reports_count }}</strong><span>Reports</span></button>
+    <button type="button" @click="activeTab='challenges'" class="profile-stat" :class="activeTab === 'challenges' ? 'is-selected' : ''"><strong>{{ stewarded_challenges_count }}</strong><span>Challenges</span></button>
+    <button type="button" @click="activeTab='teams'" class="profile-stat" :class="activeTab === 'teams' ? 'is-selected' : ''"><strong>{{ teams_count }}</strong><span>Teams</span></button>
   </div>
 
-  <div x-show="connectModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" @keydown.escape.window="connectModal = false">
-    <div @click.away="connectModal = false" class="w-full max-w-lg rounded-3xl bg-[#151519] p-6 text-white shadow-2xl sm:p-8">
-      <div class="flex items-start justify-between gap-4"><div><p class="text-xs font-bold uppercase tracking-[.16em] text-[#72cdf8]">Start a conversation</p><h2 class="mt-2 font-display text-2xl font-bold">Connect with {{ member.get_public_name }}</h2></div><button type="button" @click="connectModal = false" class="text-2xl text-zinc-400">&times;</button></div>
-      {% if user.is_authenticated %}<form method="post" action="{% url 'accounts:member_connect' user_id=member.id %}" class="mt-6 space-y-4">{% csrf_token %}<label class="block text-sm font-semibold">What would you like to connect about?<select name="intent" class="mt-2 w-full rounded-xl bg-[#222227] px-4 py-3 text-sm text-white"><option value="collaboration">Offer a skill or collaborate</option><option value="team_inquiry">Join a working team</option><option value="local_lead">Local coordination</option></select></label><label class="block text-sm font-semibold">A short note<textarea name="note" rows="4" required placeholder="Say hello and share what you'd like to work on together…" class="mt-2 w-full rounded-xl bg-[#222227] px-4 py-3 text-sm text-white placeholder:text-zinc-500"></textarea></label><button type="submit" class="rounded-full bg-[#0798e8] px-5 py-3 text-sm font-bold text-white hover:bg-[#20a9f4]">Send note</button></form>{% else %}<p class="mt-5 text-sm leading-6 text-zinc-400">Sign in to start a conversation with a neighbour.</p><a href="{% url 'accounts:login' %}?next={% url 'accounts:member_detail' user_id=member.id %}" class="mt-5 inline-flex rounded-full bg-[#0798e8] px-5 py-3 text-sm font-bold text-white">Sign in</a>{% endif %}
+  {% if profile.skills.all or profile.interests.all %}<div class="profile-topics">
+    {% for skill in profile.skills.all %}<span>{{ skill.name }}</span>{% endfor %}
+    {% for interest in profile.interests.all %}<span>{{ interest.name }}</span>{% endfor %}
+  </div>{% endif %}
+
+  <nav class="profile-mini-tabs" aria-label="Profile activity tabs" role="tablist">
+    <button type="button" role="tab" :aria-selected="activeTab === 'posts'" @click="activeTab='posts'" :class="activeTab === 'posts' ? 'is-active' : ''"><span class="hgi-inline">{% hgi_stroke name="grid-view" size="18" color="currentColor" stroke_width="1.8" %}</span><span>Posts</span></button>
+    <button type="button" role="tab" :aria-selected="activeTab === 'reports'" @click="activeTab='reports'" :class="activeTab === 'reports' ? 'is-active' : ''"><span class="hgi-inline">{% hgi_stroke name="alert-02" size="18" color="currentColor" stroke_width="1.8" %}</span><span>Reports</span></button>
+    <button type="button" role="tab" :aria-selected="activeTab === 'challenges'" @click="activeTab='challenges'" :class="activeTab === 'challenges' ? 'is-active' : ''"><span class="hgi-inline">{% hgi_stroke name="idea-01" size="18" color="currentColor" stroke_width="1.8" %}</span><span>Challenges</span></button>
+    <button type="button" role="tab" :aria-selected="activeTab === 'teams'" @click="activeTab='teams'" :class="activeTab === 'teams' ? 'is-active' : ''"><span class="hgi-inline">{% hgi_stroke name="user-group" size="18" color="currentColor" stroke_width="1.8" %}</span><span>Teams</span></button>
+  </nav>
+
+  <main class="profile-tab-content">
+    <section x-show="activeTab === 'posts'" role="tabpanel" aria-label="Posts">
+      <div class="profile-card-grid">
+        {% for post in member_posts %}<article class="profile-content-card">
+          {% if post.get_image_url %}<img src="{{ post.get_image_url }}" alt="" class="profile-content-image" loading="lazy">{% endif %}
+          <div class="profile-content-meta"><span>{{ post.get_post_type_display }}</span><time>{{ post.created_at|date:"M j, Y" }}</time></div>
+          {% if post.title %}<h2>{{ post.title }}</h2>{% endif %}<p>{{ post.content }}</p>
+          <div class="profile-content-context">{% if post.category %}<span>{{ post.category.name }}</span>{% endif %}{% if post.locality %}<span>{{ post.locality.name }}</span>{% endif %}{% if post.community %}<span>{{ post.community.name }}</span>{% endif %}</div>
+          {% if user.is_authenticated and post.author_id == user.id and post.delete_window_open %}<form method="post" action="{% url 'social:delete_own_post' ref=post.public_reference %}" onsubmit="return confirm('Delete this post?');">{% csrf_token %}<button class="profile-delete-link" type="submit">Delete post</button></form>{% endif %}
+        </article>{% empty %}<p class="profile-empty">No community posts yet.</p>{% endfor %}
+      </div>
+      {% if member_posts.has_other_pages %}<nav class="profile-pagination">{% if member_posts.has_previous %}<a href="?tab=posts&posts_page={{ member_posts.previous_page_number }}">Previous</a>{% endif %}<span>{{ member_posts.number }} / {{ member_posts.paginator.num_pages }}</span>{% if member_posts.has_next %}<a href="?tab=posts&posts_page={{ member_posts.next_page_number }}">More posts</a>{% endif %}</nav>{% endif %}
+    </section>
+
+    <section x-show="activeTab === 'reports'" x-cloak role="tabpanel" aria-label="Reports">
+      <div class="profile-list">{% for report in member_reports %}<article class="profile-list-card">
+        <div class="profile-content-meta"><span>{{ report.category.name }} · {{ report.locality.name }}</span><time>{{ report.submitted_at|date:"M j, Y" }}</time></div>
+        <h2>{{ report.title }}</h2><p>{{ report.description }}</p>
+        {% if profile_is_self or user.is_staff or user.is_moderator %}<span class="profile-status">{{ report.get_status_display }}</span>{% endif %}
+        <a href="{% url 'reports:report_tracking' ref=report.public_reference %}" class="profile-inline-link">View report progress <span aria-hidden="true">→</span></a>
+      </article>{% empty %}<p class="profile-empty">No public reports to show.</p>{% endfor %}</div>
+      {% if member_reports.has_other_pages %}<nav class="profile-pagination">{% if member_reports.has_previous %}<a href="?tab=reports&reports_page={{ member_reports.previous_page_number }}">Previous</a>{% endif %}<span>{{ member_reports.number }} / {{ member_reports.paginator.num_pages }}</span>{% if member_reports.has_next %}<a href="?tab=reports&reports_page={{ member_reports.next_page_number }}">More reports</a>{% endif %}</nav>{% endif %}
+    </section>
+
+    <section x-show="activeTab === 'challenges'" x-cloak role="tabpanel" aria-label="Challenges">
+      <div class="profile-list">{% for challenge in stewarded_challenges %}<a href="{% url 'challenges:challenge_detail' slug=challenge.slug %}" class="profile-list-card profile-list-link">
+        <div class="profile-content-meta"><span>{{ challenge.category.name }} · {{ challenge.locality.name }}</span><span>{{ challenge.get_stage_display }}</span></div><h2>{{ challenge.title }}</h2><p>{{ challenge.problem_statement }}</p><span class="profile-inline-link">{{ challenge.team_count }} working team{{ challenge.team_count|pluralize }} →</span>
+      </a>{% empty %}<p class="profile-empty">No public challenges stewarded yet.</p>{% endfor %}</div>
+      {% if stewarded_challenges.has_other_pages %}<nav class="profile-pagination">{% if stewarded_challenges.has_previous %}<a href="?tab=challenges&challenges_page={{ stewarded_challenges.previous_page_number }}">Previous</a>{% endif %}<span>{{ stewarded_challenges.number }} / {{ stewarded_challenges.paginator.num_pages }}</span>{% if stewarded_challenges.has_next %}<a href="?tab=challenges&challenges_page={{ stewarded_challenges.next_page_number }}">More challenges</a>{% endif %}</nav>{% endif %}
+    </section>
+
+    <section x-show="activeTab === 'teams'" x-cloak role="tabpanel" aria-label="Teams">
+      <div class="profile-card-grid">{% for team in teams %}<a href="{% url 'collaboration:team_workspace' ref=team.public_reference %}" class="profile-content-card profile-list-link"><div class="profile-content-meta"><span>{{ team.challenge.title }}</span><span>{{ team.get_status_display }}</span></div><h2>{{ team.name }}</h2><p>{{ team.description }}</p><span class="profile-inline-link">{{ team.active_members_count }} / {{ team.capacity }} neighbours →</span></a>{% empty %}<p class="profile-empty">No active team memberships yet.</p>{% endfor %}</div>
+      {% if teams.has_other_pages %}<nav class="profile-pagination">{% if teams.has_previous %}<a href="?tab=teams&teams_page={{ teams.previous_page_number }}">Previous</a>{% endif %}<span>{{ teams.number }} / {{ teams.paginator.num_pages }}</span>{% if teams.has_next %}<a href="?tab=teams&teams_page={{ teams.next_page_number }}">More teams</a>{% endif %}</nav>{% endif %}
+    </section>
+  </main>
+
+  <div x-show="connectModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" @keydown.escape.window="connectModal = false">
+    <div @click.away="connectModal = false" class="w-full max-w-lg rounded-3xl bg-white p-6 text-zinc-950 shadow-2xl dark:bg-[#151519] dark:text-zinc-50 sm:p-8">
+      <div class="flex items-start justify-between gap-4"><div><h2 class="font-display text-2xl font-bold">Connect with {{ member.get_public_name }}</h2><p class="mt-1 text-sm text-zinc-500">Send a short note about how you might work together.</p></div><button type="button" @click="connectModal = false" class="cursor-pointer text-2xl text-zinc-500">&times;</button></div>
+      {% if user.is_authenticated %}<form method="post" action="{% url 'accounts:member_connect' user_id=member.id %}" class="mt-6 space-y-4">{% csrf_token %}<label class="block text-sm font-semibold">What would you like to connect about?<select name="intent" class="mt-2 w-full rounded-xl bg-zinc-100 px-4 py-3 text-sm dark:bg-[#222227]"><option value="collaboration">Offer a skill or collaborate</option><option value="team_inquiry">Join a working team</option><option value="local_lead">Local coordination</option></select></label><label class="block text-sm font-semibold">A short note<textarea name="note" rows="4" required placeholder="Say hello and share what you would like to work on together." class="mt-2 w-full rounded-xl bg-zinc-100 px-4 py-3 text-sm dark:bg-[#222227]"></textarea></label><button type="submit" class="profile-action profile-action-primary cursor-pointer">Send note</button></form>{% else %}<a href="{% url 'accounts:login' %}?next={% url 'accounts:member_detail' user_id=member.id %}" class="profile-action profile-action-primary mt-5">Sign in to connect</a>{% endif %}
     </div>
   </div>
 </div>

@@ -1,7 +1,9 @@
 import uuid
+from datetime import timedelta
 from django.db import models
 from django.conf import settings
 from django.utils.text import slugify
+from django.utils import timezone
 
 
 class Community(models.Model):
@@ -167,6 +169,10 @@ class Post(models.Model):
 
     def comments_count(self):
         return self.comments.count()
+
+    @property
+    def delete_window_open(self):
+        return not self.escalated_report_id and self.created_at >= timezone.now() - timedelta(hours=24)
 
     def get_image_url(self):
         if self.image:

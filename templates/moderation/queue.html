@@ -10,9 +10,9 @@
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-200 dark:border-zinc-800 pb-5">
         <div>
             <div class="flex items-center gap-2">
-                <span class="text-[10px] font-mono uppercase tracking-wider font-bold text-zinc-400 dark:text-zinc-500">Governance & Verification</span>
+                <span class="text-xs font-semibold text-zinc-500 dark:text-zinc-400">Governance &amp; review</span>
                 <span class="w-1.5 h-1.5 rounded-full bg-zinc-400 dark:bg-zinc-600"></span>
-                <span class="text-[10px] font-mono text-zinc-500 dark:text-zinc-400">Queue Active</span>
+                <span class="text-xs text-zinc-500 dark:text-zinc-400">Queue active</span>
             </div>
             <h1 class="text-xl sm:text-2xl font-extrabold text-zinc-950 dark:text-zinc-50 font-display mt-0.5 tracking-tight">
                 Moderation Centre
@@ -25,16 +25,16 @@
         <!-- Quick Summary Stats Pills -->
         <div class="flex items-center gap-2">
             <div class="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#121215] flex items-center gap-2 text-xs shadow-xs">
-                <span class="text-zinc-400 dark:text-zinc-500 text-[10px] font-mono uppercase">Open</span>
-                <span class="font-bold text-zinc-950 dark:text-zinc-50 font-mono">{{ counts.open|default:"0" }}</span>
+                <span class="text-zinc-500 dark:text-zinc-400 text-xs">Open</span>
+                <span class="font-bold text-zinc-950 dark:text-zinc-50">{{ counts.open|default:"0" }}</span>
             </div>
             <div class="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#121215] flex items-center gap-2 text-xs shadow-xs">
-                <span class="text-zinc-400 dark:text-zinc-500 text-[10px] font-mono uppercase">Reviewing</span>
-                <span class="font-bold text-zinc-950 dark:text-zinc-50 font-mono">{{ counts.under_review|default:"0" }}</span>
+                <span class="text-zinc-500 dark:text-zinc-400 text-xs">Reviewing</span>
+                <span class="font-bold text-zinc-950 dark:text-zinc-50">{{ counts.under_review|default:"0" }}</span>
             </div>
             <div class="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#121215] flex items-center gap-2 text-xs shadow-xs">
-                <span class="text-zinc-400 dark:text-zinc-500 text-[10px] font-mono uppercase">Resolved</span>
-                <span class="font-bold text-zinc-950 dark:text-zinc-50 font-mono">{{ counts.resolved|default:"0" }}</span>
+                <span class="text-zinc-500 dark:text-zinc-400 text-xs">Resolved</span>
+                <span class="font-bold text-zinc-950 dark:text-zinc-50">{{ counts.resolved|default:"0" }}</span>
             </div>
         </div>
     </div>
@@ -84,7 +84,7 @@
 
             <!-- Moderation Policy Guidance Card -->
             <div class="bg-white dark:bg-[#121215] rounded-xl border border-zinc-200 dark:border-zinc-800 p-4 space-y-3 shadow-xs text-xs">
-                <span class="text-[10px] font-mono uppercase tracking-wider font-bold text-zinc-400 dark:text-zinc-500 block">Review Guidelines</span>
+                <span class="text-sm font-semibold text-zinc-500 dark:text-zinc-400 block">Review guidelines</span>
                 
                 <ul class="space-y-2 text-[11px] text-zinc-600 dark:text-zinc-400">
                     <li class="flex items-start gap-2">
@@ -134,10 +134,10 @@
                         <div class="space-y-2 min-w-0 flex-1">
                             
                             <div class="flex items-center gap-2 flex-wrap">
-                                <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-700">
+                                <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-700">
                                     {{ case.get_priority_display }} Priority
                                 </span>
-                                <span class="text-xs text-zinc-400 dark:text-zinc-500 font-mono">Case #{{ case.id }}</span>
+                                <span class="text-xs text-zinc-500 dark:text-zinc-400">Case #{{ case.id }}</span>
                                 <span class="text-zinc-300 dark:text-zinc-700">&middot;</span>
                                 <span class="text-xs text-zinc-500 dark:text-zinc-400">{{ case.report.category.name }}</span>
                                 <span class="text-zinc-300 dark:text-zinc-700">&middot;</span>
@@ -183,6 +183,7 @@
                     </div>
                 {% endfor %}
             </div>
+            {% if cases.has_other_pages %}<nav class="flex justify-center items-center gap-3 py-4" aria-label="Moderation queue pages">{% if cases.has_previous %}<a class="btn-cool px-4 py-2 text-sm" href="?status={{ selected_status }}&q={{ query|urlencode }}&category={{ selected_category }}&locality={{ selected_locality }}&page={{ cases.previous_page_number }}">Previous</a>{% endif %}<span class="text-sm text-zinc-500">Page {{ cases.number }} of {{ cases.paginator.num_pages }}</span>{% if cases.has_next %}<a class="btn-cool px-4 py-2 text-sm" href="?status={{ selected_status }}&q={{ query|urlencode }}&category={{ selected_category }}&locality={{ selected_locality }}&page={{ cases.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}
 
         </main>
 

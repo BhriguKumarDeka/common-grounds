@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load hugeicons_stroke %}
+{% load hugeicons_stroke static ui_tags %}
 
 {% block title %}Communities — Common Grounds{% endblock %}
 
@@ -43,7 +43,11 @@
 
     <div class="community-grid grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 animate-stagger-grid">
         {% for comm in communities %}
-            <article class="community-card frost-surface-layer rounded-3xl p-5 sm:p-6 flex flex-col gap-5">
+            <article class="community-card frost-surface-layer rounded-3xl overflow-hidden flex flex-col">
+                {% if comm.category and comm.category.cover_image_url %}<div class="community-card-cover" role="img" aria-label="{{ comm.category.name }} cover" style="--community-card-art:url('{{ comm.category.cover_image_url }}')">
+                    {% if comm.category.cover_photo_url %}<span class="community-image-credit">Photo by <a href="{{ comm.category.cover_photographer_url }}" target="_blank" rel="noopener noreferrer">{{ comm.category.cover_photographer_name }}</a> on <a href="https://unsplash.com/?utm_source=common_grounds&amp;utm_medium=referral" target="_blank" rel="noopener noreferrer">Unsplash</a></span>{% endif %}
+                </div>{% endif %}
+                <div class="p-5 sm:p-6 flex flex-col flex-1 gap-5">
                 <div class="space-y-4">
                     <div class="flex items-start gap-3 min-w-0">
                         <span class="community-mark" aria-hidden="true">{{ comm.name|slice:":1"|upper }}</span>
@@ -54,7 +58,7 @@
                             <div class="community-card-context">
                                 {% if comm.category %}
                                     <span class="inline-flex items-center gap-1.5" title="Domain">
-                                        <span class="hgi-inline"><span class="sr-only">Domain: </span>{% hgi_stroke name="idea-01" size="13" color="currentColor" stroke_width="1.8" %}</span>
+                                        <span class="hgi-inline"><span class="sr-only">Domain: </span>{% include "public/partials/domain_illustration.html" with domain_slug=comm.category.slug %}</span>
                                         {{ comm.category.name }}
                                     </span>
                                 {% endif %}
@@ -93,6 +97,7 @@
                         <a href="{% url 'social:community_detail' slug=comm.slug %}" class="btn-cool px-3.5 py-2 text-xs font-bold">Explore <span aria-hidden="true">&rarr;</span></a>
                     {% endif %}
                 </div>
+                </div>
             </article>
         {% empty %}
             <div class="col-span-full frost-surface-layer rounded-3xl p-10 sm:p-14 text-center space-y-2">
@@ -101,6 +106,11 @@
             </div>
         {% endfor %}
     </div>
+    {% if communities.has_other_pages %}<nav class="flex items-center justify-center gap-3" aria-label="Community pages">
+        {% if communities.has_previous %}<a class="btn-cool px-4 py-2 text-sm" href="?q={{ query|urlencode }}&category={{ selected_category|urlencode }}&locality={{ selected_locality|urlencode }}&page={{ communities.previous_page_number }}">Previous</a>{% endif %}
+        <span class="text-sm text-zinc-500">Page {{ communities.number }} of {{ communities.paginator.num_pages }}</span>
+        {% if communities.has_next %}<a class="btn-cool px-4 py-2 text-sm" href="?q={{ query|urlencode }}&category={{ selected_category|urlencode }}&locality={{ selected_locality|urlencode }}&page={{ communities.next_page_number }}">Next</a>{% endif %}
+    </nav>{% endif %}
 
     <!-- Create Community Modal (Frosted Blur-Resolve) -->
     {% if user.is_authenticated %}
@@ -111,7 +121,7 @@
                  x-show="createCommunityOpen"
                  x-transition:enter="anim-frost-enter"
                  x-transition:leave="anim-frost-leave"
-                 class="frost-modal border rounded-3xl max-w-lg w-full p-6 sm:p-7 space-y-4">
+                 class="frost-modal border rounded-3xl max-w-lg w-full p-6 sm:p-7 space-y-4 text-zinc-900 dark:text-zinc-100">
                 <div class="flex items-center justify-between pb-3 border-b border-zinc-200/70 dark:border-white/[0.08]">
                     <h3 class="text-sm font-bold text-zinc-950 dark:text-zinc-50 font-display">Create a Civic Community</h3>
                     <button type="button" @click="createCommunityOpen = false" class="text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-100">&times;</button>
@@ -150,7 +160,7 @@
                         </div>
                     </div>
                     <div class="pt-3 flex justify-end gap-2 border-t border-zinc-200/70 dark:border-white/[0.08]">
-                        <button type="button" @click="createCommunityOpen = false" class="px-3 py-1.5 text-xs text-zinc-500">Cancel</button>
+                        <button type="button" @click="createCommunityOpen = false" class="px-3 py-2 text-xs text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-white/10 rounded-lg cursor-pointer">Cancel</button>
                         <button type="submit" class="btn-warm px-4 py-2 text-xs font-bold cursor-pointer">Create community</button>
                     </div>
                 </form>

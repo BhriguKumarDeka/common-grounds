@@ -40,11 +40,8 @@
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 animate-stagger-grid">
         {% for member in members %}
             <div class="profile-card-v2 flex flex-col justify-between gap-5">
-                <!-- Top Role + Contribution Count Row (Image 2 Reference) -->
+                <!-- Contribution count -->
                 <div class="flex items-center justify-between gap-2 text-xs">
-                    <span class="font-medium text-stone-700 dark:text-zinc-200 truncate">
-                        {% if member.is_moderator %}Community Moderator{% elif member.is_staff %}Civic Steward{% else %}Neighborhood Contributor{% endif %}
-                    </span>
                     <span class="text-stone-400 dark:text-zinc-500 tabular-nums shrink-0">
                         {{ member.stewarded_challenges.count|add:member.posts.count|add:member.problem_reports.count }}+ Contributions
                     </span>
@@ -52,7 +49,7 @@
 
                 <!-- Avatar + Name + Live Green Status Dot -->
                 <div class="flex items-center gap-3.5">
-                    <a href="{% url 'accounts:member_detail' user_id=member.id %}" class="w-12 h-12 rounded-full overflow-hidden bg-stone-200 dark:bg-zinc-800 flex items-center justify-center text-sm font-bold text-stone-900 dark:text-zinc-100 shrink-0 ring-2 ring-stone-200/80 dark:ring-white/10">
+                    <a href="{% url 'accounts:member_detail' user_id=member.id %}" class="w-12 h-12 rounded-full overflow-hidden bg-stone-200 dark:bg-zinc-800 flex items-center justify-center text-sm font-bold text-stone-900 dark:text-zinc-100 shrink-0">
                         {% if member.get_avatar_url %}
                             <img src="{{ member.get_avatar_url }}" alt="{{ member.get_public_name }}" class="w-full h-full object-cover" loading="lazy">
                         {% else %}
@@ -96,21 +93,9 @@
                 <div class="grid grid-cols-2 gap-2.5">
                     {% if user.is_authenticated and user.id != member.id %}
                         {% if member.id in following_ids %}
-                            <button type="button"
-                                    hx-post="{% url 'accounts:follow_toggle' user_id=member.id %}"
-                                    hx-swap="outerHTML"
-                                    class="profile-card-btn profile-card-btn--primary">
-                                <span class="hgi-inline w-4 h-4">{% hgi_stroke name="user-check-01" size="15" color="currentColor" stroke_width="1.8" %}</span>
-                                <span>Following</span>
-                            </button>
+                            {% include "accounts/partials/follow_btn.html" with member=member is_following=True variant="card" %}
                         {% else %}
-                            <button type="button"
-                                    hx-post="{% url 'accounts:follow_toggle' user_id=member.id %}"
-                                    hx-swap="outerHTML"
-                                    class="profile-card-btn profile-card-btn--primary">
-                                <span class="hgi-inline w-4 h-4">{% hgi_stroke name="add-circle" size="15" color="currentColor" stroke_width="1.8" %}</span>
-                                <span>Follow</span>
-                            </button>
+                            {% include "accounts/partials/follow_btn.html" with member=member is_following=False variant="card" %}
                         {% endif %}
                     {% else %}
                         <a href="{% url 'accounts:member_detail' user_id=member.id %}" class="profile-card-btn profile-card-btn--primary">

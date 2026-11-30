@@ -49,4 +49,15 @@ document.addEventListener('DOMContentLoaded', () => {
   installAvatarFallbacks();
   initAccountForms();
   initAnimations();
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return;
+    const tag = document.activeElement?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || document.activeElement?.isContentEditable) return;
+    const searchInput = document.getElementById('hub-search-input');
+    if (searchInput) {
+      event.preventDefault();
+      searchInput.focus();
+    }
+  });
 });

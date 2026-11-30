@@ -41,7 +41,7 @@
 
     <div class="post-actions">
         <div class="post-action-group">
-            {% include "challenges/partials/endorse_button.html" with challenge=item count=item.endorsements.count %}
+            {% include "challenges/partials/endorse_button.html" with challenge=item count=item.endorsements.all|length %}
 
             <button type="button" class="post-action" @click="showProgress = !showProgress" :aria-expanded="showProgress">
                 {% hgi_stroke name="chart-01" size="18" color="currentColor" stroke_width="1.8" %}
@@ -51,7 +51,7 @@
             <button type="button" class="post-action" @click="showDiscussion = !showDiscussion" :aria-expanded="showDiscussion">
                 {% hgi_stroke name="bubble-chat" size="18" color="currentColor" stroke_width="1.8" %}
                 <span>Discuss</span>
-                <span class="post-action-count">{{ item.discussions.count }}</span>
+                <span class="post-action-count">{{ item.discussions.all|length }}</span>
             </button>
 
             {% if item.has_map_pin and item.latitude and item.longitude %}
@@ -76,7 +76,7 @@
         {% for thread in item.discussions.all %}
             <a href="{% url 'collaboration:thread_detail' thread_id=thread.id %}" class="discussion-row">
                 <span class="discussion-title">{{ thread.title }}</span>
-                <span class="discussion-replies">{{ thread.comments.count }} replies</span>
+                <span class="discussion-replies">{{ thread.comments.all|length }} replies</span>
             </a>
         {% empty %}
             <p class="post-panel-note">No discussion yet. Start one to gather ideas around this post.</p>

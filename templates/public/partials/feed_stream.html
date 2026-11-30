@@ -25,3 +25,8 @@
         </div>
     {% endfor %}
 </div>
+{% if feed_page.has_other_pages %}<nav class="flex items-center justify-center gap-3 py-5" aria-label="Feed pages">
+    {% if feed_page.has_previous %}<a href="?locality={{ current_locality.id }}&stream={{ stream_type }}&category={{ selected_category|urlencode }}&pinned={% if pinned_only %}1{% else %}0{% endif %}&q={{ query|urlencode }}&page={{ feed_page.previous_page_number }}" hx-get="?locality={{ current_locality.id }}&stream={{ stream_type }}&category={{ selected_category|urlencode }}&pinned={% if pinned_only %}1{% else %}0{% endif %}&q={{ query|urlencode }}&page={{ feed_page.previous_page_number }}" hx-target="#feed-stream" hx-push-url="true" class="btn-cool px-4 py-2 text-sm">Previous</a>{% endif %}
+    <span class="text-sm text-zinc-500">Page {{ feed_page.number }} of {{ feed_page.paginator.num_pages }}</span>
+    {% if feed_page.has_next %}<a href="?locality={{ current_locality.id }}&stream={{ stream_type }}&category={{ selected_category|urlencode }}&pinned={% if pinned_only %}1{% else %}0{% endif %}&q={{ query|urlencode }}&page={{ feed_page.next_page_number }}" hx-get="?locality={{ current_locality.id }}&stream={{ stream_type }}&category={{ selected_category|urlencode }}&pinned={% if pinned_only %}1{% else %}0{% endif %}&q={{ query|urlencode }}&page={{ feed_page.next_page_number }}" hx-target="#feed-stream" hx-push-url="true" class="btn-cool px-4 py-2 text-sm">Next</a>{% endif %}
+</nav>{% endif %}

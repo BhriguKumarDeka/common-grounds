@@ -94,6 +94,10 @@ function initMarketingMotion() {
   carousel?.querySelector('[data-carousel-previous]')?.addEventListener('click', () => showSlide(-1));
   carousel?.querySelector('[data-carousel-next]')?.addEventListener('click', () => showSlide(1));
 
+  if (slides.length > 1 && !reduceMotion) {
+    window.setInterval(() => showSlide(1), 5200);
+  }
+
   if (reduceMotion) return;
 
   const heroElements = [
@@ -101,7 +105,7 @@ function initMarketingMotion() {
     marketingPage.querySelector('.marketing-intro'),
     marketingPage.querySelector('.marketing-hero-actions'),
     marketingPage.querySelector('.marketing-proof'),
-    marketingPage.querySelector('.marketing-photo-frame'),
+    marketingPage.querySelector('.marketing-illustration-stage'),
   ].filter(Boolean);
   heroElements.forEach((element, index) => {
     const fromY = index === 0 ? 24 : 14;

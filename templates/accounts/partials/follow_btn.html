@@ -1,4 +1,18 @@
 {% load hugeicons_stroke %}
+{% if variant == 'card' %}
+    <button type="button"
+            hx-post="{% url 'accounts:follow_toggle' user_id=member.id %}?variant=card"
+            hx-swap="outerHTML"
+            class="profile-card-btn {% if is_following %}profile-card-btn--secondary{% else %}profile-card-btn--primary{% endif %}">
+        {% if is_following %}
+            <span class="hgi-inline w-4 h-4">{% hgi_stroke name="user-check-01" size="15" color="currentColor" stroke_width="1.8" %}</span>
+            <span>Following</span>
+        {% else %}
+            <span class="hgi-inline w-4 h-4">{% hgi_stroke name="add-circle" size="15" color="currentColor" stroke_width="1.8" %}</span>
+            <span>Follow</span>
+        {% endif %}
+    </button>
+{% else %}
 <div id="follow-member-{{ member.id }}" class="flex items-center gap-2">
     <button type="button"
             hx-post="{% url 'accounts:follow_toggle' user_id=member.id %}"
@@ -15,3 +29,4 @@
         <span class="text-[10px] font-mono opacity-70 tabular-nums">({{ followers_count|default:member.follower_relations.count }})</span>
     </button>
 </div>
+{% endif %}

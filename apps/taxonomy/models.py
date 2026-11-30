@@ -6,6 +6,11 @@ class Category(models.Model):
     slug = models.SlugField(max_length=120, unique=True)
     description = models.TextField(blank=True)
     icon = models.CharField(max_length=50, blank=True, help_text="Lucide or Heroicon identifier")
+    cover_image_url = models.URLField(blank=True, max_length=1000, help_text="Hotlinked Unsplash background for this civic domain")
+    cover_photo_url = models.URLField(blank=True)
+    cover_photographer_name = models.CharField(max_length=120, blank=True)
+    cover_photographer_url = models.URLField(blank=True)
+    cover_updated_at = models.DateTimeField(null=True, blank=True)
     parent = models.ForeignKey(
         "self",
         on_delete=models.SET_NULL,

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Synthesize Challenge — Common Grounds{% endblock %}
+
+{% block content %}
+<div class="page-shell max-w-3xl py-6 space-y-5">
+    <a href="{% url 'challenges:explore' %}" class="text-xs font-semibold text-zinc-500 hover:underline">&larr; Back to challenges</a>
+    <section class="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#121215] p-6 space-y-4">
+        <div>
+            <h1 class="text-xl font-bold text-zinc-950 dark:text-zinc-50 font-display">Synthesize a Civic Challenge</h1>
+            <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Turn reviewed community observations into a structured brief with explicit scope and desired outcomes.</p>
+        </div>
+        {% if source_reports %}
+            <div class="rounded-xl bg-zinc-50 dark:bg-[#0e0e11] border border-zinc-200 dark:border-zinc-800 p-3.5 space-y-1.5 text-xs">
+                <p class="font-bold text-zinc-800 dark:text-zinc-200">Linking {{ source_reports|length }} accepted source report{{ source_reports|length|pluralize }}:</p>
+                {% for rep in source_reports %}
+                    <p class="text-zinc-600 dark:text-zinc-400">&bull; {{ rep.title }}</p>
+                {% endfor %}
+            </div>
+        {% endif %}
+        <form method="post" class="space-y-4 text-xs">
+            {% csrf_token %}
+            {% if report_ref %}<input type="hidden" name="report_ref" value="{{ report_ref }}">{% endif %}
+            {% if folder_id %}<input type="hidden" name="folder_id" value="{{ folder_id }}">{% endif %}
+            {% for field in form %}
+                <label class="block space-y-1">
+                    <span class="font-semibold text-zinc-700 dark:text-zinc-300">{{ field.label }}</span>
+                    {{ field }}
+                    {% for error in field.errors %}<span class="block text-rose-500">{{ error }}</span>{% endfor %}
+                </label>
+            {% endfor %}
+            {{ form.non_field_errors }}
+            <button type="submit" class="btn-warm px-5 py-2.5 text-xs font-bold cursor-pointer">Publish Challenge Brief</button>
+        </form>
+    </section>
+</div>
+{% endblock %}

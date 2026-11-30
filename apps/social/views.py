@@ -2,14 +2,27 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.db.models import Q, Count
+from django.core.paginator import Paginator
+from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
+from datetime import timedelta
 from django.views.decorators.http import require_POST
 from .models import Community, CommunityMembership, Post, PostComment
 from apps.accounts.models import Notification
 from apps.taxonomy.models import Category
 from apps.geography.models import Locality
 from apps.reports.models import ProblemReport
-from apps.reports.services import submit_report
+from apps.reports.services import sanitize_report_image, submit_report
 from apps.challenges.models import Challenge
+
+
+def _safe_redirect_back(request, fallback="public:feed"):
+    referer = request.META.get("HTTP_REFERER", "")
+    if referer and url_has_allowed_host_and_scheme(
+        referer, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        return redirect(referer)
+    return redirect(fallback)
 
 
 def communities_list_view(request):
@@ -22,6 +35,7 @@ def communities_list_view(request):
         Community.objects.filter(is_active=True)
         .select_related("category", "locality", "created_by")
         .annotate(num_members=Count("memberships", distinct=True), num_posts=Count("posts", distinct=True))
+        .order_by("name", "id")
     )
 
     if query:
@@ -30,6 +44,7 @@ def communities_list_view(request):
         communities = communities.filter(category__slug=category_slug)
     if locality_id:
         communities = communities.filter(locality_id=locality_id)
+    communities = Paginator(communities, 9).get_page(request.GET.get("page"))
 
     joined_ids = set()
     if request.user.is_authenticated:
@@ -51,17 +66,19 @@ def communities_list_view(request):
 
 def community_detail_view(request, slug):
     """Dedicated community hub with posts, active challenges, and members."""
-    community = get_object_or_404(
-        Community.objects.select_related("category", "locality", "created_by"),
-        slug=slug,
-        is_active=True,
-    )
+    community = get_object_or_404(Community.objects.select_related("category", "locality", "created_by"), slug=slug)
+    is_owner = request.user.is_authenticated and community.created_by_id == request.user.id
+    if not community.is_active and not (is_owner or getattr(request.user, "is_staff", False) or getattr(request.user, "is_moderator", False)):
+        from django.http import Http404
+        raise Http404
     posts = (
         community.posts.select_related("author", "category", "locality", "escalated_report")
         .prefetch_related("likes", "comments__author")
-        .order_by("-created_at")[:30]
+        .order_by("-created_at")
     )
-    memberships = community.memberships.select_related("user", "user__profile").prefetch_related("user__profile__skills")[:24]
+    posts = Paginator(posts, 10).get_page(request.GET.get("page"))
+    memberships = Paginator(community.memberships.select_related("user", "user__profile").prefetch_related("user__profile__skills"), 24).get_page(request.GET.get("members_page"))
+    can_delete = not community.posts.exists() and community.memberships.count() <= 1
 
     is_member = False
     if request.user.is_authenticated:
@@ -79,8 +96,33 @@ def community_detail_view(request, slug):
         "posts": posts,
         "memberships": memberships,
         "is_member": is_member,
+        "is_owner": is_owner,
+        "can_delete": can_delete,
         "related_challenges": related_challenges,
     })
+
+
+@login_required
+@require_POST
+def manage_community_view(request, slug):
+    community = get_object_or_404(Community, slug=slug)
+    if community.created_by_id != request.user.id and not request.user.is_staff:
+        from django.http import HttpResponseForbidden
+        return HttpResponseForbidden("Only the creator can manage this community.")
+    action = request.POST.get("action")
+    if action in {"close", "reopen"}:
+        community.is_active = action == "reopen"
+        community.save(update_fields=["is_active"])
+        messages.success(request, "Community closed." if action == "close" else "Community reopened.")
+    elif action == "delete":
+        has_content = community.posts.exists() or community.memberships.exclude(user=request.user).exists()
+        if has_content:
+            messages.error(request, "This community has posts or members. Close it instead so its civic history stays available.")
+        else:
+            community.delete()
+            messages.success(request, "Community deleted.")
+            return redirect("social:communities_list")
+    return redirect("social:community_detail", slug=community.slug)
 
 
 @login_required
@@ -124,11 +166,14 @@ def create_community_view(request):
             messages.error(request, "A community with this name already exists.")
             return redirect("social:communities_list")
 
+        category = Category.objects.filter(id=category_id, is_active=True).first() if category_id and str(category_id).isdecimal() else None
+        locality = Locality.objects.filter(id=locality_id, is_active=True).first() if locality_id and str(locality_id).isdecimal() else None
+
         community = Community.objects.create(
-            name=name,
-            description=description,
-            category_id=category_id,
-            locality_id=locality_id,
+            name=name[:140],
+            description=description[:600],
+            category=category,
+            locality=locality,
             created_by=request.user,
         )
         CommunityMembership.objects.create(
@@ -147,13 +192,13 @@ def create_community_view(request):
 def create_post_view(request):
     """Create a general community post (observation, knowledge, discussion, activity, etc.)."""
     content = request.POST.get("content", "").strip()
-    title = request.POST.get("title", "").strip()
+    title = request.POST.get("title", "").strip()[:200]
     post_type = request.POST.get("post_type", Post.PostType.OBSERVATION)
     category_id = request.POST.get("category_id") or None
     locality_id = request.POST.get("locality_id") or None
     community_id = request.POST.get("community_id") or None
-    lat = request.POST.get("latitude")
-    lng = request.POST.get("longitude")
+    lat_raw = request.POST.get("latitude", "").strip()
+    lng_raw = request.POST.get("longitude", "").strip()
     image_file = request.FILES.get("image")
 
     if post_type not in dict(Post.PostType.choices):
@@ -161,20 +206,81 @@ def create_post_view(request):
 
     if not content:
         messages.error(request, "Post content cannot be empty.")
-        return redirect(request.META.get("HTTP_REFERER", "public:feed"))
+        return _safe_redirect_back(request)
+
+    if len(content) > 2500:
+        messages.error(request, "Post content must be 2,500 characters or fewer.")
+        return _safe_redirect_back(request)
+
+    category = None
+    if category_id:
+        if not str(category_id).isdecimal():
+            messages.error(request, "Invalid category selected.")
+            return _safe_redirect_back(request)
+        category = Category.objects.filter(id=category_id, is_active=True).first()
+        if not category:
+            messages.error(request, "Selected category is unavailable.")
+            return _safe_redirect_back(request)
+
+    locality = None
+    if locality_id:
+        if not str(locality_id).isdecimal():
+            messages.error(request, "Invalid locality selected.")
+            return _safe_redirect_back(request)
+        locality = Locality.objects.filter(id=locality_id, is_active=True).first()
+        if not locality:
+            messages.error(request, "Selected locality is unavailable.")
+            return _safe_redirect_back(request)
+
+    community = None
+    if community_id:
+        if not str(community_id).isdecimal():
+            messages.error(request, "Invalid community selected.")
+            return _safe_redirect_back(request)
+        community = Community.objects.filter(id=community_id, is_active=True).first()
+        if not community:
+            messages.error(request, "That community is closed or unavailable, so it cannot accept new posts.")
+            return _safe_redirect_back(request)
+
+    latitude = None
+    longitude = None
+    if lat_raw or lng_raw:
+        if not (lat_raw and lng_raw):
+            messages.error(request, "Provide both map coordinates or leave the map pin unset.")
+            return _safe_redirect_back(request)
+        try:
+            latitude = float(lat_raw)
+            longitude = float(lng_raw)
+        except ValueError:
+            messages.error(request, "Map pin coordinates are invalid.")
+            return _safe_redirect_back(request)
+        if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+            messages.error(request, "Map pin coordinates are outside the valid range.")
+            return _safe_redirect_back(request)
+
+    sanitized_image = None
+    if image_file:
+        if image_file.size > 5 * 1024 * 1024:
+            messages.error(request, "Choose an image smaller than 5 MB.")
+            return _safe_redirect_back(request)
+        try:
+            sanitized_image = sanitize_report_image(image_file)
+        except ValueError as error:
+            messages.error(request, str(error))
+            return _safe_redirect_back(request)
 
     post = Post.objects.create(
         author=request.user,
         post_type=post_type,
         title=title,
         content=content,
-        image=image_file,
-        category_id=category_id,
-        locality_id=locality_id,
-        community_id=community_id,
-        latitude=float(lat) if lat else None,
-        longitude=float(lng) if lng else None,
-        has_map_pin=bool(lat and lng),
+        image=sanitized_image,
+        category=category,
+        locality=locality,
+        community=community,
+        latitude=latitude,
+        longitude=longitude,
+        has_map_pin=latitude is not None and longitude is not None,
     )
 
     if request.headers.get("HX-Request") and not request.headers.get("HX-Boosted"):
@@ -184,7 +290,26 @@ def create_post_view(request):
         })
 
     messages.success(request, "Post shared with the community.")
-    return redirect(request.META.get("HTTP_REFERER", "public:feed"))
+    return _safe_redirect_back(request)
+
+
+@login_required
+@require_POST
+def delete_own_post_view(request, ref):
+    post = get_object_or_404(Post, public_reference=ref, author=request.user)
+    if post.created_at < timezone.now() - timedelta(hours=24):
+        messages.error(request, "Posts can only be deleted during the first 24 hours.")
+    elif post.escalated_report_id:
+        messages.error(request, "This post is linked to a formal report and can no longer be deleted.")
+    else:
+        community = post.community
+        if post.image:
+            post.image.delete(save=False)
+        post.delete()
+        messages.success(request, "Your post was deleted.")
+        if community:
+            return redirect("social:community_detail", slug=community.slug)
+    return redirect("public:feed")
 
 
 @login_required

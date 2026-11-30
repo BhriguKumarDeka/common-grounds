@@ -15,8 +15,11 @@
                 Share one clear observation. Add detail only where it helps.
             </p>
 
-            <div class="report-progress" role="progressbar" aria-label="Report form progress" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="step * 25" :aria-valuetext="`${step * 25}% complete`">
-                <span :style="`width: ${step * 25}%`" aria-hidden="true"></span>
+            <div class="report-progress" role="progressbar" aria-label="Report form progress" aria-valuemin="0" aria-valuemax="4" :aria-valuenow="step" :aria-valuetext="`${step} of 4 sections`">
+                <span :class="step >= 1 ? 'is-filled' : ''" aria-hidden="true"></span>
+                <span :class="step >= 2 ? 'is-filled' : ''" aria-hidden="true"></span>
+                <span :class="step >= 3 ? 'is-filled' : ''" aria-hidden="true"></span>
+                <span :class="step >= 4 ? 'is-filled' : ''" aria-hidden="true"></span>
             </div>
         </div>
 

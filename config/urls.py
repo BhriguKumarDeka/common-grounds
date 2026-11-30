@@ -15,5 +15,9 @@ urlpatterns = [
     path("collaboration/", include("apps.collaboration.urls")),
     path("moderation/", include("apps.moderation.urls")),
     path("social/", include("apps.social.urls")),
-    re_path(r"^media/(?P<path>.*)$", serve, {"document_root": settings.MEDIA_ROOT}),
 ]
+
+if settings.DEBUG or getattr(settings, "SERVE_MEDIA_LOCALLY", False):
+    urlpatterns.append(
+        re_path(r"^media/(?P<path>.*)$", serve, {"document_root": settings.MEDIA_ROOT})
+    )

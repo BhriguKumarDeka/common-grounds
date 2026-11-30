@@ -19,8 +19,10 @@
             {% csrf_token %}
             <select name="status" onchange="this.form.requestSubmit()" class="text-[11px] font-medium text-zinc-700 dark:text-zinc-300 bg-zinc-50 dark:bg-[#0e0e11] border border-zinc-200 dark:border-zinc-700 rounded px-2 py-1 outline-none">
                 <option value="open" {% if task.status == 'open' %}selected{% endif %}>Open</option>
+                <option value="assigned" {% if task.status == 'assigned' %}selected{% endif %}>Assigned</option>
                 <option value="in_progress" {% if task.status == 'in_progress' %}selected{% endif %}>In Progress</option>
                 <option value="in_review" {% if task.status == 'in_review' %}selected{% endif %}>In Review</option>
+                <option value="blocked" {% if task.status == 'blocked' %}selected{% endif %}>Blocked</option>
                 <option value="completed" {% if task.status == 'completed' %}selected{% endif %}>Completed</option>
             </select>
         </form>

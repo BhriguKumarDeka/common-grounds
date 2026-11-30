@@ -67,11 +67,14 @@ class Command(BaseCommand):
         moderator, _ = User.objects.get_or_create(
             email="moderator@commongrounds.local",
             defaults={
-                "display_name": "Amina Khan (Moderator)",
+                "display_name": "Amina Khan",
                 "is_moderator": True,
                 "is_staff": True,
             }
         )
+        if moderator.display_name != "Amina Khan":
+            moderator.display_name = "Amina Khan"
+            moderator.save(update_fields=["display_name"])
         moderator.set_password("pass1234")
         moderator.save()
 
@@ -476,7 +479,7 @@ class Command(BaseCommand):
             challenge=challenge,
             title="Comparing LiFePO4 vs Lead-Acid for solar bollard batteries under Delhi summer heat",
             defaults={
-                "description": "With summer temperatures regularly exceeding 44°C in South Delhi, sealed lead-acid batteries degrade within 14 months. Should we mandate LiFePO4 for the pilot spec?",
+                "description": "With summer temperatures regularly exceeding 44Â°C in South Delhi, sealed lead-acid batteries degrade within 14 months. Should we mandate LiFePO4 for the pilot spec?",
                 "created_by": resident,
             }
         )
@@ -484,7 +487,7 @@ class Command(BaseCommand):
         c1, _ = Comment.objects.get_or_create(
             thread=thread1,
             author=resident,
-            content="LiFePO4 chemistry easily withstands up to 55°C operating ambient without thermal runaway. Even though the upfront unit cost is ~25% higher, the cycle life is 2000+ compared to 400 for lead-acid.",
+            content="LiFePO4 chemistry easily withstands up to 55Â°C operating ambient without thermal runaway. Even though the upfront unit cost is ~25% higher, the cycle life is 2000+ compared to 400 for lead-acid.",
         )
         c1.upvotes.add(steward, moderator)
 

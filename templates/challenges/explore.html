@@ -6,9 +6,14 @@
 <div class="page-shell py-6 space-y-6">
     
     <!-- Header -->
-    <div class="space-y-1.5">
-        <h1 class="text-2xl sm:text-3xl font-extrabold text-zinc-950 dark:text-zinc-50">Explore Community Challenges</h1>
-        <p class="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">Discover local problems, read evidence briefs, and find places to contribute your skills or join a team.</p>
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="space-y-1.5">
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-zinc-950 dark:text-zinc-50">Explore Community Challenges</h1>
+            <p class="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">Discover local problems, read evidence briefs, and find places to contribute your skills or join a team.</p>
+        </div>
+        {% if user.is_authenticated and user.is_moderator or user.is_authenticated and user.is_staff %}
+            <a href="{% url 'challenges:create' %}" class="btn-warm px-4 py-2 text-xs font-bold shrink-0 w-fit">+ Synthesize Challenge</a>
+        {% endif %}
     </div>
 
     <!-- Search & Filter Bar (HTMX live) -->

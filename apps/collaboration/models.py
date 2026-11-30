@@ -264,6 +264,7 @@ class DiscussionThread(models.Model):
         on_delete=models.CASCADE
     )
     created_at = models.DateTimeField(auto_now_add=True)
+    is_closed = models.BooleanField(default=False, db_index=True)
 
     class Meta:
         ordering = ["-created_at"]

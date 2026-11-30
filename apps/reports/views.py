@@ -31,8 +31,10 @@ def private_report_file_view(request, name):
         request.user.is_staff or request.user.is_moderator
     )
     is_owner = request.user.is_authenticated and report.submitted_by_id == request.user.id
-    is_public = report.status in PUBLIC_REPORT_STATUSES and (
-        evidence is None or evidence.visibility == ReportEvidence.Visibility.PUBLIC
+    is_public = (
+        report.status in PUBLIC_REPORT_STATUSES
+        and evidence is not None
+        and evidence.visibility == ReportEvidence.Visibility.PUBLIC
     )
     if not (is_public or is_owner or is_reviewer):
         raise Http404
@@ -105,6 +107,7 @@ def report_tracking_view(request, ref):
 
     latest_case = report.moderation_cases.order_by("-opened_at").first()
     review_actions = latest_case.actions.select_related("moderator").order_by("created_at") if latest_case else []
+    work_updates = latest_case.work_updates.select_related("author").prefetch_related("responses") if latest_case and report.status in PUBLIC_REPORT_STATUSES else []
 
     if report.submitted_by == request.user and request.method == "POST" and "submitter_response" in request.POST:
         response_text = request.POST.get("submitter_response", "").strip()
@@ -126,6 +129,8 @@ def report_tracking_view(request, ref):
         "appeals": report.appeals.select_related("reviewed_by").all(),
         "has_pending_appeal": report.appeals.filter(status=ReportAppeal.Status.PENDING).exists(),
         "review_actions": review_actions,
+        "work_updates": work_updates,
+        "latest_case": latest_case,
     })
 
 
@@ -219,5 +224,8 @@ def quick_create_report(request):
             messages.success(request, "Your observation is saved privately while the community team reviews it.")
             return redirect("reports:report_tracking", ref=report.public_reference)
 
-        messages.error(request, "The report could not be saved. Check the required fields and map pin, then try again.")
+        for field, errors in form.errors.items():
+            label = "Form" if field == "__all__" else field.replace("_", " ").capitalize()
+            for error in errors:
+                messages.error(request, f"{label}: {error}")
     return redirect("public:feed")

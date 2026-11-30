@@ -7,9 +7,9 @@
 <div class="w-full max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6">
 
     <!-- Profile Hero Header -->
-    <div class="frost-surface-layer rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+    <div class="border-b border-zinc-200 dark:border-zinc-800 p-2 pb-6 sm:p-4 sm:pb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
         <div class="flex items-center gap-4 min-w-0">
-            <span class="w-16 h-16 sm:w-20 sm:h-20 rounded-full overflow-hidden ring-4 ring-[#009FFD]/25 bg-[#E0F2FE] text-[#0369A1] dark:bg-[#0C4A6E] dark:text-[#E0F2FE] font-bold flex items-center justify-center text-xl shrink-0 shadow-sm">
+            <span class="w-16 h-16 sm:w-20 sm:h-20 rounded-full overflow-hidden bg-[#E0F2FE] text-[#0369A1] dark:bg-[#0C4A6E] dark:text-[#E0F2FE] font-bold flex items-center justify-center text-xl shrink-0">
                 {% if user.get_avatar_url %}
                     <img src="{{ user.get_avatar_url }}" alt="{{ user.get_public_name }}" class="w-full h-full object-cover">
                 {% else %}
@@ -17,12 +17,7 @@
                 {% endif %}
             </span>
             <div class="min-w-0 space-y-1">
-                <div class="flex items-center gap-2 flex-wrap">
-                    <h1 class="text-xl sm:text-2xl font-bold text-zinc-950 dark:text-zinc-50 truncate">{{ user.get_public_name }}</h1>
-                    <span class="highlight-yellow px-2.5 py-0.5 rounded-full text-[11px] font-bold">
-                        {% if user.is_moderator %}Moderator{% elif user.is_staff %}Civic Lead{% else %}Participant{% endif %}
-                    </span>
-                </div>
+                <h1 class="text-xl sm:text-2xl font-bold text-zinc-950 dark:text-zinc-50 truncate">{{ user.get_public_name }}</h1>
                 <p class="text-xs text-zinc-500 dark:text-zinc-400">
                     {% if profile.locality %}{{ profile.locality.name }}{% else %}No locality selected{% endif %} &middot; {{ user.email }}
                 </p>

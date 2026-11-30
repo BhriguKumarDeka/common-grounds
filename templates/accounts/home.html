@@ -9,7 +9,7 @@
     <!-- Welcome Hero Banner -->
     <div class="frost-surface-layer rounded-3xl p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
         <div class="flex items-center gap-4 min-w-0">
-            <span class="w-14 h-14 sm:w-16 sm:h-16 rounded-full overflow-hidden ring-4 ring-[#009FFD]/25 bg-[#E0F2FE] text-[#0369A1] dark:bg-[#0C4A6E] dark:text-[#E0F2FE] font-bold flex items-center justify-center text-lg shrink-0">
+            <span class="w-14 h-14 sm:w-16 sm:h-16 rounded-full overflow-hidden bg-[#E0F2FE] text-[#0369A1] dark:bg-[#0C4A6E] dark:text-[#E0F2FE] font-bold flex items-center justify-center text-lg shrink-0">
                 {% if user.get_avatar_url %}
                     <img src="{{ user.get_avatar_url }}" alt="{{ user.get_public_name }}" class="w-full h-full object-cover">
                 {% else %}
@@ -21,7 +21,6 @@
                     <h1 class="text-2xl sm:text-3xl font-extrabold text-zinc-950 dark:text-zinc-50 truncate">
                         Hey, {{ user.get_public_name }}!
                     </h1>
-                    <span class="highlight-yellow px-2.5 py-0.5 rounded-full text-[11px] font-bold">Active neighbour</span>
                 </div>
                 <p class="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-1">
                     Your tasks, working teams, and local initiatives in one place.
@@ -32,6 +31,7 @@
             <a href="{% url 'public:feed' %}" class="px-4 py-2 rounded-full text-xs font-bold border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 transition-colors">
                 Community feed
             </a>
+            <a href="{% url 'reports:my_reports' %}" class="px-4 py-2 rounded-full text-xs font-bold border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 transition-colors">My reports</a>
             <a href="{% url 'reports:report_wizard' %}" class="btn-warm inline-flex items-center gap-2 px-4 py-2 text-xs font-bold">
                 + Report issue
             </a>

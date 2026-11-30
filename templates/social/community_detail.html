@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load hugeicons_stroke %}
+{% load hugeicons_stroke static ui_tags %}
 
 {% block title %}{{ community.name }} — Common Grounds{% endblock %}
 
@@ -15,10 +15,10 @@
     </div>
 
     <!-- Community Header -->
-    <div class="frost-surface-layer rounded-2xl p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div class="community-cover-hero rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 {% if community.category and community.category.cover_image_url %}has-community-cover{% endif %}" {% if community.category and community.category.cover_image_url %}style="--community-cover:url('{{ community.category.cover_image_url }}')"{% endif %}>
         <div class="space-y-2 max-w-2xl">
-            <div class="flex items-center gap-2 text-[11px] font-mono text-zinc-500 dark:text-zinc-400">
-                {% if community.category %}<span>{{ community.category.name }}</span>{% endif %}
+            <div class="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300">
+                {% if community.category %}<span class="inline-flex items-center gap-1.5">{% include "public/partials/domain_illustration.html" with domain_slug=community.category.slug %}{{ community.category.name }}</span>{% endif %}
                 {% if community.category and community.locality %}<span>&middot;</span>{% endif %}
                 {% if community.locality %}<span>{{ community.locality.full_hierarchy_path }}</span>{% endif %}
             </div>
@@ -34,25 +34,28 @@
                         <span class="avatar-stack-item">{{ m.user.get_public_name|slice:":1"|upper }}</span>
                     {% endfor %}
                 </div>
-                <span class="text-xs font-mono text-zinc-500 dark:text-zinc-400 tabular-nums">
+                <span class="text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
                     {{ community.member_count }} active member{{ community.member_count|pluralize }}
                 </span>
             </div>
+            {% if community.category.cover_photo_url %}<p class="community-image-credit">Photo by <a href="{{ community.category.cover_photographer_url }}" target="_blank" rel="noopener noreferrer">{{ community.category.cover_photographer_name }}</a> on <a href="https://unsplash.com/?utm_source=common_grounds&amp;utm_medium=referral" target="_blank" rel="noopener noreferrer">Unsplash</a></p>{% endif %}
+            {% if is_owner %}<div class="flex flex-wrap gap-2 pt-2"><form method="post" action="{% url 'social:manage_community' slug=community.slug %}">{% csrf_token %}<button name="action" value="{% if community.is_active %}close{% else %}reopen{% endif %}" class="btn-cool px-3 py-2 text-xs cursor-pointer">{% if community.is_active %}Close community{% else %}Reopen community{% endif %}</button></form>{% if can_delete %}<form method="post" action="{% url 'social:manage_community' slug=community.slug %}" onsubmit="return confirm('Delete this empty community?')">{% csrf_token %}<button name="action" value="delete" class="px-3 py-2 rounded-full text-xs text-red-700 bg-red-50 hover:bg-red-100 cursor-pointer">Delete empty community</button></form>{% endif %}</div>{% endif %}
         </div>
 
         <div class="shrink-0">
-            {% if user.is_authenticated %}
-                {% include "social/partials/community_join_btn.html" with community=community is_member=is_member %}
-            {% else %}
-                <a href="{% url 'accounts:login' %}?next={{ request.path }}" class="px-4 py-2 rounded-lg text-xs font-semibold bg-zinc-900 text-white dark:bg-white dark:text-zinc-950">Sign in to Join</a>
+            {% if user.is_authenticated and community.is_active %}
+                {% if community.is_active %}{% include "social/partials/community_join_btn.html" with community=community is_member=is_member %}{% endif %}
+            {% elif not user.is_authenticated and community.is_active %}
+                <a href="{% url 'accounts:login' %}?next={{ request.path }}" class="px-4 py-2 rounded-lg text-xs font-semibold bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 cursor-pointer">Sign in to Join</a>
             {% endif %}
+            {% if not community.is_active %}<div class="frost-surface-layer rounded-xl p-4 text-sm text-zinc-600 dark:text-zinc-300">This community is closed. Its posts and members remain available to its creator.</div>{% endif %}
         </div>
     </div>
 
     <!-- 2-Column Content: Community Posts + Members & Challenges -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div class="lg:col-span-8 space-y-4">
-            {% if user.is_authenticated %}
+            {% if user.is_authenticated and community.is_active %}
                 <form action="{% url 'social:create_post' %}" method="POST" enctype="multipart/form-data" class="frost-surface-layer rounded-xl p-4 space-y-3">
                     {% csrf_token %}
                     <input type="hidden" name="community_id" value="{{ community.id }}">
@@ -85,11 +88,12 @@
                     No posts in this community yet. Share the first observation or knowledge note above.
                 </div>
             {% endfor %}
+            {% if posts.has_other_pages %}<nav class="flex items-center justify-center gap-3 py-4" aria-label="Community post pages">{% if posts.has_previous %}<a href="?page={{ posts.previous_page_number }}" class="btn-cool rounded-full px-4 py-2 text-sm">Previous</a>{% endif %}<span class="text-sm text-zinc-500">{{ posts.number }} / {{ posts.paginator.num_pages }}</span>{% if posts.has_next %}<a href="?page={{ posts.next_page_number }}" class="btn-cool rounded-full px-4 py-2 text-sm">More posts</a>{% endif %}</nav>{% endif %}
         </div>
 
         <aside class="lg:col-span-4 space-y-4">
             <div class="frost-surface-layer rounded-xl p-4 space-y-3">
-                <h3 class="text-xs font-mono font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Members & Expertise</h3>
+                    <h3 class="text-sm font-semibold text-zinc-600 dark:text-zinc-400">Members &amp; expertise</h3>
                 <div class="space-y-2.5">
                     {% for m in memberships %}
                         <a href="{% url 'accounts:member_detail' user_id=m.user.id %}" class="flex items-center justify-between gap-2 p-2 rounded-lg hover:bg-black/[0.03] dark:hover:bg-white/[0.04] transition-colors">
@@ -111,11 +115,11 @@
 
             {% if related_challenges %}
                 <div class="frost-surface-layer rounded-xl p-4 space-y-3">
-                    <h3 class="text-xs font-mono font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Active Challenges</h3>
+                    <h3 class="text-sm font-semibold text-zinc-600 dark:text-zinc-400">Active challenges</h3>
                     <div class="space-y-2">
                         {% for c in related_challenges %}
                             <a href="{% url 'challenges:challenge_detail' slug=c.slug %}" class="nested-preview-card block">
-                                <span class="text-[10px] font-mono text-zinc-400 block">{{ c.get_stage_display }}</span>
+                                <span class="text-[11px] text-zinc-500 dark:text-zinc-400 block">{{ c.get_stage_display }}</span>
                                 <span class="text-xs font-bold text-zinc-900 dark:text-zinc-100 block mt-0.5">{{ c.title }}</span>
                             </a>
                         {% endfor %}

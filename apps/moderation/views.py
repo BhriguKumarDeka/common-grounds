@@ -3,8 +3,10 @@ from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib import messages
 from django.db import transaction
 from django.db.models import Count, Q
+from django.core.paginator import Paginator
 from django.utils import timezone
-from .models import ModerationCase, ModerationAction, AuditEvent, ReportAppeal
+from django.views.decorators.http import require_POST
+from .models import ModerationCase, ModerationAction, AuditEvent, ReportAppeal, ModerationWorkUpdate, ModerationWorkResponse
 from apps.reports.models import (
     ProblemReport,
     ReportFolder,
@@ -37,6 +39,7 @@ def queue_view(request):
         cases = cases.filter(report__locality_id=locality_id)
     if query:
         cases = cases.filter(Q(report__title__icontains=query) | Q(report__description__icontains=query))
+    cases = Paginator(cases.order_by("-priority", "opened_at"), 12).get_page(request.GET.get("page"))
     counts = {
         "open": ModerationCase.objects.filter(status=ModerationCase.Status.OPEN).count(),
         "under_review": ModerationCase.objects.filter(status=ModerationCase.Status.UNDER_REVIEW).count(),
@@ -80,7 +83,11 @@ def duplicate_review_view(request, report_ref):
                 suggestions = find_similar_reports(report, candidate_reports)
                 candidate_by_ref = {str(item.public_reference): item for item in candidate_reports}
                 matches = [
-                    {**suggestion, "report": candidate_by_ref[suggestion["reference"]]}
+                    {
+                        **suggestion,
+                        "confidence_percent": round(suggestion["confidence"] * 100),
+                        "report": candidate_by_ref[suggestion["reference"]],
+                    }
                     for suggestion in suggestions
                     if suggestion["reference"] in candidate_by_ref
                 ]
@@ -243,48 +250,49 @@ def case_review_view(request, case_id):
 
         before_state = report.status
 
-        if action_type == "accept":
-            report.status = ProblemReport.Status.ACCEPTED
-            case.status = ModerationCase.Status.RESOLVED
-            case.closed_at = timezone.now()
-            messages.success(request, f"Report #{report.public_reference} accepted for challenge consideration.")
+        with transaction.atomic():
+            if action_type == "accept":
+                report.status = ProblemReport.Status.ACCEPTED
+                case.status = ModerationCase.Status.RESOLVED
+                case.closed_at = timezone.now()
+                messages.success(request, f"Report #{report.public_reference} accepted for challenge consideration.")
 
-        elif action_type == "request_info":
-            report.status = ProblemReport.Status.NEEDS_INFO
-            report.clarification_notes = reason
-            case.status = ModerationCase.Status.UNDER_REVIEW
-            messages.info(request, "Clarification requested from submitter.")
+            elif action_type == "request_info":
+                report.status = ProblemReport.Status.NEEDS_INFO
+                report.clarification_notes = reason
+                case.status = ModerationCase.Status.UNDER_REVIEW
+                messages.info(request, "Clarification requested from submitter.")
 
-        elif action_type == "decline":
-            report.status = ProblemReport.Status.DECLINED
-            report.decline_reason = reason
-            case.status = ModerationCase.Status.RESOLVED
-            case.closed_at = timezone.now()
-            messages.warning(request, f"Report declined: {reason}")
+            elif action_type == "decline":
+                report.status = ProblemReport.Status.DECLINED
+                report.decline_reason = reason
+                case.status = ModerationCase.Status.RESOLVED
+                case.closed_at = timezone.now()
+                messages.warning(request, f"Report declined: {reason}")
 
-        report.reviewed_at = timezone.now()
-        report.save()
-        case.assigned_moderator = request.user
-        case.save()
+            report.reviewed_at = timezone.now()
+            report.save()
+            case.assigned_moderator = request.user
+            case.save()
 
-        # Record immutable audit action
-        ModerationAction.objects.create(
-            case=case,
-            moderator=request.user,
-            action=action_type,
-            reason=reason,
-            internal_notes=internal_notes,
-            before_state=before_state,
-            after_state=report.status,
-        )
+            # Record immutable audit action
+            ModerationAction.objects.create(
+                case=case,
+                moderator=request.user,
+                action=action_type,
+                reason=reason,
+                internal_notes=internal_notes,
+                before_state=before_state,
+                after_state=report.status,
+            )
 
-        AuditEvent.objects.create(
-            actor=request.user,
-            action=f"moderation.{action_type}",
-            target_type="ProblemReport",
-            target_id=str(report.public_reference),
-            details={"case_id": case.id, "reason": reason}
-        )
+            AuditEvent.objects.create(
+                actor=request.user,
+                action=f"moderation.{action_type}",
+                target_type="ProblemReport",
+                target_id=str(report.public_reference),
+                details={"case_id": case.id, "reason": reason}
+            )
 
         return redirect("moderation:queue")
 
@@ -294,3 +302,42 @@ def case_review_view(request, case_id):
         "evidence_items": evidence_items,
         "actions": actions,
     })
+
+
+@user_passes_test(is_moderator)
+@require_POST
+def publish_work_update(request, case_id):
+    case = get_object_or_404(ModerationCase.objects.select_related("report"), id=case_id)
+    summary = request.POST.get("summary", "").strip()
+    details = request.POST.get("details", "").strip()
+    evidence_url = request.POST.get("evidence_url", "").strip()
+    if len(summary) < 5 or len(details) < 20:
+        messages.error(request, "Add a short summary and at least 20 characters describing the work and evidence.")
+        return redirect("moderation:case_review", case_id=case.id)
+    update = ModerationWorkUpdate.objects.create(case=case, author=request.user, summary=summary, details=details, evidence_url=evidence_url)
+    AuditEvent.objects.create(actor=request.user, action="moderation.work_update_published", target_type="ModerationWorkUpdate", target_id=str(update.id), details={"case_id": case.id})
+    messages.success(request, "Work update published to the public report timeline.")
+    return redirect("reports:report_tracking", ref=case.report.public_reference)
+
+
+@user_passes_test(lambda user: user.is_authenticated)
+@require_POST
+def respond_to_work_update(request, update_id):
+    update = get_object_or_404(ModerationWorkUpdate.objects.select_related("case__report", "author"), id=update_id)
+    report = update.case.report
+    if report.status not in {ProblemReport.Status.ACCEPTED, ProblemReport.Status.LINKED}:
+        messages.error(request, "Community responses are available after the report is public.")
+    elif request.user == update.author or request.user.is_staff or request.user.is_moderator:
+        messages.error(request, "Only community members who are not moderators can respond to this update.")
+    else:
+        value = request.POST.get("response")
+        if value not in dict(ModerationWorkResponse.Response.choices):
+            messages.error(request, "Choose confirm or raise a concern.")
+        else:
+            ModerationWorkResponse.objects.update_or_create(
+                update=update, user=request.user,
+                defaults={"response": value, "note": request.POST.get("note", "").strip()[:500]},
+            )
+            AuditEvent.objects.create(actor=request.user, action="moderation.work_update_community_response", target_type="ModerationWorkUpdate", target_id=str(update.id), details={"response": value})
+            messages.success(request, "Your response was added to the public work record.")
+    return redirect("reports:report_tracking", ref=report.public_reference)

@@ -25,15 +25,22 @@ services:
     restart: unless-stopped
     environment:
       - DEBUG=False
-      - DEMO_MODE=True
-      - SECRET_KEY=docker-prod-secret-key-commons-2026-production
-      - ALLOWED_HOSTS=localhost,127.0.0.1,0.0.0.0
+      - DEMO_MODE=${DEMO_MODE:-False}
+      - SECRET_KEY=${SECRET_KEY:-docker-local-secret-change-in-production}
+      - ALLOWED_HOSTS=${ALLOWED_HOSTS:-localhost,127.0.0.1,0.0.0.0}
       - DATABASE_URL=postgres://commons_user:commons_password@db:5432/common_grounds_db
       - DJANGO_VITE_DEV_MODE=False
+      - SECURE_SSL_REDIRECT=${SECURE_SSL_REDIRECT:-False}
+      - SESSION_COOKIE_SECURE=${SESSION_COOKIE_SECURE:-False}
+      - CSRF_COOKIE_SECURE=${CSRF_COOKIE_SECURE:-False}
+      - SERVE_MEDIA_LOCALLY=${SERVE_MEDIA_LOCALLY:-True}
+      - CARTO_API_KEY=${CARTO_API_KEY:-}
+      - UNSPLASH_ACCESS_KEY=${UNSPLASH_ACCESS_KEY:-}
     ports:
       - "8000:8000"
     volumes:
       - media_data:/app/media
+      - private_media_data:/app/private_media
     depends_on:
       db:
         condition: service_healthy
@@ -41,3 +48,4 @@ services:
 volumes:
   postgres_data:
   media_data:
+  private_media_data:

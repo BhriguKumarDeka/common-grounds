@@ -11,9 +11,10 @@
     <!-- Left Hero Panel -->
     <div class="auth-visual-panel lg:col-span-6 relative p-8 sm:p-12 lg:p-16 flex flex-col justify-between text-white overflow-hidden">
         <div class="flex items-center gap-3 relative z-10">
-            <img src="{% static 'images/commongroundslogo.png' %}" alt="Common Grounds" class="w-10 h-10 rounded-xl object-cover shadow-md ring-2 ring-white/30">
+            <img src="{% static 'images/commongroundslogo.png' %}" alt="Common Grounds" class="w-10 h-10 rounded-xl object-cover shadow-md">
             <span class="text-lg font-bold tracking-tight">Common Grounds</span>
         </div>
+        <img class="auth-illustration" src="{% static 'illustrations/woman-laying-bricks.svg' %}" alt="" aria-hidden="true">
 
         <div class="my-12 lg:my-0 space-y-5 relative z-10 max-w-md">
             <span class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/18 backdrop-blur-md border border-white/25 text-xs font-bold">
@@ -47,6 +48,7 @@
     <!-- Right Form Panel -->
     <div class="auth-form-panel lg:col-span-6 p-8 sm:p-12 lg:p-16 flex flex-col justify-center">
         <div class="w-full max-w-md mx-auto space-y-6">
+                <a href="{% url 'public:landing' %}" class="auth-back-link">← Back to Common Grounds</a>
                 <div class="text-center space-y-1.5">
                     <h2 class="text-2xl font-bold text-zinc-950 dark:text-zinc-50">Join Us</h2>
                     <p class="text-xs text-zinc-500 dark:text-zinc-400">Collaborate with your local community on meaningful solutions</p>

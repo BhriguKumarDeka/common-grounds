@@ -39,7 +39,7 @@
             <form hx-post="{% url 'collaboration:post_comment' thread_id=thread.id %}"
                   hx-target="#replies-for-comment-{{ comment.id }}"
                   hx-swap="beforeend"
-                  @htmx:after-request="showReplyBox = false; $el.reset()"
+                  @htmx:after-request="if ($event.detail.successful && !$event.detail.xhr.responseText.includes('data-comment-error')) { showReplyBox = false; $el.reset(); }"
                   class="space-y-2">
                 {% csrf_token %}
                 <input type="hidden" name="parent_id" value="{{ comment.id }}">

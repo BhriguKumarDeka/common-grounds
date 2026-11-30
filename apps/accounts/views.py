@@ -5,6 +5,8 @@ from django.contrib import messages
 from django.conf import settings
 from django.db import transaction
 from django.db.models import Count, Q
+from django.core.paginator import Paginator
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 from .forms import CustomUserCreationForm, EmailLoginForm, ProfileForm
 from .models import User, Skill, UserFollow, Notification
@@ -43,8 +45,12 @@ def login_view(request):
         if form.is_valid():
             auth_login(request, form.user)
             messages.success(request, f"Welcome back, {form.user.get_public_name()}!")
-            next_url = request.GET.get("next", "accounts:home")
-            return redirect(next_url)
+            next_url = request.POST.get("next") or request.GET.get("next") or ""
+            if next_url and url_has_allowed_host_and_scheme(
+                next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+            ):
+                return redirect(next_url)
+            return redirect("accounts:home")
     else:
         form = EmailLoginForm()
 
@@ -62,6 +68,7 @@ def login_view(request):
         "demo_role_accounts": demo_role_accounts,
     })
 
+@require_POST
 def logout_view(request):
     auth_logout(request)
     messages.info(request, "You have been signed out.")
@@ -117,25 +124,32 @@ def member_detail_view(request, user_id):
         raise Http404
     stewarded_challenges = Challenge.objects.filter(steward=member, is_public=True).exclude(
         stage__in=[Challenge.Stage.DRAFT, Challenge.Stage.UNDER_REVIEW]
-    ).select_related("category", "locality").annotate(team_count=Count("teams", distinct=True))
+    ).select_related("category", "locality").annotate(team_count=Count("teams", distinct=True)).order_by("-created_at")
     teams = Team.objects.filter(
         memberships__user=member,
         memberships__status=TeamMembership.Status.ACCEPTED,
         status__in=[Team.Status.FORMING, Team.Status.ACTIVE],
-    ).select_related("challenge", "challenge__locality").distinct()
+    ).select_related("challenge", "challenge__locality").distinct().order_by("-created_at")
     
     from apps.social.models import Post, CommunityMembership
     posts_qs = Post.objects.filter(author=member).select_related("category", "locality", "community").order_by("-created_at")
     member_posts_count = posts_qs.count()
-    member_posts = posts_qs[:9]
+    member_posts = Paginator(posts_qs, 6).get_page(request.GET.get("posts_page"))
     member_reports = ProblemReport.objects.filter(submitted_by=member, status__in=PUBLIC_REPORT_STATUSES).select_related("category", "locality")
     if is_self or is_moderator:
         member_reports = ProblemReport.objects.filter(submitted_by=member).exclude(status=ProblemReport.Status.DRAFT)
     member_reports = member_reports.select_related("category", "locality")
     member_reports_count = member_reports.count()
-    member_reports = member_reports[:6]
+    member_reports = Paginator(member_reports, 6).get_page(request.GET.get("reports_page"))
     stewarded_challenges_count = stewarded_challenges.count()
     teams_count = teams.count()
+    if is_self:
+        from apps.moderation.models import ModerationCase
+        moderation_queue_count = ModerationCase.objects.filter(status__in=(ModerationCase.Status.OPEN, ModerationCase.Status.ESCALATED)).count() if (member.is_staff or member.is_moderator) else 0
+    else:
+        moderation_queue_count = 0
+    stewarded_challenges = Paginator(stewarded_challenges, 6).get_page(request.GET.get("challenges_page"))
+    teams = Paginator(teams, 6).get_page(request.GET.get("teams_page"))
     communities = CommunityMembership.objects.filter(user=member).select_related("community")
 
     followers_count = member.follower_relations.count()
@@ -160,24 +174,38 @@ def member_detail_view(request, user_id):
         "member_reports_count": member_reports_count,
         "stewarded_challenges_count": stewarded_challenges_count,
         "teams_count": teams_count,
+        "active_profile_tab": request.GET.get("tab") if request.GET.get("tab") in {"posts", "reports", "challenges", "teams"} else "posts",
+        "moderation_queue_count": moderation_queue_count,
         "contribution_count": member_posts_count + member_reports_count + stewarded_challenges_count,
     }
     return render(request, "accounts/member_detail.html", context)
 
+@login_required
 def member_connect_view(request, user_id):
     """Member Connection / Collaboration Request Action"""
-    member = get_object_or_404(User, id=user_id)
+    member = get_object_or_404(User.objects.select_related("profile"), id=user_id)
+    is_moderator = request.user.is_staff or request.user.is_moderator
+    if not member.profile.public_profile_visibility and member != request.user and not is_moderator:
+        from django.http import Http404
+        raise Http404
+    if member == request.user:
+        messages.info(request, "You cannot send a collaboration request to yourself.")
+        return redirect("accounts:member_detail", user_id=user_id)
     if request.method == "POST":
-        if not request.user.is_authenticated:
-            messages.warning(request, "Please sign in to connect with community members.")
-            return redirect(f"/accounts/login/?next=/accounts/members/{user_id}/")
-
         note = request.POST.get("note", "").strip()
-        intent = request.POST.get("intent", "collaboration")
+        if not note:
+            messages.error(request, "Include a short note explaining what you would like to work on.")
+            return redirect("accounts:member_detail", user_id=user_id)
+        intent_labels = {
+            "collaboration": "collaboration",
+            "team_inquiry": "team inquiry",
+            "local_lead": "local coordination",
+        }
+        intent = intent_labels.get(request.POST.get("intent", "collaboration"), "collaboration")
         Notification.notify(
             recipient=member,
             actor=request.user,
-            verb=f"sent a {intent} request" + (f": \"{note[:80]}\"" if note else ""),
+            verb=f"sent a {intent} request: \"{note[:80]}\"",
             category=Notification.Category.SOCIAL,
             target_url=f"/accounts/members/{request.user.id}/",
         )
@@ -212,6 +240,7 @@ def follow_toggle_htmx(request, user_id):
         "member": target_user,
         "is_following": is_following,
         "followers_count": target_user.follower_relations.count(),
+        "variant": request.GET.get("variant") or request.POST.get("variant") or "",
     })
 
 @login_required

@@ -20,39 +20,46 @@
         {% csrf_token %}
 
         {% if form.errors %}
-            <div class="p-4 bg-zinc-50 dark:bg-[#0e0e11] border border-zinc-300 dark:border-zinc-700 rounded-lg text-xs text-zinc-900 dark:text-zinc-100">
-                Please check the required fields.
+            <div class="p-4 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 rounded-lg text-xs text-rose-800 dark:text-rose-200 space-y-1">
+                <p class="font-bold">Please check the required fields:</p>
+                {{ form.non_field_errors }}
             </div>
         {% endif %}
 
         <div>
             <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Proposal Title</label>
             {{ form.title }}
+            {% if form.title.errors %}<p class="text-xs text-rose-500 mt-1">{{ form.title.errors.0 }}</p>{% endif %}
         </div>
 
         <div>
             <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Proposed Approach & Methodology</label>
             {{ form.approach }}
+            {% if form.approach.errors %}<p class="text-xs text-rose-500 mt-1">{{ form.approach.errors.0 }}</p>{% endif %}
         </div>
 
         <div>
             <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Expected Benefits & Beneficiaries</label>
             {{ form.expected_benefits }}
+            {% if form.expected_benefits.errors %}<p class="text-xs text-rose-500 mt-1">{{ form.expected_benefits.errors.0 }}</p>{% endif %}
         </div>
 
         <div>
             <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Requirements & Dependencies (Skills, Materials, Permissions)</label>
             {{ form.requirements }}
+            {% if form.requirements.errors %}<p class="text-xs text-rose-500 mt-1">{{ form.requirements.errors.0 }}</p>{% endif %}
         </div>
 
         <div>
             <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Risks, Assumptions & Constraints</label>
             {{ form.risks }}
+            {% if form.risks.errors %}<p class="text-xs text-rose-500 mt-1">{{ form.risks.errors.0 }}</p>{% endif %}
         </div>
 
         <div>
             <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">How Should Success Be Evaluated?</label>
             {{ form.success_measure }}
+            {% if form.success_measure.errors %}<p class="text-xs text-rose-500 mt-1">{{ form.success_measure.errors.0 }}</p>{% endif %}
         </div>
 
         <button type="submit" class="btn-warm w-full py-3 text-xs font-bold cursor-pointer">

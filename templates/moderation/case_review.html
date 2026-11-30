@@ -86,7 +86,10 @@
         <div>
             <div class="bg-white dark:bg-[#121215] rounded-xl border border-zinc-200 dark:border-zinc-800 p-6 space-y-4 shadow-xs sticky top-20">
                 <h3 class="text-base font-bold text-zinc-950 dark:text-zinc-50 font-display">Moderator Decision</h3>
-                <a href="{% url 'moderation:duplicate_review' report_ref=report.public_reference %}" class="block rounded-xl bg-[#10222c] px-4 py-3 text-sm font-bold text-[#72cdf8] hover:bg-[#153545]">Find related reports <span class="mt-1 block text-xs font-normal text-zinc-400">Optional Groq suggestions and moderator folders</span></a>
+                <a href="{% url 'moderation:duplicate_review' report_ref=report.public_reference %}" class="block rounded-xl border border-sky-200 dark:border-sky-900/60 bg-sky-50 dark:bg-[#10222c] px-4 py-3 text-sm font-bold text-sky-800 dark:text-[#72cdf8] hover:bg-sky-100 dark:hover:bg-[#153545]">Find related reports <span class="mt-1 block text-xs font-normal text-sky-700 dark:text-zinc-400">Optional Groq suggestions and moderator folders</span></a>
+                {% if report.status == 'accepted' or report.status == 'linked' %}
+                    <a href="{% url 'challenges:create' %}?report={{ report.public_reference }}" class="btn-cool block text-center px-4 py-2.5 text-xs font-bold">Synthesize Challenge from Report</a>
+                {% endif %}
                 
                 <form method="post" class="space-y-4 text-xs">
                     {% csrf_token %}
@@ -118,6 +121,19 @@
         </div>
 
     </div>
+
+    {% if report.status == 'accepted' or report.status == 'linked' %}
+        <section class="frost-surface-layer rounded-2xl p-5 sm:p-6 space-y-3">
+            <h2 class="text-lg font-bold text-zinc-900 dark:text-zinc-100">Publish a work update</h2>
+            <p class="text-sm text-zinc-600 dark:text-zinc-400">Record what was done and link public evidence. Neighbours can then confirm or raise a concern on the report timeline.</p>
+            <form method="post" action="{% url 'moderation:publish_work_update' case_id=case.id %}" class="space-y-3">{% csrf_token %}
+                <input name="summary" maxlength="180" required placeholder="Short update, e.g. Site inspection completed" class="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900">
+                <textarea name="details" rows="3" minlength="20" maxlength="3000" required placeholder="Describe the work completed and what the evidence demonstrates." class="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"></textarea>
+                <input name="evidence_url" type="url" placeholder="Public evidence link (optional)" class="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900">
+                <button class="btn-warm cursor-pointer rounded-full px-4 py-2 text-sm font-bold" type="submit">Publish to report timeline</button>
+            </form>
+        </section>
+    {% endif %}
 
 </div>
 {% endblock %}

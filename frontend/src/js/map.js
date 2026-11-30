@@ -9,13 +9,13 @@ L.Icon.Default.mergeOptions({
   shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
 });
 
-// CARTO's keyed raster endpoint. Keep the public key in Django settings so the
-// same configuration is used by maps across the site.
+// CARTO's browser key is public by design; restrict it to this site's domains.
 export const CARTO_API_KEY = (typeof window !== 'undefined' && window.CARTO_API_KEY) || '';
 const TILES = {
   voyager: 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
-  fallback: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+  osm: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+  cartoAttribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+  osmAttribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
 };
 
 function isDarkMode() {
@@ -23,42 +23,82 @@ function isDarkMode() {
 }
 
 function getTileLayer() {
-  const hasCartoKey = Boolean(CARTO_API_KEY);
-  const url = hasCartoKey
-    ? `${TILES.voyager}?key=${encodeURIComponent(CARTO_API_KEY)}`
-    : TILES.fallback;
-  const attribution = hasCartoKey
-    ? TILES.attribution
-    : '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
-  return L.tileLayer(url, {
+  if (CARTO_API_KEY) {
+    return L.tileLayer(`${TILES.voyager}?key=${encodeURIComponent(CARTO_API_KEY)}`, {
+      maxZoom: 20,
+      attribution: TILES.cartoAttribution,
+    });
+  }
+  return L.tileLayer(TILES.osm, {
     maxZoom: 19,
-    subdomains: hasCartoKey ? '' : 'abc',
-    attribution,
+    attribution: TILES.osmAttribution,
   });
 }
 
-function createCustomIcon(type = 'challenge') {
-  const isDark = isDarkMode();
-  // Clean monochrome markers
-  const bg = type === 'challenge' 
-    ? (isDark ? '#ffffff' : '#09090b') 
-    : '#71717a';
-  const dotColor = type === 'challenge' 
-    ? (isDark ? '#09090b' : '#ffffff') 
-    : '#ffffff';
-  const border = isDark ? '2px solid rgba(0,0,0,0.8)' : '2px solid rgba(255,255,255,0.9)';
+function sanitizePopupUrl(rawUrl) {
+  if (typeof rawUrl !== 'string' || !rawUrl.startsWith('/')) {
+    return '#';
+  }
+  return rawUrl.startsWith('//') ? '#' : rawUrl;
+}
 
-  const html = `
-    <div style="background: ${bg}; width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(0,0,0,0.3); border: ${border};">
-      <div style="width: 7px; height: 7px; border-radius: 50%; background: ${dotColor};"></div>
-    </div>
-  `;
+function buildMarkerPopup(item) {
+  const isDark = isDarkMode();
+  const titleColor = isDark ? '#f4f4f5' : '#09090b';
+  const tagColor = isDark ? '#a1a1aa' : '#71717a';
+
+  const wrapper = document.createElement('div');
+  wrapper.className = 'p-3 text-xs space-y-1.5';
+  wrapper.style.cssText = "min-width: 180px; max-width: 240px; font-family: 'Quicksand', sans-serif;";
+
+  const header = document.createElement('div');
+  header.style.cssText = 'display: flex; align-items: center; justify-content: space-between; gap: 4px;';
+
+  const typeBadge = document.createElement('span');
+  typeBadge.style.cssText = `font-size: 10px; font-weight: 700; color: ${tagColor};`;
+  typeBadge.textContent = item.type === 'challenge' ? 'Challenge' : 'Report';
+
+  const catBadge = document.createElement('span');
+  catBadge.style.cssText = 'font-size: 10px; opacity: 0.6;';
+  catBadge.textContent = item.category || '';
+
+  header.append(typeBadge, catBadge);
+
+  const heading = document.createElement('h4');
+  heading.style.cssText = `font-weight: 700; font-size: 12px; line-height: 1.3; margin: 0; color: ${titleColor};`;
+  heading.textContent = item.title || '';
+
+  const desc = document.createElement('p');
+  desc.style.cssText = 'font-size: 11px; opacity: 0.75; margin: 2px 0 6px 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;';
+  desc.textContent = item.description || '';
+
+  const link = document.createElement('a');
+  link.href = sanitizePopupUrl(item.url);
+  link.style.cssText = `display: inline-block; font-size: 11px; font-weight: 600; color: ${titleColor}; text-decoration: underline;`;
+  link.textContent = 'View details \u2192';
+
+  wrapper.append(header, heading, desc, link);
+  return wrapper;
+}
+
+function showMapUnavailable(el) {
+  el.replaceChildren();
+  const message = document.createElement('p');
+  message.className = 'map-provider-message';
+  message.setAttribute('role', 'status');
+  message.textContent = 'Map preview is unavailable. Add CARTO_API_KEY to the local environment and restart the web service.';
+  el.append(message);
+}
+
+function createCustomIcon(type = 'challenge') {
+  const fill = type === 'challenge' ? '#0798e8' : '#f2c94c';
+  const html = `<span class="civic-map-pin" style="--map-pin-color:${fill}"><svg viewBox="0 0 24 30" aria-hidden="true"><path d="M12 29S1.5 17.2 1.5 11.8a10.5 10.5 0 1 1 21 0C22.5 17.2 12 29 12 29Z"/><circle cx="12" cy="11.5" r="3.5"/></svg></span>`;
   return L.divIcon({
-    className: 'custom-map-marker',
-    html: html,
-    iconSize: [26, 26],
-    iconAnchor: [13, 13],
-    popupAnchor: [0, -13],
+    className: 'civic-map-pin-icon',
+    html,
+    iconSize: [30, 38],
+    iconAnchor: [15, 35],
+    popupAnchor: [0, -34],
   });
 }
 
@@ -74,6 +114,11 @@ export function initNeighborhoodRadar(container, items = []) {
   if (el._leaflet_map) {
     el._leaflet_map.remove();
   }
+  const tileLayer = getTileLayer();
+  if (!tileLayer) {
+    showMapUnavailable(el);
+    return null;
+  }
 
   const defaultCenter = items.length > 0 && items[0].lat && items[0].lng
     ? [items[0].lat, items[0].lng]
@@ -86,7 +131,7 @@ export function initNeighborhoodRadar(container, items = []) {
 
   L.control.zoom({ position: 'bottomright' }).addTo(map);
 
-  getTileLayer().addTo(map);
+  tileLayer.addTo(map);
 
   const bounds = L.latLngBounds();
 
@@ -99,25 +144,7 @@ export function initNeighborhoodRadar(container, items = []) {
     const icon = createCustomIcon(item.type);
     const marker = L.marker(latLng, { icon }).addTo(map);
 
-    const isDark = isDarkMode();
-    const titleColor = isDark ? '#f4f4f5' : '#09090b';
-    const tagColor = isDark ? '#a1a1aa' : '#71717a';
-
-    const popupHtml = `
-      <div class="p-3 text-xs space-y-1.5" style="min-width: 180px; max-width: 240px; font-family: 'Quicksand', sans-serif;">
-        <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px;">
-          <span style="font-size: 10px; font-weight: 700; color: ${tagColor};">
-            ${item.type === 'challenge' ? 'Challenge' : 'Report'}
-          </span>
-          <span style="font-size: 10px; opacity: 0.6;">${item.category || ''}</span>
-        </div>
-        <h4 style="font-weight: 700; font-size: 12px; line-height: 1.3; margin: 0; color: ${titleColor};">${item.title}</h4>
-        <p style="font-size: 11px; opacity: 0.75; margin: 2px 0 6px 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">${item.description || ''}</p>
-        <a href="${item.url}" style="display: inline-block; font-size: 11px; font-weight: 600; color: ${titleColor}; text-decoration: underline;">View details &rarr;</a>
-      </div>
-    `;
-
-    marker.bindPopup(popupHtml, {
+    marker.bindPopup(buildMarkerPopup(item), {
       className: 'fog-map-popup',
       closeButton: false,
     });
@@ -143,6 +170,11 @@ export function initLocationPicker(containerId, latInputId, lngInputId, initialL
   if (el._leaflet_map) {
     el._leaflet_map.remove();
   }
+  const tileLayer = getTileLayer();
+  if (!tileLayer) {
+    showMapUnavailable(el);
+    return null;
+  }
 
   const startCenter = (initialLat && initialLng) 
     ? [parseFloat(initialLat), parseFloat(initialLng)]
@@ -152,7 +184,7 @@ export function initLocationPicker(containerId, latInputId, lngInputId, initialL
     zoomControl: true,
   }).setView(startCenter, 15);
 
-  let currentTileLayer = getTileLayer().addTo(map);
+  tileLayer.addTo(map);
 
   let pinMarker = null;
 
@@ -198,6 +230,11 @@ export function initMiniMap(container, lat, lng) {
   if (el._leaflet_map) {
     el._leaflet_map.remove();
   }
+  const tileLayer = getTileLayer();
+  if (!tileLayer) {
+    showMapUnavailable(el);
+    return null;
+  }
 
   const latLng = [parseFloat(lat), parseFloat(lng)];
   const map = L.map(el, {
@@ -209,7 +246,7 @@ export function initMiniMap(container, lat, lng) {
     scrollWheelZoom: false,
   }).setView(latLng, 15);
 
-  getTileLayer().addTo(map);
+  tileLayer.addTo(map);
   L.marker(latLng, { icon: createCustomIcon('challenge') }).addTo(map);
 
   el._leaflet_map = map;
