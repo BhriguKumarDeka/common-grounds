@@ -54,15 +54,22 @@ def login_view(request):
     else:
         form = EmailLoginForm()
 
+    demo_presets = [
+        ("Resident", "resident@commongrounds.local"),
+        ("Community steward", "steward@commongrounds.local"),
+        ("Student volunteer", "student@commongrounds.local"),
+        ("Moderator", "moderator@commongrounds.local"),
+        ("Appeal reviewer", "reviewer@commongrounds.local"),
+    ]
     demo_role_accounts = []
-    if settings.DEMO_MODE:
-        demo_role_accounts = [
-            ("Resident", "resident@commongrounds.local"),
-            ("Community steward", "steward@commongrounds.local"),
-            ("Student volunteer", "student@commongrounds.local"),
-            ("Moderator", "moderator@commongrounds.local"),
-            ("Appeal reviewer", "reviewer@commongrounds.local"),
-        ]
+    if settings.DEMO_MODE or getattr(settings, "ALLOW_LOCAL_INSECURE_SECRET", False):
+        demo_role_accounts = demo_presets
+    else:
+        existing_demo_emails = set(
+            User.objects.filter(email__in=[email for _, email in demo_presets]).values_list("email", flat=True)
+        )
+        if existing_demo_emails:
+            demo_role_accounts = [(role, email) for role, email in demo_presets if email in existing_demo_emails]
     return render(request, "accounts/login.html", {
         "form": form,
         "demo_role_accounts": demo_role_accounts,

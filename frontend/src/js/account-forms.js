@@ -42,8 +42,12 @@ export function installAvatarFallbacks() {
   document.addEventListener('error', (event) => showFallback(event.target), true);
 }
 
+let demoLoginDelegated = false;
+
 export function initAccountForms() {
   document.querySelectorAll('[data-avatar-picker]').forEach((form) => {
+    if (form.dataset.avatarPickerBound === 'true') return;
+    form.dataset.avatarPickerBound = 'true';
     const preview = form.querySelector('[data-avatar-preview]');
     const style = form.querySelector('[name="avatar_style"]');
     const upload = form.querySelector('[name="profile_image"]');
@@ -86,19 +90,37 @@ export function initAccountForms() {
     }, { once: true });
   });
 
-  document.querySelectorAll('[data-demo-login]').forEach((button) => {
-    button.addEventListener('click', () => {
-      const form = button.closest('.auth-form-panel')?.querySelector('form');
+  if (!demoLoginDelegated) {
+    demoLoginDelegated = true;
+    document.addEventListener('click', (event) => {
+      const button = event.target instanceof Element ? event.target.closest('[data-demo-login]') : null;
+      if (!button) return;
+      const panel = button.closest('.auth-form-panel') || document;
+      const form = panel.querySelector('form');
       if (!form) return;
       const email = form.querySelector('[name="email"]');
       const password = form.querySelector('[name="password"]');
-      if (email) email.value = button.dataset.email || '';
-      if (password) password.value = button.dataset.password || '';
-      email?.focus();
+      if (email) {
+        email.value = button.dataset.email || '';
+        email.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      if (password) {
+        password.value = button.dataset.password || '';
+        password.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      panel.querySelectorAll('[data-demo-login]').forEach((item) => item.classList.remove('is-active'));
+      button.classList.add('is-active');
+      const status = panel.querySelector('[data-demo-status]');
+      if (status) {
+        status.textContent = `Filled ${button.textContent.trim()} credentials — click Continue to sign in.`;
+      }
+      form.querySelector('button[type="submit"]')?.focus();
     });
-  });
+  }
 
   document.querySelectorAll('[data-avatar-preview]').forEach((preview) => {
+    if (preview.dataset.previewBound === 'true') return;
+    preview.dataset.previewBound = 'true';
     preview.addEventListener('load', () => gsap.fromTo(preview, { scale: 0.94, autoAlpha: 0.75 }, { scale: 1, autoAlpha: 1, duration: 0.22, ease: 'power2.out' }));
   });
 }

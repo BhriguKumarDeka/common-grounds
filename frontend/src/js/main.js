@@ -50,6 +50,11 @@ document.addEventListener('DOMContentLoaded', () => {
   initAccountForms();
   initAnimations();
 
+  document.body?.addEventListener('htmx:afterSettle', () => {
+    installAvatarFallbacks();
+    initAccountForms();
+  });
+
   document.addEventListener('keydown', (event) => {
     if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return;
     const tag = document.activeElement?.tagName;

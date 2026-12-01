@@ -7,6 +7,7 @@ DJANGO_VITE["default"]["dev_mode"] = False
 DJANGO_VITE["default"]["static_url_prefix"] = "dist"
 
 ALLOW_LOCAL_INSECURE_SECRET = env.bool("LOCAL_PROD_DEMO", default=False)
+DEMO_MODE = env.bool("DEMO_MODE", default=ALLOW_LOCAL_INSECURE_SECRET)
 if SECRET_KEY.startswith("django-insecure-") and not ALLOW_LOCAL_INSECURE_SECRET:
     raise ImproperlyConfigured(
         "Set a unique SECRET_KEY environment variable when running config.settings.production."

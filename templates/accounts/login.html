@@ -86,13 +86,17 @@
                 <p class="text-center text-[11px] text-zinc-500 dark:text-zinc-400">Your account determines your access. Moderator accounts are assigned by the Common Grounds team.</p>
 
                 {% if demo_role_accounts %}
-                    <section class="auth-demo-roles" aria-label="Development demo accounts">
-                        <div><strong>Try a demo account</strong><span>Local demo only; clicking fills the form. Password: <code>pass1234</code></span></div>
+                    <section class="auth-demo-roles" aria-label="Quick demo sign in">
+                        <div>
+                            <strong>Quick fill a demo account</strong>
+                            <span>Click any role to auto-populate email &amp; password (<code>pass1234</code>)</span>
+                        </div>
                         <div class="auth-demo-role-list">
                             {% for role, email in demo_role_accounts %}
                                 <button type="button" data-demo-login data-email="{{ email }}" data-password="pass1234">{{ role }}</button>
                             {% endfor %}
                         </div>
+                        <p class="auth-demo-status" data-demo-status aria-live="polite"></p>
                     </section>
                 {% endif %}
 

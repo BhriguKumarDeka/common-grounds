@@ -1849,8 +1849,8 @@ html.dark .marketing-page {
 /* Section 1: How it works (independent of any outer card container, directly on page background) */
 .marketing-how {
   width: min(100% - 3rem, 1320px);
-  margin: 0 auto;
-  padding: clamp(3.5rem, 6vw, 5.5rem) 0;
+  margin: clamp(3rem, 6vw, 5rem) auto;
+  padding: clamp(3rem, 5vw, 4.5rem) 0;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -1924,8 +1924,8 @@ html.dark .marketing-page {
 /* Section 2: Accountability (Yellow background with crisp high-contrast white cards) */
 .marketing-accountability {
   width: min(100% - 3rem, 1320px);
-  margin: 0 auto 4.5rem;
-  padding: clamp(2rem, 4.5vw, 3.75rem);
+  margin: clamp(2rem, 4vw, 3.5rem) auto clamp(4.5rem, 8vw, 7rem);
+  padding: clamp(2.5rem, 5vw, 4.25rem);
   border: 1px solid rgb(16 17 20 / .08);
   border-radius: 1.75rem;
   background: var(--marketing-yellow);
@@ -2014,7 +2014,7 @@ html.dark .marketing-page {
   grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr);
   align-items: center;
   gap: clamp(3rem, 7vw, 6.5rem);
-  padding-block: 1.5rem clamp(5rem, 8vw, 7.5rem);
+  padding-block: clamp(3.5rem, 6vw, 5.5rem) clamp(4.5rem, 8vw, 7.5rem);
 }
 .marketing-moves-photo {
   position: relative;
@@ -2073,16 +2073,120 @@ html.dark .marketing-page {
 .marketing-counts strong { color: var(--marketing-blue-dark); font-size: 1.75rem; font-weight: 800; letter-spacing: -.06em; }
 .marketing-counts span { color: var(--marketing-muted); font-size: .72rem; font-weight: 700; }
 
+/* Section 4: Testimonials infinite auto carousel */
+.marketing-testimonials {
+  padding-block: clamp(3.5rem, 6vw, 5.5rem) clamp(4.5rem, 8vw, 7rem);
+}
+.marketing-testimonials .marketing-section-heading {
+  width: min(100% - 3rem, 1320px);
+  margin: 0 auto clamp(2.25rem, 4vw, 3.25rem);
+}
+.marketing-testimonial-viewport {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  padding-block: .75rem 1.25rem;
+}
+.marketing-testimonial-track {
+  display: flex;
+  width: max-content;
+  animation: marketing-marquee 42s linear infinite;
+  will-change: transform;
+}
+.marketing-testimonial-viewport:hover .marketing-testimonial-track,
+.marketing-testimonial-viewport:focus-within .marketing-testimonial-track {
+  animation-play-state: paused;
+}
+.marketing-testimonial-group {
+  display: flex;
+  flex-shrink: 0;
+  gap: 1.25rem;
+  padding-right: 1.25rem;
+}
+.marketing-testimonial-card {
+  position: relative;
+  display: flex;
+  width: clamp(290px, 28vw, 390px);
+  min-height: 220px;
+  flex: 0 0 auto;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 2rem;
+  border: 1px solid rgb(16 17 20 / .09);
+  border-radius: 1.35rem;
+  color: #101114;
+  box-shadow: 0 16px 36px -22px rgb(16 17 20 / .24);
+  transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+}
+
+.marketing-testimonial-card:hover {
+  transform: translateY(-4px);
+  border-color: rgb(0 108 230 / .2);
+  box-shadow: 0 20px 42px -20px rgb(16 17 20 / .28);
+}
+.marketing-testimonial-quote {
+  margin: 0;
+  color: #1e293b;
+  font-size: .96rem;
+  font-weight: 500;
+  line-height: 1.65;
+}
+.marketing-testimonial-author {
+  display: flex;
+  align-items: center;
+  gap: .85rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgb(16 17 20 / .07);
+}
+.marketing-testimonial-avatar {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  place-items: center;
+  border-radius: 50%;
+  font-size: .85rem;
+  font-weight: 800;
+  line-height: 1;
+  color: #101114;
+}
+.marketing-testimonial-avatar.is-yellow { background: var(--marketing-yellow); }
+.marketing-testimonial-avatar.is-blue { background: #e0f2fe; color: #006CE6; }
+.marketing-testimonial-avatar.is-peach { background: #fed7aa; color: #7c2d12; }
+.marketing-testimonial-avatar.is-mint { background: #dcfce7; color: #166534; }
+.marketing-testimonial-author > div > strong {
+  display: block;
+  color: #101114;
+  font-size: .88rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.marketing-testimonial-author > div > span {
+  display: block;
+  color: #64748b;
+  font-size: .76rem;
+  font-weight: 600;
+}
+.marketing-testimonial-viewport:focus-visible {
+  outline: 3px solid var(--marketing-blue);
+  outline-offset: 4px;
+}
+@keyframes marketing-marquee {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-50%, 0, 0); }
+}
+
 /* Final CTA band */
 .marketing-final {
   position: relative;
   display: flex;
-  min-height: 290px;
+  min-height: 270px;
   align-items: center;
   justify-content: space-between;
   gap: 2rem;
-  margin-bottom: 4rem;
-  padding: clamp(2rem, 5vw, 4.5rem);
+  margin-block: clamp(2.5rem, 5vw, 4rem) clamp(4.5rem, 7vw, 6.5rem);
+  padding: clamp(2.25rem, 5vw, 4.5rem);
   overflow: hidden;
   border-radius: 1.75rem;
   background: #101114;
@@ -2090,25 +2194,7 @@ html.dark .marketing-page {
 }
 .marketing-final h2 { color: #ffffff; }
 .marketing-final h2 em { color: var(--marketing-yellow); font-style: normal; }
-.marketing-final-mark {
-  position: absolute;
-  top: -50px;
-  right: 26%;
-  color: rgb(255 213 68 / .14);
-  font-size: 14rem;
-  line-height: 1;
-}
-.marketing-final-scribble {
-  position: absolute;
-  right: 6%;
-  bottom: 24px;
-  color: #d3d7dc;
-  font-family: Georgia, serif;
-  font-size: 1.1rem;
-  font-style: italic;
-  transform: rotate(-6deg);
-}
-.marketing-final .marketing-button { position: relative; z-index: 1; flex: 0 0 auto; margin-right: 3%; }
+.marketing-final .marketing-button { position: relative; z-index: 1; flex: 0 0 auto; }
 
 /* Footer */
 .marketing-footer {
@@ -2183,12 +2269,13 @@ html.dark .marketing-page {
     padding: 1.5rem;
   }
 
-  .marketing-moves { grid-template-columns: 1fr; gap: 2.5rem; padding-bottom: 4rem; }
+  .marketing-moves { grid-template-columns: 1fr; gap: 2.5rem; padding-bottom: 3rem; }
   .marketing-moves-photo { height: 300px; margin-inline: .5rem; }
-  .marketing-final { min-height: 0; flex-direction: column; align-items: flex-start; margin-bottom: 2rem; padding: 2rem 1.5rem 4rem; }
-  .marketing-final-mark { top: -25px; right: -10px; font-size: 9rem; }
+  .marketing-testimonials { padding-block: 2.5rem 3.5rem; }
+  .marketing-testimonials .marketing-section-heading { width: calc(100% - 2rem); margin-bottom: 1.75rem; }
+  .marketing-testimonial-card { width: 290px; min-height: 0; padding: 1.5rem; }
+  .marketing-final { min-height: 0; flex-direction: column; align-items: flex-start; margin-block: 2rem 3rem; padding: 2rem 1.5rem; }
   .marketing-final .marketing-button { margin: 0; }
-  .marketing-final-scribble { right: 1.2rem; bottom: 16px; font-size: .95rem; }
   .marketing-footer { min-height: 0; flex-wrap: wrap; padding-block: 1.5rem; }
   .marketing-footer > p { order: 3; width: 100%; }
   .marketing-footer nav { gap: .8rem; }
@@ -2201,6 +2288,18 @@ html.dark .marketing-page {
   .marketing-page *::after {
     scroll-behavior: auto !important;
     transition-duration: .01ms !important;
+  }
+  .marketing-testimonial-viewport {
+    overflow-x: auto;
+    padding-inline: 1.5rem;
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
+  .marketing-testimonial-track {
+    animation: none;
+  }
+  .marketing-testimonial-group[data-marquee-clone="true"] {
+    display: none;
   }
 }
 
@@ -2263,8 +2362,10 @@ html.dark .marketing-page {
 .auth-demo-roles strong { color: #f5f2e9; font-size: .75rem; }
 .auth-demo-roles span { color: #a4a5aa; font-size: .65rem; }
 .auth-demo-role-list { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
-.auth-demo-role-list button { padding: .45rem .7rem; border: 1px solid rgb(0 148 252 / .35); border-radius: 999px; background: rgb(0 148 252 / .12); color: #8ed4ff; font-size: .68rem; font-weight: 800; }
-.auth-demo-role-list button:hover { background: var(--marketing-blue); color: #ffffff; }
+.auth-demo-role-list button { padding: .45rem .75rem; border: 1px solid rgb(0 148 252 / .35); border-radius: 999px; background: rgb(0 148 252 / .12); color: #8ed4ff; font-size: .68rem; font-weight: 800; cursor: pointer; transition: background .15s ease, color .15s ease, border-color .15s ease; }
+.auth-demo-role-list button:hover,
+.auth-demo-role-list button.is-active { border-color: var(--marketing-blue); background: var(--marketing-blue); color: #ffffff; }
+.auth-demo-status { margin: .65rem 0 0; min-height: 1rem; color: var(--marketing-yellow) !important; font-size: .68rem; font-weight: 700; }
 .profile-avatar-editor { border-color: var(--marketing-line); background: rgb(255 255 255 / .025); }
 .profile-avatar-editor > [data-avatar-preview] { margin-top: .25rem; }
 
