@@ -1,24 +1,60 @@
 {% extends "base.html" %}
+{% load ui_tags %}
 
-{% block title %}Report Appeals — Common Grounds{% endblock %}
+{% block title %}Pending Appeals — Common Grounds{% endblock %}
 
 {% block content %}
-<div class="page-shell py-6 space-y-6">
-    <header class="border-b border-zinc-200 dark:border-zinc-800 pb-4">
-        <h1 class="text-2xl font-extrabold text-zinc-950 dark:text-zinc-50">Report appeals</h1>
-        <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">A moderator who did not make the original decision should review each appeal.</p>
+<div class="page-shell py-6 space-y-5">
+    <nav class="app-breadcrumbs" aria-label="Breadcrumb">
+        <a href="{% url 'moderation:queue' %}">Moderation Queue</a>
+        <span class="app-breadcrumbs-sep" aria-hidden="true">/</span>
+        <span class="app-breadcrumbs-current">Pending appeals</span>
+    </nav>
+
+    <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-zinc-950 dark:text-zinc-50 font-display tracking-tight">Pending Report Appeals</h1>
+            <p class="mt-1 text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">An independent moderator who did not issue the original decline must review each appeal.</p>
+        </div>
     </header>
-    <div class="space-y-3">
-        {% for appeal in appeals %}
-            <article class="p-5 bg-white dark:bg-[#121215] rounded-xl border border-zinc-200 dark:border-zinc-800 space-y-2">
-                <p class="text-sm font-bold text-zinc-950 dark:text-zinc-50">{{ appeal.report.title }}</p>
-                <p class="text-xs text-zinc-500">From {{ appeal.appellant.get_public_name }} · {{ appeal.created_at|date:"M d, Y H:i" }}</p>
-                <p class="text-xs text-zinc-700 dark:text-zinc-300">{{ appeal.reason|linebreaksbr }}</p>
-                <a class="inline-flex btn-warm px-3 py-2 text-xs font-bold" href="{% url 'moderation:appeal_review' appeal_id=appeal.id %}">Review appeal</a>
-            </article>
-        {% empty %}
-            <p class="rounded-xl border border-zinc-200 dark:border-zinc-800 p-8 text-center text-sm text-zinc-500">There are no appeals awaiting review.</p>
-        {% endfor %}
+
+    <div class="moderation-table-wrap shadow-xs">
+        <table class="moderation-table table-fixed">
+            <thead>
+                <tr>
+                    <th class="w-20">Appeal</th>
+                    <th>Report &amp; Reason</th>
+                    <th class="hidden md:table-cell w-28">Submitted</th>
+                    <th class="hidden sm:table-cell w-28">Status</th>
+                    <th class="w-32 text-right">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for appeal in appeals %}
+                    <tr>
+                        <td class="whitespace-nowrap font-mono font-bold text-zinc-950 dark:text-zinc-50">#{{ appeal.id }}</td>
+                        <td class="min-w-0">
+                            <span class="block font-bold text-zinc-950 dark:text-zinc-50 truncate">{{ appeal.report.title }}</span>
+                            <span class="block text-xs text-zinc-500 dark:text-zinc-400 truncate mt-0.5">{{ appeal.reason }}</span>
+                            <span class="block text-[11px] text-zinc-400 mt-1">By {{ appeal.appellant.get_public_name }}</span>
+                        </td>
+                        <td class="hidden md:table-cell whitespace-nowrap text-zinc-600 dark:text-zinc-400">{{ appeal.created_at|date:"M d" }} &middot; {{ appeal.created_at|short_timesince }}</td>
+                        <td class="hidden sm:table-cell whitespace-nowrap">
+                            <span class="inline-flex items-center rounded-full bg-[#FFD426]/25 text-zinc-900 dark:text-[#FFD426] px-2.5 py-0.5 text-[11px] font-bold">
+                                Pending
+                            </span>
+                        </td>
+                        <td class="whitespace-nowrap text-right">
+                            <a class="btn-warm px-3 py-1.5 text-[11px] font-bold" href="{% url 'moderation:appeal_review' appeal_id=appeal.id %}">Review</a>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="5" class="py-12 text-center text-sm text-zinc-500 dark:text-zinc-400">There are no appeals awaiting review.</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
     </div>
 </div>
 {% endblock %}

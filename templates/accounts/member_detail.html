@@ -4,7 +4,12 @@
 {% block title %}{{ member.get_public_name }} · Common Grounds{% endblock %}
 
 {% block content %}
-<div class="page-shell profile-page py-6 sm:py-9" x-data="{ activeTab: '{{ active_profile_tab|default:'posts' }}', connectModal: false }">
+<div class="page-shell profile-page py-6 sm:py-9 space-y-5" x-data="{ activeTab: '{{ active_profile_tab|default:'posts' }}', connectModal: false }">
+  <nav class="app-breadcrumbs" aria-label="Breadcrumb">
+    <a href="{% url 'public:feed' %}">Feed</a>
+    <span class="app-breadcrumbs-sep" aria-hidden="true">/</span>
+    <span class="app-breadcrumbs-current">{{ member.get_public_name }}</span>
+  </nav>
   <section class="profile-header">
     <div class="profile-identity">
       <img src="{{ member.get_avatar_url }}" alt="{{ member.get_public_name }}" class="profile-avatar-large">
@@ -26,7 +31,6 @@
         {% if user.is_authenticated %}{% include "accounts/partials/follow_btn.html" with member=member is_following=is_following followers_count=followers_count %}{% endif %}
         <button type="button" @click="connectModal = true" class="profile-action cursor-pointer">Connect</button>
       {% endif %}
-      <a href="{% url 'public:feed' %}" class="profile-back-link">Back to feed</a>
     </div>
   </section>
 

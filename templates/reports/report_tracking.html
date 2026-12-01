@@ -4,11 +4,14 @@
 {% block title %}{{ report.title }} — Common Grounds{% endblock %}
 
 {% block content %}
-<div class="page-shell py-6 space-y-6">
-    <a href="{% url 'public:feed' %}" class="inline-flex items-center gap-2 text-xs font-semibold text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100 transition-colors">
-        <span class="hgi-inline w-4 h-4">{% hgi_stroke name="arrow-left-01" size="16" color="currentColor" stroke_width="1.8" %}</span>
-        Back to Community Feed
-    </a>
+<div class="page-shell py-6 space-y-5">
+    <nav class="app-breadcrumbs" aria-label="Breadcrumb">
+        <a href="{% url 'public:feed' %}">Feed</a>
+        <span class="app-breadcrumbs-sep" aria-hidden="true">/</span>
+        <a href="{% url 'reports:my_reports' %}">My reports</a>
+        <span class="app-breadcrumbs-sep" aria-hidden="true">/</span>
+        <span class="app-breadcrumbs-current">{{ report.title }}</span>
+    </nav>
     
     <div class="bg-white dark:bg-[#121215] rounded-xl border border-zinc-200 dark:border-zinc-800 p-6 sm:p-8 shadow-xs space-y-6">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-zinc-100 dark:border-zinc-800">

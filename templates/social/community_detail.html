@@ -6,13 +6,11 @@
 {% block content %}
 <div class="page-shell py-6 space-y-6">
 
-    <!-- Back -->
-    <div class="border-b border-zinc-200 dark:border-zinc-800 pb-4">
-        <a href="{% url 'social:communities_list' %}" class="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-500 hover:text-zinc-950 dark:hover:text-zinc-100 transition-colors">
-            <span class="hgi-inline w-3.5 h-3.5">{% hgi_stroke name="arrow-left-01" size="14" color="currentColor" stroke_width="1.8" %}</span>
-            <span>All Communities</span>
-        </a>
-    </div>
+    <nav class="app-breadcrumbs" aria-label="Breadcrumb">
+        <a href="{% url 'social:communities_list' %}">Communities</a>
+        <span class="app-breadcrumbs-sep" aria-hidden="true">/</span>
+        <span class="app-breadcrumbs-current">{{ community.name }}</span>
+    </nav>
 
     <!-- Community Header -->
     <div class="community-cover-hero rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 {% if community.category and community.category.cover_image_url %}has-community-cover{% endif %}" {% if community.category and community.category.cover_image_url %}style="--community-cover:url('{{ community.category.cover_image_url }}')"{% endif %}>

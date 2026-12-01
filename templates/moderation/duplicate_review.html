@@ -2,36 +2,45 @@
 
 {% block title %}Find related reports · Moderation{% endblock %}
 {% block content %}
-<div class="page-shell py-8 sm:py-10">
-  {% if case %}<a href="{% url 'moderation:case_review' case_id=case.id %}" class="text-sm font-semibold text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white">&larr; Back to report review</a>{% else %}<a href="{% url 'moderation:queue' %}" class="text-sm font-semibold text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white">&larr; Moderation centre</a>{% endif %}
-  <header class="mt-6 max-w-3xl"><p class="text-xs font-bold uppercase tracking-[.16em] text-[#0284c7] dark:text-[#72cdf8]">Moderator workspace</p><h1 class="mt-2 font-display text-4xl font-extrabold text-zinc-950 dark:text-white">Find reports about the same issue</h1><p class="mt-3 text-sm leading-6 text-zinc-600 dark:text-zinc-400">Compare reports in the same category and locality. Similarity suggestions are advisory; you choose which reports belong together.</p></header>
+<div class="page-shell py-6 space-y-6">
+  <nav class="app-breadcrumbs" aria-label="Breadcrumb">
+    <a href="{% url 'moderation:queue' %}">Moderation Queue</a>
+    <span class="app-breadcrumbs-sep" aria-hidden="true">/</span>
+    {% if case %}
+      <a href="{% url 'moderation:case_review' case_id=case.id %}">Case #{{ case.id }}</a>
+      <span class="app-breadcrumbs-sep" aria-hidden="true">/</span>
+    {% endif %}
+    <span class="app-breadcrumbs-current">Related reports</span>
+  </nav>
+  <header class="max-w-3xl"><h1 class="font-display text-3xl sm:text-4xl font-extrabold text-zinc-950 dark:text-white">Find related reports about the same issue</h1><p class="mt-2 text-sm leading-6 text-zinc-600 dark:text-zinc-400">Compare reports in the same category and locality. Similarity suggestions are advisory only; moderators decide which filings belong together.</p></header>
 
-  <section class="mt-8 rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#141417] p-6 sm:p-8 shadow-xs">
-    <p class="text-xs font-bold uppercase tracking-[.14em] text-[#a16207] dark:text-[#f6cf3d]">Starting report</p><h2 class="mt-2 font-display text-2xl font-bold text-zinc-950 dark:text-white">{{ report.title }}</h2><p class="mt-3 text-sm leading-6 text-zinc-600 dark:text-zinc-400">{{ report.description }}</p><div class="mt-5 flex flex-wrap gap-2 text-xs text-zinc-600 dark:text-zinc-400"><span class="rounded-full bg-zinc-100 dark:bg-[#222227] px-3 py-1.5">{{ report.category.name }}</span><span class="rounded-full bg-zinc-100 dark:bg-[#222227] px-3 py-1.5">{{ report.locality.name }}</span><span class="rounded-full bg-zinc-100 dark:bg-[#222227] px-3 py-1.5">{{ report.get_status_display }}</span></div>
+  <section class="mt-8 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111216] p-6 sm:p-8 shadow-xs">
+    <p class="text-xs font-bold text-[#a16207] dark:text-[#f6cf3d]">Starting report</p><h2 class="mt-1.5 font-display text-2xl font-bold text-zinc-950 dark:text-white">{{ report.title }}</h2><p class="mt-3 text-sm leading-6 text-zinc-600 dark:text-zinc-400">{{ report.description }}</p><div class="mt-5 flex flex-wrap gap-2 text-xs text-zinc-600 dark:text-zinc-400"><span class="rounded-full bg-zinc-100 dark:bg-[#222227] px-3 py-1.5">{{ report.category.name }}</span><span class="rounded-full bg-zinc-100 dark:bg-[#222227] px-3 py-1.5">{{ report.locality.name }}</span><span class="rounded-full bg-zinc-100 dark:bg-[#222227] px-3 py-1.5">{{ report.get_status_display }}</span></div>
   </section>
 
-  <section class="mt-8 rounded-2xl border border-sky-200 dark:border-sky-900/60 bg-sky-50 dark:bg-[#10222c] p-5 text-sm leading-6 text-sky-950 dark:text-zinc-200">
-    <h2 class="font-bold text-sky-950 dark:text-white">AI review is optional</h2>
-    <p class="mt-1">When you choose “Suggest matches”, report titles and descriptions are sent to Groq. Other fields and attachments are excluded, but personal details written inside the report text may be included. Use manual review if that is a concern. Suggestions need your confirmation and never merge records or change visibility or status.</p>
+  <section class="mt-6 rounded-2xl border border-[#0094FC]/25 bg-[#0094FC]/5 dark:bg-[#0094FC]/10 p-5 text-sm leading-6 text-zinc-800 dark:text-zinc-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div class="space-y-1 max-w-2xl">
+      <h2 class="font-bold text-zinc-950 dark:text-white text-sm">Similarity review</h2>
+      <p class="text-xs leading-relaxed text-zinc-600 dark:text-zinc-300">{% if groq_configured %}Clicking Suggest matches compares titles and descriptions with Groq (attachments and contact info stay excluded). Suggestions require your confirmation.{% else %}Clicking Suggest matches compares shared title, locality, and description terms locally without sending report text externally.{% endif %}</p>
+    </div>
+    <form method="post" class="shrink-0">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="analyze">
+      <button type="submit" class="btn-warm px-5 py-2.5 text-xs font-bold cursor-pointer">Suggest matches</button>
+    </form>
   </section>
 
-  {% if analysis_error %}<p class="mt-5 rounded-xl bg-rose-50 dark:bg-[#3a2020] border border-rose-200 dark:border-rose-900/50 px-4 py-3 text-sm text-rose-800 dark:text-[#ffb5a9]">{{ analysis_error }}</p>{% endif %}
-
-  <form method="post" class="mt-8">
-    {% csrf_token %}
-    <input type="hidden" name="action" value="analyze">
-    <button type="submit" class="rounded-full bg-[#0798e8] px-5 py-3 text-sm font-bold text-white hover:bg-[#20a9f4] cursor-pointer">Suggest matches with Groq</button>
-  </form>
+  {% if analysis_error %}<p class="mt-5 rounded-xl bg-pink-500/10 border border-pink-500/30 px-4 py-3 text-sm text-pink-700 dark:text-pink-300">{{ analysis_error }}</p>{% endif %}
 
   <form method="post" class="mt-8">
     {% csrf_token %}<input type="hidden" name="action" value="create_folder">
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"><div><p class="text-xs font-bold uppercase tracking-[.14em] text-zinc-500">Candidate reports</p><h2 class="mt-1 font-display text-2xl font-bold text-zinc-950 dark:text-white">Choose reports to group</h2></div><p class="text-xs text-zinc-500">{{ candidate_reports|length }} in the same category and locality</p></div>
-    <div class="mt-4 divide-y divide-zinc-200 dark:divide-white/10 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#141417] px-5 shadow-xs">
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"><div><p class="text-xs font-bold text-zinc-500">Candidate reports</p><h2 class="mt-1 font-display text-2xl font-bold text-zinc-950 dark:text-white">Choose reports to group</h2></div><p class="text-xs text-zinc-500 font-mono">{{ candidate_reports|length }} in same category &amp; locality</p></div>
+    <div class="mt-4 divide-y divide-zinc-200 dark:divide-white/10 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111216] px-5 shadow-xs">
       {% for candidate in candidate_reports %}
         <label class="flex cursor-pointer gap-4 py-5">
           <input type="checkbox" name="selected_reports" value="{{ candidate.public_reference }}" {% if candidate.public_reference|stringformat:"s" in selected_refs %}checked{% endif %} class="mt-1 h-4 w-4 accent-[#0798e8]">
           <span class="min-w-0 flex-1"><span class="flex flex-wrap items-center gap-2"><strong class="text-sm text-zinc-950 dark:text-white">{{ candidate.title }}</strong><span class="rounded-full bg-zinc-100 dark:bg-[#222227] px-2.5 py-1 text-[11px] text-zinc-600 dark:text-zinc-400">{{ candidate.get_status_display }}</span></span><span class="mt-2 block text-sm leading-6 text-zinc-600 dark:text-zinc-400">{{ candidate.description|truncatechars:260 }}</span><span class="mt-2 block text-xs text-zinc-500">{{ candidate.locality.name }} · {{ candidate.submitted_at|date:"M j, Y" }}</span>
-            {% for match in matches %}{% if match.reference == candidate.public_reference|stringformat:"s" %}<span class="mt-3 inline-flex rounded-full bg-amber-100 dark:bg-[#3d3516] px-3 py-1 text-xs font-bold text-amber-900 dark:text-[#f6cf3d]">Groq suggestion · {{ match.confidence_percent }}%</span><span class="mt-2 block text-xs text-zinc-600 dark:text-zinc-400">{{ match.reason }}</span>{% endif %}{% endfor %}
+            {% for match in matches %}{% if match.reference == candidate.public_reference|stringformat:"s" %}<span class="mt-3 inline-flex rounded-full bg-amber-100 dark:bg-[#3d3516] px-3 py-1 text-xs font-bold text-amber-900 dark:text-[#f6cf3d]">{% if match.source == 'local' %}Local match{% else %}Groq suggestion{% endif %} · {{ match.confidence_percent }}%</span><span class="mt-2 block text-xs text-zinc-600 dark:text-zinc-400">{{ match.reason }}</span>{% endif %}{% endfor %}
           </span>
         </label>
       {% empty %}<p class="py-8 text-sm text-zinc-500">No other reports share this category and locality.</p>{% endfor %}

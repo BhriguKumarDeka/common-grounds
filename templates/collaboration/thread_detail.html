@@ -6,15 +6,11 @@
 {% block content %}
 <div class="page-shell py-6 sm:py-8 space-y-6">
 
-    <!-- Breadcrumb & Back Link -->
-    <div class="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
-        <a href="{% url 'collaboration:forum_index' %}" class="hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors flex items-center gap-1">
-            <span class="hgi-inline w-3.5 h-3.5">{% hgi_stroke name="arrow-left-01" size="14" color="currentColor" stroke_width="1.8" %}</span>
-            <span>Back to Community Forum</span>
-        </a>
-        <span>/</span>
-        <span class="truncate font-medium text-zinc-700 dark:text-zinc-300">{{ thread.title|truncatechars:40 }}</span>
-    </div>
+    <nav class="app-breadcrumbs" aria-label="Breadcrumb">
+        <a href="{% url 'collaboration:forum_index' %}">Community Forum</a>
+        <span class="app-breadcrumbs-sep" aria-hidden="true">/</span>
+        <span class="app-breadcrumbs-current">{{ thread.title }}</span>
+    </nav>
 
     <!-- Main Thread Card -->
     <div class="bg-white dark:bg-[#121215] rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 p-6 sm:p-8 space-y-6 shadow-xs">

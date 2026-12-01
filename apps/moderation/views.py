@@ -16,7 +16,7 @@ from apps.reports.models import (
 from apps.challenges.models import Challenge, ChallengeSource
 from apps.geography.models import Locality
 from apps.taxonomy.models import Category
-from .services import DuplicateAnalysisError, find_similar_reports
+from .services import DuplicateAnalysisError, find_similar_reports, resolve_groq_api_key
 
 def is_moderator(user):
     return user.is_authenticated and (user.is_staff or user.is_moderator)
@@ -28,8 +28,8 @@ def queue_view(request):
     if status_filter not in valid_statuses:
         status_filter = ModerationCase.Status.OPEN
     cases = ModerationCase.objects.filter(status=status_filter).select_related(
-        "report", "report__submitted_by", "report__category", "report__locality"
-    )
+        "report", "report__submitted_by", "report__category", "report__locality", "assigned_moderator"
+    ).prefetch_related("report__evidence", "actions")
     category_id = request.GET.get("category", "")
     locality_id = request.GET.get("locality", "")
     query = request.GET.get("q", "").strip()
@@ -44,6 +44,7 @@ def queue_view(request):
         "open": ModerationCase.objects.filter(status=ModerationCase.Status.OPEN).count(),
         "under_review": ModerationCase.objects.filter(status=ModerationCase.Status.UNDER_REVIEW).count(),
         "resolved": ModerationCase.objects.filter(status=ModerationCase.Status.RESOLVED).count(),
+        "pending_appeals": ReportAppeal.objects.filter(status=ReportAppeal.Status.PENDING).count(),
     }
     return render(request, "moderation/queue.html", {
         "cases": cases,
@@ -139,6 +140,7 @@ def duplicate_review_view(request, report_ref):
         "matches": matches,
         "selected_refs": selected_refs,
         "analysis_error": analysis_error,
+        "groq_configured": bool(resolve_groq_api_key()),
     })
 
 

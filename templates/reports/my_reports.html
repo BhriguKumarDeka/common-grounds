@@ -4,11 +4,17 @@
 {% block title %}My Problem Reports — Common Grounds{% endblock %}
 
 {% block content %}
-<div class="page-shell py-6 space-y-6">
+<div class="page-shell py-6 space-y-5">
+    <nav class="app-breadcrumbs" aria-label="Breadcrumb">
+        <a href="{% url 'public:feed' %}">Feed</a>
+        <span class="app-breadcrumbs-sep" aria-hidden="true">/</span>
+        <a href="{% url 'accounts:member_detail' user_id=request.user.id %}">{{ request.user.get_public_name }}</a>
+        <span class="app-breadcrumbs-sep" aria-hidden="true">/</span>
+        <span class="app-breadcrumbs-current">My reports</span>
+    </nav>
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-200 dark:border-zinc-800 pb-4">
         <div>
-            <a href="{% url 'accounts:member_detail' user_id=request.user.id %}" class="mb-2 inline-flex items-center gap-1 text-sm font-semibold text-sky-700 hover:underline dark:text-sky-300">← Back to profile</a>
-            <h1 class="text-2xl sm:text-3xl font-extrabold text-zinc-950 dark:text-zinc-50 font-display mt-0.5">My Submitted Reports</h1>
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-zinc-950 dark:text-zinc-50 font-display">My Submitted Reports</h1>
             <p class="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-1">Track review status, moderator clarifications, and linked challenges.</p>
         </div>
         <a href="{% url 'reports:report_wizard' %}" class="btn-warm inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold">

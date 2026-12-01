@@ -1,4 +1,7 @@
 import json
+import os
+import re
+from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -9,15 +12,87 @@ class DuplicateAnalysisError(Exception):
     """A moderator-triggered Groq similarity check could not be completed."""
 
 
+_STOPWORDS = frozenset({
+    "a", "an", "and", "are", "as", "at", "be", "been", "being", "but", "by", "can",
+    "for", "from", "had", "has", "have", "here", "in", "into", "is", "it", "its",
+    "near", "no", "not", "of", "on", "or", "our", "out", "some", "that", "the",
+    "their", "there", "these", "they", "this", "to", "very", "was", "were", "what",
+    "when", "where", "which", "who", "will", "with", "would",
+})
+
+
+def resolve_groq_api_key():
+    """Return configured GROQ_API_KEY from Django settings, process env, or .env."""
+    key = (getattr(settings, "GROQ_API_KEY", "") or "").strip()
+    if key:
+        return key
+    key = os.environ.get("GROQ_API_KEY", "").strip()
+    if key:
+        return key
+    env_path = Path(settings.BASE_DIR) / ".env"
+    if env_path.exists():
+        for raw_line in env_path.read_text(encoding="utf-8", errors="ignore").splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            name, value = line.split("=", 1)
+            if name.strip() == "GROQ_API_KEY":
+                cleaned = value.strip().strip('"').strip("'")
+                if cleaned:
+                    return cleaned
+    return ""
+
+
+def _tokenize(text):
+    words = re.findall(r"[a-z0-9]{3,}", (text or "").lower())
+    return {w for w in words if w not in _STOPWORDS}
+
+
+def _find_local_similar_reports(report, candidates):
+    """Deterministic lexical fallback when no Groq API key is configured."""
+    source_title = _tokenize(report.title)
+    source_body = _tokenize(f"{report.description} {report.approximate_location}")
+    source_all = source_title | source_body
+    if not source_all:
+        return []
+
+    matches = []
+    for candidate in candidates:
+        cand_title = _tokenize(candidate.title)
+        cand_body = _tokenize(f"{candidate.description} {candidate.approximate_location}")
+        cand_all = cand_title | cand_body
+        if not cand_all:
+            continue
+        shared_all = source_all & cand_all
+        if not shared_all:
+            continue
+        shared_title = source_title & cand_title
+        union_count = len(source_all | cand_all) or 1
+        jaccard = len(shared_all) / union_count
+        title_boost = (len(shared_title) / (len(source_title | cand_title) or 1)) * 0.45
+        confidence = min(0.89, round(jaccard * 0.9 + title_boost + (0.12 if len(shared_all) >= 3 else 0.0), 2))
+        if confidence < 0.35:
+            continue
+        sample_words = ", ".join(sorted(shared_all)[:5])
+        matches.append({
+            "reference": str(candidate.public_reference),
+            "confidence": confidence,
+            "reason": f"Local keyword overlap ({len(shared_all)} shared terms: {sample_words}).",
+            "source": "local",
+        })
+    matches.sort(key=lambda item: item["confidence"], reverse=True)
+    return matches[:8]
+
+
 def find_similar_reports(report, candidates):
     """Return conservative, validated duplicate suggestions; never merge automatically."""
-    api_key = settings.GROQ_API_KEY
-    if not api_key:
-        raise DuplicateAnalysisError("GROQ_API_KEY is not configured.")
-
     candidates = list(candidates[:15])
     if not candidates:
         return []
+
+    api_key = resolve_groq_api_key()
+    if not api_key:
+        return _find_local_similar_reports(report, candidates)
 
     source = {
         "title": report.title[:200],
@@ -60,6 +135,7 @@ def find_similar_reports(report, candidates):
         headers={
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
+            "User-Agent": "CommonGrounds/1.0",
         },
         method="POST",
     )
@@ -97,6 +173,7 @@ def find_similar_reports(report, candidates):
             "reference": reference,
             "confidence": confidence,
             "reason": str(item.get("reason", "Potentially similar issue."))[:280],
+            "source": "groq",
         })
 
     return sorted(matches, key=lambda match: match["confidence"], reverse=True)

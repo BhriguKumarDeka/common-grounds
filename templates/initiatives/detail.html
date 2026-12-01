@@ -4,7 +4,13 @@
 
 {% block content %}
 <div class="page-shell max-w-5xl py-6 space-y-5">
-    <a href="{% url 'challenges:challenge_detail' slug=initiative.challenge.slug %}" class="text-xs font-semibold text-zinc-500 hover:underline">← {{ initiative.challenge.title }}</a>
+    <nav class="app-breadcrumbs" aria-label="Breadcrumb">
+        <a href="{% url 'challenges:explore' %}">Challenges</a>
+        <span class="app-breadcrumbs-sep" aria-hidden="true">/</span>
+        <a href="{% url 'challenges:challenge_detail' slug=initiative.challenge.slug %}">{{ initiative.challenge.title }}</a>
+        <span class="app-breadcrumbs-sep" aria-hidden="true">/</span>
+        <span class="app-breadcrumbs-current">{{ initiative.title }}</span>
+    </nav>
     <header class="rounded-xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-[#121215] space-y-2">
         <div class="flex flex-wrap items-center gap-2"><h1 class="text-2xl font-extrabold text-zinc-950 dark:text-zinc-50">{{ initiative.title }}</h1><span class="rounded-full bg-zinc-100 px-2.5 py-1 text-[10px] font-bold dark:bg-zinc-800">{{ initiative.get_status_display }}</span></div>
         <p class="text-xs text-zinc-500">An initiative under <a class="font-semibold hover:underline" href="{% url 'challenges:challenge_detail' slug=initiative.challenge.slug %}">{{ initiative.challenge.title }}</a> · Lead: {{ initiative.lead.get_public_name }}{% if initiative.target_date %} · Target {{ initiative.target_date|date:"M d, Y" }}{% endif %}</p>

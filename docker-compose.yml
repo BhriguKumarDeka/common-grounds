@@ -36,6 +36,8 @@ services:
       - SERVE_MEDIA_LOCALLY=${SERVE_MEDIA_LOCALLY:-True}
       - CARTO_API_KEY=${CARTO_API_KEY:-}
       - UNSPLASH_ACCESS_KEY=${UNSPLASH_ACCESS_KEY:-}
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
+      - GROQ_MODEL=${GROQ_MODEL:-openai/gpt-oss-20b}
     ports:
       - "8000:8000"
     volumes:
