@@ -215,4 +215,4 @@ Run the automated test suite with pytest:
 pytest
 ```
 
-Tests validate user authentication, privacy pseudonym generation, report lifecycle states, challenge stage transitions, team membership permissions, moderation audit events, and map marker endpoints..
+Tests validate user authentication, privacy pseudonym generation, report lifecycle states, challenge stage transitions, team membership permissions, moderation audit events, and map marker endpoints.
