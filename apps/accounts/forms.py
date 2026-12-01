@@ -1,18 +1,28 @@
 from django import forms
 from django.contrib.auth import authenticate
+from django.contrib.auth.password_validation import validate_password
 from .models import User, Profile, Skill
 
 _INPUT_CLS = "w-full px-4 py-2.5 rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-zinc-100/75 dark:bg-zinc-900/80 text-zinc-950 dark:text-zinc-50 placeholder-zinc-400 dark:placeholder-zinc-500 focus:bg-white dark:focus:bg-zinc-900 focus:ring-2 focus:ring-[#0094FC]/25 focus:border-[#0094FC] outline-none transition text-sm"
 
 class CustomUserCreationForm(forms.ModelForm):
-    password = forms.CharField(widget=forms.PasswordInput(attrs={
-        "class": _INPUT_CLS,
-        "placeholder": "Password"
-    }))
-    password_confirm = forms.CharField(widget=forms.PasswordInput(attrs={
-        "class": _INPUT_CLS,
-        "placeholder": "Confirm password"
-    }))
+    password = forms.CharField(
+        min_length=8,
+        widget=forms.PasswordInput(attrs={
+            "class": _INPUT_CLS,
+            "placeholder": "Password",
+            "autocomplete": "new-password",
+            "minlength": "8",
+        }),
+    )
+    password_confirm = forms.CharField(
+        widget=forms.PasswordInput(attrs={
+            "class": _INPUT_CLS,
+            "placeholder": "Confirm password",
+            "autocomplete": "new-password",
+            "minlength": "8",
+        }),
+    )
 
     class Meta:
         model = User
@@ -20,13 +30,39 @@ class CustomUserCreationForm(forms.ModelForm):
         widgets = {
             "email": forms.EmailInput(attrs={
                 "class": _INPUT_CLS,
-                "placeholder": "you@example.com"
+                "placeholder": "you@example.com",
+                "autocomplete": "email",
             }),
             "display_name": forms.TextInput(attrs={
                 "class": _INPUT_CLS,
-                "placeholder": "Display name"
+                "placeholder": "Display name",
+                "autocomplete": "name",
+                "minlength": "2",
+                "required": True,
             }),
         }
+
+    def clean_email(self):
+        email = (self.cleaned_data.get("email") or "").strip().lower()
+        if User.objects.filter(email__iexact=email).exists():
+            raise forms.ValidationError("An account with this email already exists.")
+        return email
+
+    def clean_display_name(self):
+        name = (self.cleaned_data.get("display_name") or "").strip()
+        if len(name) < 2:
+            raise forms.ValidationError("Display name must be at least 2 characters.")
+        return name
+
+    def clean_password(self):
+        password = self.cleaned_data.get("password")
+        if password:
+            temp_user = User(
+                email=self.cleaned_data.get("email", ""),
+                display_name=self.cleaned_data.get("display_name", ""),
+            )
+            validate_password(password, user=temp_user)
+        return password
 
     def clean(self):
         cleaned_data = super().clean()
@@ -46,12 +82,17 @@ class CustomUserCreationForm(forms.ModelForm):
 class EmailLoginForm(forms.Form):
     email = forms.EmailField(widget=forms.EmailInput(attrs={
         "class": _INPUT_CLS,
-        "placeholder": "you@example.com"
+        "placeholder": "you@example.com",
+        "autocomplete": "email",
     }))
     password = forms.CharField(widget=forms.PasswordInput(attrs={
         "class": _INPUT_CLS,
-        "placeholder": "Your password"
+        "placeholder": "Your password",
+        "autocomplete": "current-password",
     }))
+
+    def clean_email(self):
+        return (self.cleaned_data.get("email") or "").strip().lower()
 
     def clean(self):
         cleaned_data = super().clean()

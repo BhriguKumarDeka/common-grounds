@@ -298,3 +298,67 @@ class TestCommonGroundsLifecycle:
         # 4. Verify discover people and notifications pages return 200
         assert client.get(reverse("accounts:discover_people")).status_code == 200
         assert client.get(reverse("accounts:notifications")).status_code == 200
+
+    def test_signup_and_signin_validation(self, client, resident_user):
+        from apps.accounts.models import User
+
+        signup_url = reverse("accounts:signup")
+        login_url = reverse("accounts:login")
+
+        # 1. Signup rejects weak/short password, blank display name, and duplicate email (case-insensitive)
+        weak_resp = client.post(signup_url, {
+            "email": "CITIZEN@EXAMPLE.COM",
+            "display_name": " ",
+            "password": "123",
+            "password_confirm": "456",
+        })
+        assert weak_resp.status_code == 200
+        assert not User.objects.filter(email="citizen@example.com").exclude(id=resident_user.id).exists()
+        body = weak_resp.content.decode("utf-8")
+        assert "An account with this email already exists." in body
+        assert "Display name must be at least 2 characters." in body
+
+        # 1b. Signup rejects mismatched passwords when password passes strength checks
+        mismatch_resp = client.post(signup_url, {
+            "email": "newneighbor@example.com",
+            "display_name": "New Neighbor",
+            "password": "StrongCivicPass!99",
+            "password_confirm": "DifferentPass!99",
+        })
+        assert mismatch_resp.status_code == 200
+        assert "Passwords do not match." in mismatch_resp.content.decode("utf-8")
+
+        # 2. Signup rejects common/numeric 8+ char password via AUTH_PASSWORD_VALIDATORS
+        numeric_resp = client.post(signup_url, {
+            "email": "newneighbor@example.com",
+            "display_name": "New Neighbor",
+            "password": "12345678",
+            "password_confirm": "12345678",
+        })
+        assert numeric_resp.status_code == 200
+        assert not User.objects.filter(email="newneighbor@example.com").exists()
+
+        # 3. Valid signup normalizes email and logs user in
+        ok_resp = client.post(signup_url, {
+            "email": "  NewNeighbor@Example.com ",
+            "display_name": "New Neighbor",
+            "password": "StrongCivicPass!99",
+            "password_confirm": "StrongCivicPass!99",
+        })
+        assert ok_resp.status_code == 302
+        assert User.objects.filter(email="newneighbor@example.com").exists()
+        client.logout()
+
+        # 4. Sign in normalizes email and rejects wrong password
+        bad_login = client.post(login_url, {
+            "email": "NEWNEIGHBOR@EXAMPLE.COM",
+            "password": "wrongpassword",
+        })
+        assert bad_login.status_code == 200
+        assert "Invalid email or password." in bad_login.content.decode("utf-8")
+
+        good_login = client.post(login_url, {
+            "email": " NEWNEIGHBOR@EXAMPLE.COM ",
+            "password": "StrongCivicPass!99",
+        })
+        assert good_login.status_code == 302
