@@ -19,7 +19,13 @@
                 <h1 class="text-2xl font-bold text-zinc-950 dark:text-zinc-50 font-display mt-1">{{ report.title }}</h1>
                 <div class="post-author mt-2 mb-0"><span class="avatar-bubble avatar-bubble--report">{{ report.get_attribution|slice:":1"|upper }}</span><span class="post-author-name">{{ report.get_attribution }}</span><span class="post-author-handle">@member-{{ report.submitted_by.public_reference|slice:":8" }}</span><span class="text-zinc-500">{{ report.submitted_at|date:"M d, Y" }}</span></div>
             </div>
-            <span class="post-status status-{{ report.status }}"><span class="status-dot"></span>{{ report.get_status_display }}</span>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <span class="post-status status-{{ report.status }}"><span class="status-dot"></span>{{ report.get_status_display }}</span>
+                <span class="cg-badge {% if report.visibility_status == 'public' %}bg-emerald-50 text-emerald-700{% else %}bg-amber-50 text-amber-800{% endif %}">
+                    {{ report.get_visibility_status_display }}
+                </span>
+                <span class="cg-badge cg-badge--sky">{{ report.get_resolution_status_display }}</span>
+            </div>
         </div>
 
         {% if review_actions %}
@@ -111,6 +117,52 @@
         <div class="p-4 rounded-lg bg-zinc-50 dark:bg-[#0e0e11] text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed border border-zinc-200 dark:border-zinc-800">
             {{ report.description|linebreaks }}
         </div>
+
+        {% if report.is_locked_for_editing %}
+            <p class="text-[11px] text-zinc-500 dark:text-zinc-400">
+                Immutable civic record: original submission fields and evidence are locked to preserve review integrity. You can append clarifications below.
+            </p>
+        {% endif %}
+
+        {% if addenda or report.submitted_by_id == user.id %}
+            <div class="p-4 rounded-xl bg-zinc-50/80 dark:bg-[#0e0e11] border border-zinc-200 dark:border-zinc-800 space-y-3">
+                <h2 class="text-xs font-bold text-zinc-900 dark:text-zinc-100">Report Addenda ({{ addenda|length }})</h2>
+                {% for add in addenda %}
+                    <div class="border-l-2 border-[#0094FC] pl-3 space-y-1 text-xs">
+                        <p class="text-zinc-700 dark:text-zinc-300">{{ add.content }}</p>
+                        <span class="text-[11px] text-zinc-400">{{ add.author.get_public_name }} &middot; {{ add.created_at|date:"M d, Y H:i" }}</span>
+                    </div>
+                {% empty %}
+                    <p class="text-xs text-zinc-400">No append-only clarifications added yet.</p>
+                {% endfor %}
+                {% if report.submitted_by_id == user.id %}
+                    <form method="post" class="flex flex-col sm:flex-row gap-2 pt-2">
+                        {% csrf_token %}
+                        <input type="text" name="addendum_content" required maxlength="2500" placeholder="Append additional context or update..." class="flex-1 px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs">
+                        <button type="submit" class="btn-cool px-4 py-2 text-xs font-bold cursor-pointer shrink-0">Append Addendum</button>
+                    </form>
+                {% endif %}
+            </div>
+        {% endif %}
+
+        {% if authority_cases %}
+            <div class="p-4 rounded-xl bg-zinc-50/80 dark:bg-[#0e0e11] border border-zinc-200 dark:border-zinc-800 space-y-3">
+                <h2 class="text-xs font-bold text-zinc-900 dark:text-zinc-100">Municipal Corporation Escalations</h2>
+                {% for acase in authority_cases %}
+                    <div class="p-3 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div>
+                            <span class="font-bold text-zinc-900 dark:text-zinc-100">{{ acase.authority.name }}</span>
+                            {% if acase.department %}<span class="text-zinc-500"> &middot; {{ acase.department.name }}</span>{% endif %}
+                            <p class="text-[11px] text-zinc-500 mt-0.5">{{ acase.escalation_reason }}</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="cg-badge cg-badge--sky">{{ acase.get_status_display }}</span>
+                            <a href="{% url 'authorities:case_detail' ref=acase.public_reference %}" class="font-bold text-[#0094FC] hover:underline">View case &rarr;</a>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
 
         {% if report_image_url %}
             <div class="post-photo"><img src="{{ report_image_url }}" alt="Photo attached to this community report" loading="lazy"></div>

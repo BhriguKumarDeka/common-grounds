@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% load hugeicons_stroke %}
+
+{% block title %}Search Common Grounds — Civic Knowledge &amp; Issues{% endblock %}
+
+{% block content %}
+<div class="page-shell py-6 sm:py-8 space-y-6" x-data="{ scope: 'all' }">
+
+    <!-- Search Header (No floating box soup) -->
+    <div class="space-y-4 pb-5 border-b border-zinc-200 dark:border-zinc-800">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+            <div>
+                <h1 class="text-2xl sm:text-3xl font-extrabold text-zinc-950 dark:text-zinc-50 font-display">Search Common Grounds</h1>
+                <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-1">Search verified civic reports, challenges, community posts, institutions, and neighbourhood experts.</p>
+            </div>
+            <span class="hidden sm:inline-flex items-center gap-1.5 text-[11px] text-zinc-400">
+                Quick palette anytime: <kbd class="px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-700 font-mono text-[10px]">Ctrl + K</kbd>
+            </span>
+        </div>
+
+        <form method="get" class="flex flex-col sm:flex-row gap-2.5">
+            <div class="relative flex-1">
+                <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#0094FC]">
+                    {% hgi_stroke name="search-01" size="16" color="currentColor" stroke_width="2" %}
+                </span>
+                <input id="hub-search-input" type="search" name="q" value="{{ query }}" autofocus
+                       placeholder="Try 'Deer Park', 'drainage', 'SDMC', 'solar lighting'..."
+                       class="cg-input !pl-10 !py-2.5 !rounded-full">
+            </div>
+            <button type="submit" class="btn-warm px-6 py-2.5 text-xs font-bold cursor-pointer shrink-0">Search</button>
+        </form>
+
+        {% if query %}
+            <div class="cg-segmented overflow-x-auto max-w-full">
+                <button type="button" @click="scope = 'all'" :class="scope === 'all' ? 'is-active' : ''" class="cg-seg-tab">All</button>
+                <button type="button" @click="scope = 'reports'" :class="scope === 'reports' ? 'is-active' : ''" class="cg-seg-tab">Reports ({{ reports|length }})</button>
+                <button type="button" @click="scope = 'challenges'" :class="scope === 'challenges' ? 'is-active' : ''" class="cg-seg-tab">Challenges ({{ challenges|length }})</button>
+                <button type="button" @click="scope = 'posts'" :class="scope === 'posts' ? 'is-active' : ''" class="cg-seg-tab">Posts ({{ posts|length }})</button>
+                <button type="button" @click="scope = 'authorities'" :class="scope === 'authorities' ? 'is-active' : ''" class="cg-seg-tab">Authorities ({{ authorities|length }})</button>
+                <button type="button" @click="scope = 'communities'" :class="scope === 'communities' ? 'is-active' : ''" class="cg-seg-tab">Communities ({{ communities|length }})</button>
+                <button type="button" @click="scope = 'members'" :class="scope === 'members' ? 'is-active' : ''" class="cg-seg-tab">People ({{ members|length }})</button>
+            </div>
+        {% endif %}
+    </div>
+
+    {% if query %}
+        <div class="space-y-6 text-xs">
+            <!-- Reports -->
+            <section x-show="scope === 'all' || scope === 'reports'" class="space-y-2">
+                <h2 class="text-xs font-bold text-zinc-400">Public Problem Reports ({{ reports|length }})</h2>
+                <div class="cg-panel divide-y divide-zinc-200/70 dark:divide-zinc-800">
+                    {% for r in reports %}
+                        <a href="{% url 'reports:report_tracking' ref=r.public_reference %}" class="flex items-center justify-between gap-4 px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors">
+                            <div class="min-w-0">
+                                <span class="font-bold text-sm text-zinc-950 dark:text-zinc-50 block truncate">{{ r.title }}</span>
+                                <span class="text-[11px] text-zinc-500">{{ r.category.name }} &middot; {{ r.locality.name }}</span>
+                            </div>
+                            <span class="cg-badge cg-badge--sky shrink-0">{{ r.get_resolution_status_display }}</span>
+                        </a>
+                    {% empty %}
+                        <p class="px-4 py-5 text-zinc-400">No matching public reports.</p>
+                    {% endfor %}
+                </div>
+            </section>
+
+            <!-- Challenges -->
+            <section x-show="scope === 'all' || scope === 'challenges'" class="space-y-2">
+                <h2 class="text-xs font-bold text-zinc-400">Civic Challenges ({{ challenges|length }})</h2>
+                <div class="cg-panel divide-y divide-zinc-200/70 dark:divide-zinc-800">
+                    {% for ch in challenges %}
+                        <a href="{% url 'challenges:challenge_detail' slug=ch.slug %}" class="flex items-center justify-between gap-4 px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors">
+                            <div class="min-w-0">
+                                <span class="font-bold text-sm text-zinc-950 dark:text-zinc-50 block truncate">{{ ch.title }}</span>
+                                <span class="text-[11px] text-zinc-500">{{ ch.category.name }} &middot; {{ ch.locality.name }}</span>
+                            </div>
+                            <span class="highlight-yellow px-2.5 py-0.5 rounded-full text-[11px] font-bold shrink-0">{{ ch.get_stage_display }}</span>
+                        </a>
+                    {% empty %}
+                        <p class="px-4 py-5 text-zinc-400">No matching challenges.</p>
+                    {% endfor %}
+                </div>
+            </section>
+
+            <!-- Posts -->
+            <section x-show="scope === 'all' || scope === 'posts'" class="space-y-2">
+                <h2 class="text-xs font-bold text-zinc-400">Community Posts ({{ posts|length }})</h2>
+                <div class="cg-panel divide-y divide-zinc-200/70 dark:divide-zinc-800">
+                    {% for p in posts %}
+                        <div class="px-4 py-3 flex items-center justify-between gap-4">
+                            <div class="min-w-0">
+                                <span class="font-bold text-sm text-zinc-950 dark:text-zinc-50 block truncate">{{ p.title|default:p.content|truncatechars:85 }}</span>
+                                <span class="text-[11px] text-zinc-500">By {{ p.author.get_public_name }} &middot; {{ p.get_post_type_display }}</span>
+                            </div>
+                            <a href="{% url 'public:feed' %}" class="cg-btn-quiet px-3 py-1 text-[11px] shrink-0">Open feed</a>
+                        </div>
+                    {% empty %}
+                        <p class="px-4 py-5 text-zinc-400">No matching posts.</p>
+                    {% endfor %}
+                </div>
+            </section>
+
+            <!-- Authorities, Communities, People -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                <section x-show="scope === 'all' || scope === 'authorities'" class="cg-panel p-4 space-y-2.5">
+                    <h2 class="text-xs font-bold text-zinc-400">Institutions ({{ authorities|length }})</h2>
+                    {% for auth in authorities %}
+                        <div class="cg-panel-muted p-3">
+                            <span class="font-bold text-zinc-950 dark:text-zinc-50 block">{{ auth.name }}</span>
+                            <span class="text-[11px] text-zinc-500">{{ auth.get_institution_type_display }} &middot; {{ auth.jurisdiction }}</span>
+                        </div>
+                    {% empty %}
+                        <p class="text-zinc-400">No matching institutions.</p>
+                    {% endfor %}
+                </section>
+
+                <section x-show="scope === 'all' || scope === 'communities'" class="cg-panel p-4 space-y-2.5">
+                    <h2 class="text-xs font-bold text-zinc-400">Communities ({{ communities|length }})</h2>
+                    {% for com in communities %}
+                        <a href="{% url 'social:community_detail' slug=com.slug %}" class="cg-panel-muted p-3 block hover:border-[#0094FC]">
+                            <span class="font-bold text-[#0094FC] block">{{ com.name }}</span>
+                            <span class="text-[11px] text-zinc-500 line-clamp-1">{{ com.description }}</span>
+                        </a>
+                    {% empty %}
+                        <p class="text-zinc-400">No matching communities.</p>
+                    {% endfor %}
+                </section>
+
+                <section x-show="scope === 'all' || scope === 'members'" class="cg-panel p-4 space-y-2.5">
+                    <h2 class="text-xs font-bold text-zinc-400">People &amp; Experts ({{ members|length }})</h2>
+                    {% for m in members %}
+                        <a href="{% url 'accounts:member_detail' user_id=m.id %}" class="cg-panel-muted p-3 flex items-center justify-between gap-2 hover:border-[#0094FC]">
+                            <span class="font-bold text-zinc-950 dark:text-zinc-50 truncate">{{ m.get_public_name }}</span>
+                            <div class="flex flex-wrap gap-1 shrink-0">{% include "accounts/partials/user_badges.html" with target_user=m %}</div>
+                        </a>
+                    {% empty %}
+                        <p class="text-zinc-400">No matching members.</p>
+                    {% endfor %}
+                </section>
+            </div>
+        </div>
+    {% else %}
+        <!-- Clean, Zero-Box-Soup Idle Discovery Canvas -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div class="lg:col-span-7 space-y-4">
+                <span class="text-xs font-bold text-zinc-500 dark:text-zinc-400 block">Popular civic searches</span>
+                <div class="flex flex-wrap gap-2">
+                    <a href="?q=Deer+Park" class="cg-btn-quiet px-3.5 py-1.5 text-xs">Deer Park</a>
+                    <a href="?q=Stormwater" class="cg-btn-quiet px-3.5 py-1.5 text-xs">Stormwater &amp; Drainage</a>
+                    <a href="?q=Lighting" class="cg-btn-quiet px-3.5 py-1.5 text-xs">Pathway Lighting</a>
+                    <a href="?q=Footbridge" class="cg-btn-quiet px-3.5 py-1.5 text-xs">Footbridge Repair</a>
+                    <a href="?q=SDMC" class="cg-btn-quiet px-3.5 py-1.5 text-xs">Municipal (SDMC)</a>
+                    <a href="?q=Accessibility" class="cg-btn-quiet px-3.5 py-1.5 text-xs">Accessibility</a>
+                </div>
+            </div>
+
+            <div class="lg:col-span-5 cg-panel divide-y divide-zinc-200/70 dark:divide-zinc-800 text-xs">
+                <a href="{% url 'impact:archive' %}" class="flex items-center justify-between p-4 hover:bg-zinc-50 dark:hover:bg-zinc-900/60 transition-colors">
+                    <div>
+                        <span class="font-bold text-zinc-950 dark:text-zinc-50 block">Verified Impact Archive</span>
+                        <span class="text-[11px] text-zinc-500">Inspect completed resolutions &amp; citizen reviews</span>
+                    </div>
+                    <span class="text-[#0094FC] font-bold">&rarr;</span>
+                </a>
+                <a href="{% url 'challenges:explore' %}" class="flex items-center justify-between p-4 hover:bg-zinc-50 dark:hover:bg-zinc-900/60 transition-colors">
+                    <div>
+                        <span class="font-bold text-zinc-950 dark:text-zinc-50 block">Active Civic Challenges</span>
+                        <span class="text-[11px] text-zinc-500">Find volunteer teams &amp; engineering briefs</span>
+                    </div>
+                    <span class="text-[#0094FC] font-bold">&rarr;</span>
+                </a>
+                <a href="{% url 'accounts:discover_people' %}" class="flex items-center justify-between p-4 hover:bg-zinc-50 dark:hover:bg-zinc-900/60 transition-colors">
+                    <div>
+                        <span class="font-bold text-zinc-950 dark:text-zinc-50 block">Experts &amp; Volunteers Directory</span>
+                        <span class="text-[11px] text-zinc-500">Filter neighbours by verified domain skill</span>
+                    </div>
+                    <span class="text-[#0094FC] font-bold">&rarr;</span>
+                </a>
+            </div>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -37,6 +37,7 @@ def _active_stewards_queryset(limit=4):
     stewards = list(
         User.objects.filter(
             is_active=True,
+            is_superuser=False,
             profile__public_profile_visibility=True,
             stewarded_challenges__is_public=True,
         )
@@ -47,7 +48,7 @@ def _active_stewards_queryset(limit=4):
     if len(stewards) < limit:
         existing_ids = {u.id for u in stewards}
         extras = list(
-            User.objects.filter(is_active=True, profile__public_profile_visibility=True)
+            User.objects.filter(is_active=True, is_superuser=False, profile__public_profile_visibility=True)
             .exclude(id__in=existing_ids)
             .select_related("profile")
             .order_by("id")[: limit - len(stewards)]
@@ -427,3 +428,49 @@ def how_it_works(request):
 
 def guidelines(request):
     return render(request, "public/guidelines.html")
+
+
+def healthz_view(request):
+    """Lightweight container health check verifying Django and database connectivity."""
+    from django.db import connection
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+            cursor.fetchone()
+        return JsonResponse({"status": "ok", "database": "connected"})
+    except Exception as exc:
+        return JsonResponse({"status": "error", "detail": str(exc)}, status=503)
+
+
+def search_view(request):
+    from apps.authorities.models import Authority
+    query = (request.GET.get("q") or "").strip()
+    context = {
+        "query": query,
+        "reports": [],
+        "challenges": [],
+        "posts": [],
+        "communities": [],
+        "members": [],
+        "authorities": [],
+    }
+    if query:
+        context["reports"] = ProblemReport.objects.filter(
+            status__in=PUBLIC_REPORT_STATUSES
+        ).filter(Q(title__icontains=query) | Q(description__icontains=query)).select_related("category", "locality")[:15]
+        context["challenges"] = Challenge.objects.filter(is_public=True).exclude(
+            stage=Challenge.Stage.DRAFT
+        ).filter(Q(title__icontains=query) | Q(problem_statement__icontains=query)).select_related("category", "locality")[:15]
+        context["posts"] = Post.objects.filter(
+            Q(title__icontains=query) | Q(content__icontains=query)
+        ).select_related("author")[:15]
+        context["communities"] = Community.objects.filter(
+            is_active=True
+        ).filter(Q(name__icontains=query) | Q(description__icontains=query))[:15]
+        context["members"] = User.objects.filter(
+            is_active=True, is_superuser=False, profile__public_profile_visibility=True
+        ).filter(Q(display_name__icontains=query) | Q(profile__bio__icontains=query)).prefetch_related("verification_requests", "authority_representations")[:15]
+        context["authorities"] = Authority.objects.filter(
+            verification_status=Authority.VerificationStatus.VERIFIED
+        ).filter(Q(name__icontains=query) | Q(jurisdiction__icontains=query))[:15]
+    return render(request, "public/search.html", context)

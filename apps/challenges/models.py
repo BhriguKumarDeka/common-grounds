@@ -142,6 +142,10 @@ class Challenge(models.Model):
         return f"[{self.get_stage_display()}] {self.title}"
 
 class ChallengeSource(models.Model):
+    class RelationshipType(models.TextChoices):
+        LINKED = "linked", "Linked (Related Reference)"
+        TRANSFERRED = "transferred", "Transferred (Primary Resolution)"
+
     challenge = models.ForeignKey(
         Challenge,
         on_delete=models.CASCADE,
@@ -151,6 +155,11 @@ class ChallengeSource(models.Model):
         "reports.ProblemReport",
         on_delete=models.CASCADE,
         related_name="challenge_links"
+    )
+    relationship_type = models.CharField(
+        max_length=20,
+        choices=RelationshipType.choices,
+        default=RelationshipType.LINKED,
     )
     linked_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,

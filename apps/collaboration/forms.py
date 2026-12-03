@@ -1,5 +1,5 @@
 from django import forms
-from .models import SolutionProposal, TeamTask, Comment
+from .models import SolutionProposal, TeamTask
 
 class SolutionProposalForm(forms.ModelForm):
     class Meta:

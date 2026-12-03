@@ -4,165 +4,320 @@
 {% block title %}Review Case #{{ case.id }} — Common Grounds{% endblock %}
 
 {% block content %}
-<div class="page-shell py-6 space-y-6">
-    <nav class="app-breadcrumbs" aria-label="Breadcrumb">
-        <a href="{% url 'moderation:queue' %}">Moderation Queue</a>
-        <span class="app-breadcrumbs-sep" aria-hidden="true">/</span>
-        <span class="app-breadcrumbs-current">Case #{{ case.id }}</span>
-    </nav>
+<div class="page-shell py-6 space-y-5"
+     x-data="{
+        viewTab: 'brief',
+        actionMode: 'decide',
+        routeType: 'challenge'
+     }">
 
-    <div class="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111216] p-5 sm:p-6 shadow-xs space-y-3">
-        <div class="flex flex-wrap items-center gap-2 text-xs">
-            <span class="font-mono font-bold px-2.5 py-0.5 rounded-md bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-700">CASE #{{ case.id }}</span>
-            <span class="font-mono text-zinc-500 dark:text-zinc-400">{{ report.public_reference }}</span>
-            <span class="px-2.5 py-0.5 rounded-full font-semibold bg-[#0094FC]/15 text-[#006CE6] dark:text-[#38bdf8]">{{ report.get_status_display }}</span>
-            <span class="px-2.5 py-0.5 rounded-full font-semibold bg-pink-500/15 text-pink-600 dark:text-pink-300">{{ case.get_priority_display }} priority</span>
+    <!-- Breadcrumb + Actions Header -->
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-zinc-200 dark:border-zinc-800">
+        <div class="space-y-1.5">
+            <nav class="app-breadcrumbs" aria-label="Breadcrumb">
+                <a href="{% url 'moderation:queue' %}">Moderation Queue</a>
+                <span class="app-breadcrumbs-sep" aria-hidden="true">/</span>
+                <span class="app-breadcrumbs-current">Case #{{ case.id }}</span>
+            </nav>
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+                <span class="font-mono font-bold px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100">CASE #{{ case.id }}</span>
+                <span class="cg-badge cg-badge--sky">{{ report.get_status_display }}</span>
+                <span class="highlight-yellow px-2.5 py-0.5 rounded-full text-[11px] font-bold">{{ case.get_priority_display }} priority</span>
+                <span class="cg-badge bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">{{ report.get_resolution_status_display }}</span>
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-zinc-950 dark:text-zinc-50 font-display">{{ report.title }}</h1>
+            <p class="text-xs text-zinc-500 dark:text-zinc-400">
+                Reporter: <strong class="text-zinc-900 dark:text-zinc-100">{{ report.get_attribution }}</strong> &middot;
+                Submitted {{ report.submitted_at|date:"M d, Y H:i" }} &middot;
+                Pin: <strong class="{% if report.location_public %}text-emerald-600 dark:text-emerald-400{% else %}text-amber-600 dark:text-amber-300{% endif %}">{% if report.location_public %}Public{% else %}Protected{% endif %}</strong>
+            </p>
         </div>
-        <h1 class="text-2xl sm:text-3xl font-extrabold text-zinc-950 dark:text-zinc-50 font-display">
-            {{ report.title }}
-        </h1>
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-500 dark:text-zinc-400">
-            <span>Reporter: <strong class="text-zinc-800 dark:text-zinc-200">{{ report.get_attribution }}</strong></span>
-            <span>Submitted {{ report.submitted_at|date:"M d, Y H:i" }}</span>
-            <span>Location visibility: <strong class="{% if report.location_public %}text-emerald-600 dark:text-emerald-400{% else %}text-amber-700 dark:text-amber-300{% endif %}">{% if report.location_public %}Public pin{% else %}Protected (moderators &amp; submitter only){% endif %}</strong></span>
+
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <a href="{% url 'moderation:duplicate_review' report_ref=report.public_reference %}" class="cg-btn-quiet px-4 py-2 text-xs">
+                Compare Related / AI Check
+            </a>
+            {% if report.status == 'accepted' or report.status == 'linked' %}
+                <a href="{% url 'challenges:create' %}?report={{ report.public_reference }}" class="btn-warm px-4 py-2 text-xs font-bold">
+                    Synthesize Challenge &rarr;
+                </a>
+            {% endif %}
         </div>
     </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
-        <!-- Left 2 Cols: Report Context & Evidence -->
-        <div class="lg:col-span-2 space-y-6">
-            <div class="bg-white dark:bg-[#121215] rounded-xl border border-zinc-200 dark:border-zinc-800 p-6 space-y-4 shadow-xs text-xs text-zinc-700 dark:text-zinc-300">
-                <h3 class="text-base font-bold text-zinc-950 dark:text-zinc-50 font-display">Report Information</h3>
-                
-                <div class="grid grid-cols-2 gap-4 pb-4 border-b border-zinc-100 dark:border-zinc-800">
-                    <div>
-                        <span class="text-zinc-400 dark:text-zinc-500 font-medium">Category</span>
-                        <p class="font-bold text-zinc-950 dark:text-zinc-50 mt-0.5">{{ report.category.name }}</p>
-                    </div>
-                    <div>
-                        <span class="text-zinc-400 dark:text-zinc-500 font-medium">Locality</span>
-                        <p class="font-bold text-zinc-950 dark:text-zinc-50 mt-0.5">{{ report.locality.full_hierarchy_path }}</p>
-                    </div>
-                    <div>
-                        <span class="text-zinc-400 dark:text-zinc-500 font-medium">Affected Groups</span>
-                        <p class="font-bold text-zinc-950 dark:text-zinc-50 mt-0.5">{{ report.affected_group }}</p>
-                    </div>
-                    <div>
-                        <span class="text-zinc-400 dark:text-zinc-500 font-medium">Approximate Landmark</span>
-                        <p class="font-bold text-zinc-950 dark:text-zinc-50 mt-0.5">{{ report.approximate_location|default:"None" }}</p>
-                    </div>
-                </div>
+    <!-- Stepped Civic Lifecycle Track -->
+    <div class="cg-panel px-5 py-3.5">
+        <div class="status-track !mt-0">
+            <span class="status-track-step is-complete"></span>
+            <span class="status-track-line {% if report.visibility_status == 'public' %}is-complete{% endif %}"></span>
+            <span class="status-track-step {% if report.visibility_status == 'public' %}is-complete{% else %}is-current{% endif %}"></span>
+            <span class="status-track-line {% if authority_cases or linked_sources %}is-complete{% endif %}"></span>
+            <span class="status-track-step {% if authority_cases or linked_sources %}is-complete{% endif %}"></span>
+            <span class="status-track-line {% if report.resolution_status == 'resolved' %}is-complete{% endif %}"></span>
+            <span class="status-track-step {% if report.resolution_status == 'resolved' %}is-complete{% endif %}"></span>
+        </div>
+        <div class="status-track-labels font-semibold">
+            <span>Submitted (Private)</span>
+            <span>Public / Moderated</span>
+            <span>Challenged / Escalated</span>
+            <span>Verified Impact</span>
+        </div>
+    </div>
 
-                <div class="space-y-1.5 pt-2">
-                    <span class="text-zinc-400 dark:text-zinc-500 font-medium">Observation Description</span>
-                    <p class="leading-relaxed bg-zinc-50 dark:bg-[#0e0e11] border border-zinc-100 dark:border-zinc-800 p-4 rounded-xl text-zinc-800 dark:text-zinc-200">{{ report.description|linebreaks }}</p>
-                </div>
+    <!-- SPLIT WORKSPACE: Left Master Inspector | Right Action Workbench -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
-                {% if evidence_items %}
-                    <div class="space-y-2.5 pt-3 border-t border-zinc-100 dark:border-zinc-800">
-                        <span class="text-zinc-500 dark:text-zinc-400 font-semibold">Uploaded Evidence ({{ evidence_items|length }})</span>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            {% for ev in evidence_items %}
-                                <div class="p-3 bg-zinc-50 dark:bg-[#0e0e11] rounded-xl border border-zinc-200 dark:border-zinc-800 space-y-1.5">
-                                    <div class="flex items-center justify-between gap-2">
-                                        <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded {% if ev.visibility == 'public' %}bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300{% else %}bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300{% endif %}">
-                                            {{ ev.get_visibility_display }}
-                                        </span>
-                                        <span class="text-[10px] font-mono text-zinc-400">Private storage</span>
-                                    </div>
-                                    <a href="{{ ev.get_access_url }}" class="font-semibold block truncate text-sky-600 dark:text-sky-400 hover:underline" target="_blank" rel="noopener">{{ ev.file.name }}</a>
-                                    {% if ev.description %}<p class="text-[11px] text-zinc-500 dark:text-zinc-400">{{ ev.description }}</p>{% endif %}
-                                </div>
-                            {% endfor %}
-                        </div>
-                    </div>
-                {% endif %}
+        <!-- LEFT 7 COLS: Tabbed Inspector -->
+        <div class="lg:col-span-7 space-y-4">
+            <div class="cg-segmented">
+                <button type="button" @click="viewTab = 'brief'" :class="viewTab === 'brief' ? 'is-active' : ''" class="cg-seg-tab">Report Brief</button>
+                <button type="button" @click="viewTab = 'evidence'" :class="viewTab === 'evidence' ? 'is-active' : ''" class="cg-seg-tab">Evidence ({{ evidence_items|length }})</button>
+                <button type="button" @click="viewTab = 'audit'" :class="viewTab === 'audit' ? 'is-active' : ''" class="cg-seg-tab">Audit Trail ({{ actions|length }})</button>
             </div>
 
-            <!-- Audit Trail of Previous Actions -->
-            <div class="bg-white dark:bg-[#111216] rounded-2xl border border-zinc-200 dark:border-zinc-800 p-6 space-y-4 shadow-xs text-xs">
-                <div class="flex items-center justify-between">
-                    <h3 class="text-sm font-bold text-zinc-950 dark:text-zinc-50 font-display">Chain of Custody &amp; Decision Audit Trail</h3>
-                    <span class="font-mono text-[11px] text-zinc-500">{{ actions|length }} record{{ actions|length|pluralize }}</span>
+            <!-- TAB 1: Brief & Context -->
+            <section x-show="viewTab === 'brief'" class="cg-panel p-6 space-y-5 text-xs">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pb-4 border-b border-zinc-200/70 dark:border-zinc-800">
+                    <div>
+                        <span class="text-zinc-400 block">Category</span>
+                        <strong class="text-sm text-zinc-950 dark:text-zinc-50 mt-0.5 block">{{ report.category.name }}</strong>
+                    </div>
+                    <div>
+                        <span class="text-zinc-400 block">Locality</span>
+                        <strong class="text-sm text-zinc-950 dark:text-zinc-50 mt-0.5 block">{{ report.locality.full_hierarchy_path }}</strong>
+                    </div>
+                    <div>
+                        <span class="text-zinc-400 block">Affected Groups</span>
+                        <strong class="text-zinc-900 dark:text-zinc-100 mt-0.5 block">{{ report.affected_group }}</strong>
+                    </div>
+                    <div>
+                        <span class="text-zinc-400 block">Approximate Landmark</span>
+                        <strong class="text-zinc-900 dark:text-zinc-100 mt-0.5 block">{{ report.approximate_location|default:"None specified" }}</strong>
+                    </div>
                 </div>
-                <div class="space-y-3 border-l-2 border-zinc-200 dark:border-zinc-800 pl-4">
-                    {% for act in actions %}
-                        <div class="relative p-3.5 bg-zinc-50 dark:bg-[#0e0e11] rounded-xl border border-zinc-200 dark:border-zinc-800 space-y-1.5">
-                            <div class="flex flex-wrap items-center justify-between gap-2 font-bold text-zinc-900 dark:text-zinc-100">
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <span class="font-mono uppercase text-[11px] px-2 py-0.5 rounded bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">{{ act.action }}</span>
-                                    {% if act.before_state and act.after_state %}
-                                        <span class="font-mono text-[11px] font-normal text-zinc-500 dark:text-zinc-400">{{ act.before_state }} &rarr; {{ act.after_state }}</span>
-                                    {% endif %}
-                                </div>
-                                <span class="text-zinc-400 dark:text-zinc-500 font-mono font-normal">{{ act.created_at|date:"M d, H:i" }}</span>
+
+                <div class="space-y-2">
+                    <span class="font-bold text-zinc-500 block">Observation Description</span>
+                    <div class="cg-panel-muted p-4 text-sm text-zinc-800 dark:text-zinc-200 leading-relaxed">
+                        {{ report.description|linebreaks }}
+                    </div>
+                </div>
+
+                {% if linked_sources or authority_cases %}
+                    <div class="pt-3 border-t border-zinc-200/70 dark:border-zinc-800 space-y-2.5">
+                        <span class="font-bold text-zinc-500 block">Connected Workflows</span>
+                        {% for src in linked_sources %}
+                            <a href="{% url 'challenges:challenge_detail' slug=src.challenge.slug %}" class="cg-panel-muted p-3 flex items-center justify-between hover:border-[#0094FC]">
+                                <span><strong class="text-zinc-950 dark:text-zinc-50">{{ src.challenge.title }}</strong> &middot; {{ src.get_relationship_type_display }}</span>
+                                <span class="text-[#0094FC] font-bold">&rarr;</span>
+                            </a>
+                        {% endfor %}
+                        {% for ac in authority_cases %}
+                            <a href="{% url 'authorities:case_detail' ref=ac.public_reference %}" class="cg-panel-muted p-3 flex items-center justify-between hover:border-[#0094FC]">
+                                <span><strong class="text-zinc-950 dark:text-zinc-50">{{ ac.authority.name }}</strong> &middot; {{ ac.get_status_display }}</span>
+                                <span class="text-[#0094FC] font-bold">Open Case &rarr;</span>
+                            </a>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            </section>
+
+            <!-- TAB 2: Evidence Vault -->
+            <section x-show="viewTab === 'evidence'" x-cloak class="cg-panel p-6 space-y-4 text-xs">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-sm font-bold text-zinc-950 dark:text-zinc-50">Private &amp; Public Evidence Files</h2>
+                    <span class="text-zinc-400">{{ evidence_items|length }} item{{ evidence_items|length|pluralize }}</span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {% for ev in evidence_items %}
+                        <div class="cg-panel-muted p-3.5 space-y-1.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="cg-badge {% if ev.visibility == 'public' %}bg-emerald-50 text-emerald-700{% else %}bg-amber-50 text-amber-800{% endif %}">
+                                    {{ ev.get_visibility_display }}
+                                </span>
+                                <span class="text-[10px] font-mono text-zinc-400">Private vault</span>
                             </div>
-                            <p class="text-zinc-700 dark:text-zinc-300">{{ act.reason }}</p>
-                            {% if act.internal_notes %}
-                                <p class="text-[11px] text-amber-800 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-500/10 rounded-lg px-2.5 py-1.5">Internal note: {{ act.internal_notes }}</p>
-                            {% endif %}
-                            <span class="block text-[11px] text-zinc-500 dark:text-zinc-400">Reviewed by {{ act.moderator.get_public_name }}</span>
+                            <a href="{{ ev.get_access_url }}" class="font-bold block truncate text-[#0094FC] hover:underline" target="_blank" rel="noopener">{{ ev.file.name }}</a>
+                            {% if ev.description %}<p class="text-[11px] text-zinc-500">{{ ev.description }}</p>{% endif %}
                         </div>
                     {% empty %}
-                        <p class="text-zinc-400 dark:text-zinc-500 italic">No prior audit decisions recorded for this case yet.</p>
+                        <p class="col-span-2 py-6 text-center text-zinc-400">No separate files attached to this report.</p>
                     {% endfor %}
                 </div>
-            </div>
+            </section>
+
+            <!-- TAB 3: Audit Trail -->
+            <section x-show="viewTab === 'audit'" x-cloak class="cg-panel p-6 space-y-4 text-xs">
+                <h2 class="text-sm font-bold text-zinc-950 dark:text-zinc-50">Chain of Custody &amp; Moderator Decisions</h2>
+                <div class="space-y-3 border-l-2 border-zinc-200 dark:border-zinc-800 pl-4">
+                    {% for act in actions %}
+                        <div class="cg-panel-muted p-3.5 space-y-1.5">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex items-center gap-2">
+                                    <span class="cg-badge cg-badge--sky">{{ act.action }}</span>
+                                    {% if act.before_state and act.after_state %}
+                                        <span class="font-mono text-[11px] text-zinc-500">{{ act.before_state }} &rarr; {{ act.after_state }}</span>
+                                    {% endif %}
+                                </div>
+                                <span class="font-mono text-[11px] text-zinc-400">{{ act.created_at|date:"M d, H:i" }}</span>
+                            </div>
+                            <p class="text-zinc-800 dark:text-zinc-200">{{ act.reason }}</p>
+                            {% if act.internal_notes %}
+                                <p class="text-[11px] text-amber-700 dark:text-amber-300">Internal note: {{ act.internal_notes }}</p>
+                            {% endif %}
+                            <span class="block text-[11px] text-zinc-400">Reviewed by {{ act.moderator.get_public_name }}</span>
+                        </div>
+                    {% empty %}
+                        <p class="text-zinc-400 italic py-4">No prior audit decisions recorded for this case yet.</p>
+                    {% endfor %}
+                </div>
+            </section>
         </div>
 
-        <!-- Right Col: Moderator Action Form -->
-        <div>
-            <div class="bg-white dark:bg-[#121215] rounded-xl border border-zinc-200 dark:border-zinc-800 p-6 space-y-4 shadow-xs sticky top-20">
-                <h3 class="text-base font-bold text-zinc-950 dark:text-zinc-50 font-display">Moderator Decision</h3>
-                <a href="{% url 'moderation:duplicate_review' report_ref=report.public_reference %}" class="block rounded-xl border border-sky-200 dark:border-sky-900/60 bg-sky-50 dark:bg-[#10222c] px-4 py-3 text-sm font-bold text-sky-800 dark:text-[#72cdf8] hover:bg-sky-100 dark:hover:bg-[#153545]">Find related reports <span class="mt-1 block text-xs font-normal text-sky-700 dark:text-zinc-400">Optional Groq suggestions and moderator folders</span></a>
-                {% if report.status == 'accepted' or report.status == 'linked' %}
-                    <a href="{% url 'challenges:create' %}?report={{ report.public_reference }}" class="btn-cool block text-center px-4 py-2.5 text-xs font-bold">Synthesize Challenge from Report</a>
-                {% endif %}
-                
-                <form method="post" class="space-y-4 text-xs">
-                    {% csrf_token %}
+        <!-- RIGHT 5 COLS: Focused Single-Task Action Workbench -->
+        <aside class="lg:col-span-5 lg:sticky lg:top-6 space-y-4">
+            <div class="cg-panel p-5 space-y-4">
+                <!-- Mode Switcher (One Task Active At A Time!) -->
+                <div class="cg-segmented w-full grid grid-cols-2 sm:grid-cols-4 text-center">
+                    <button type="button" @click="actionMode = 'decide'" :class="actionMode === 'decide' ? 'is-active' : ''" class="cg-seg-tab !px-2">Decision</button>
+                    <button type="button" @click="actionMode = 'route'" :class="actionMode === 'route' ? 'is-active' : ''" class="cg-seg-tab !px-2">Route</button>
+                    <button type="button" @click="actionMode = 'escalate'" :class="actionMode === 'escalate' ? 'is-active' : ''" class="cg-seg-tab !px-2">Municipal</button>
+                    <button type="button" @click="actionMode = 'update'" :class="actionMode === 'update' ? 'is-active' : ''" class="cg-seg-tab !px-2">Update</button>
+                </div>
 
+                <!-- MODE 1: Verify / Request Info / Decline -->
+                <form x-show="actionMode === 'decide'" method="post" class="space-y-3.5 text-xs">
+                    {% csrf_token %}
                     <div>
-                        <label class="block font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Select Action</label>
-                        <select name="action_type" required class="w-full px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 font-medium bg-white dark:bg-[#0e0e11] text-zinc-900 dark:text-zinc-100 outline-none">
-                            <option value="accept">Accept for Challenge Consideration</option>
+                        <label class="block font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">Moderation Decision</label>
+                        <select name="action_type" required class="cg-input">
+                            <option value="accept">Green Flag — Accept Publicly</option>
                             <option value="request_info">Request Clarification from Submitter</option>
                             <option value="decline">Decline Report</option>
                         </select>
                     </div>
-
                     <div>
-                        <label class="block font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Public Explanation / Reason</label>
-                        <textarea name="reason" rows="3" required placeholder="State why this action is taken (visible to submitter)..." class="w-full px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-[#0e0e11] text-zinc-900 dark:text-zinc-100 outline-none"></textarea>
+                        <label class="block font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">Public Reason (visible to submitter)</label>
+                        <textarea name="reason" rows="3" required placeholder="Explain what was verified or what clarification is needed..." class="cg-input resize-none"></textarea>
                     </div>
-
                     <div>
-                        <label class="block font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Internal Moderator Notes</label>
-                        <textarea name="internal_notes" rows="2" placeholder="Private internal governance notes..." class="w-full px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-[#0e0e11] text-zinc-900 dark:text-zinc-100 outline-none"></textarea>
+                        <label class="block font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">Internal Moderator Notes</label>
+                        <textarea name="internal_notes" rows="2" placeholder="Optional private governance note..." class="cg-input resize-none"></textarea>
                     </div>
-
-                    <button type="submit" class="btn-warm w-full py-2.5 font-bold cursor-pointer">
+                    <button type="submit" class="btn-warm w-full py-2.5 text-xs font-bold cursor-pointer">
                         Record Decision
                     </button>
                 </form>
+
+                <!-- MODE 2: Route to Challenge or Issue Folder -->
+                <div x-show="actionMode === 'route'" x-cloak class="space-y-4 text-xs">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-bold text-zinc-700 dark:text-zinc-300">Routing Target</span>
+                        <div class="cg-segmented">
+                            <button type="button" @click="routeType = 'challenge'" :class="routeType === 'challenge' ? 'is-active' : ''" class="cg-seg-tab !py-1 !px-2.5">Challenge</button>
+                            <button type="button" @click="routeType = 'folder'" :class="routeType === 'folder' ? 'is-active' : ''" class="cg-seg-tab !py-1 !px-2.5">Folder</button>
+                        </div>
+                    </div>
+
+                    <form x-show="routeType === 'challenge'" method="post" action="{% url 'moderation:case_route' case_id=case.id %}" class="space-y-3">
+                        {% csrf_token %}
+                        <select name="challenge_id" required class="cg-input">
+                            <option value="">Select target Challenge...</option>
+                            {% for ch in available_challenges %}
+                                <option value="{{ ch.id }}">{{ ch.title }} ({{ ch.get_stage_display }})</option>
+                            {% endfor %}
+                        </select>
+                        <input type="text" name="relationship_note" placeholder="Relationship context note (optional)" class="cg-input">
+                        <div class="grid grid-cols-2 gap-2.5 pt-1">
+                            <button type="submit" name="route_action" value="link_challenge" class="cg-btn-quiet py-2 text-xs cursor-pointer">Link Reference</button>
+                            <button type="submit" name="route_action" value="transfer_challenge" class="btn-warm py-2 text-xs font-bold cursor-pointer">Transfer Primary</button>
+                        </div>
+                    </form>
+
+                    <form x-show="routeType === 'folder'" x-cloak method="post" action="{% url 'moderation:case_route' case_id=case.id %}" class="space-y-3">
+                        {% csrf_token %}
+                        <input type="hidden" name="route_action" value="add_to_folder">
+                        <select name="folder_id" class="cg-input">
+                            <option value="">Choose existing folder...</option>
+                            {% for f in existing_folders %}
+                                <option value="{{ f.id }}">{{ f.name }}</option>
+                            {% endfor %}
+                        </select>
+                        <input type="text" name="new_folder_name" placeholder="Or start a new folder name..." class="cg-input">
+                        <button type="submit" class="btn-warm w-full py-2.5 text-xs font-bold cursor-pointer">Group in Folder</button>
+                    </form>
+
+                    <div class="pt-3 border-t border-zinc-200/70 dark:border-zinc-800">
+                        <form method="post" action="{% url 'moderation:case_route' case_id=case.id %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="route_action" value="keep_independent">
+                            <button type="submit" class="cg-btn-quiet w-full py-2 text-xs cursor-pointer">
+                                Keep as Independent Public Report
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- MODE 3: Escalate to Verified Municipal Institution -->
+                <form x-show="actionMode === 'escalate'" x-cloak method="post" action="{% url 'moderation:case_route' case_id=case.id %}" class="space-y-3 text-xs">
+                    {% csrf_token %}
+                    <input type="hidden" name="route_action" value="escalate_authority">
+                    <div>
+                        <label class="block font-bold text-zinc-700 dark:text-zinc-300 mb-1">Verified Institution</label>
+                        <select name="authority_id" required class="cg-input">
+                            <option value="">Select Institution...</option>
+                            {% for auth in verified_authorities %}
+                                <option value="{{ auth.id }}">{{ auth.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block font-bold text-zinc-700 dark:text-zinc-300 mb-1">Department</label>
+                            <select name="department_id" class="cg-input">
+                                <option value="">Any Department</option>
+                                {% for auth in verified_authorities %}
+                                    {% for dept in auth.departments.all %}
+                                        <option value="{{ dept.id }}">{{ auth.name }} — {{ dept.name }}</option>
+                                    {% endfor %}
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block font-bold text-zinc-700 dark:text-zinc-300 mb-1">Priority</label>
+                            <select name="priority" class="cg-input">
+                                <option value="medium">Medium</option>
+                                <option value="high">High</option>
+                                <option value="urgent">Urgent</option>
+                                <option value="low">Low</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-zinc-700 dark:text-zinc-300 mb-1">Escalation Brief</label>
+                        <textarea name="escalation_reason" rows="3" required minlength="10" placeholder="Action requested from municipal engineering team..." class="cg-input resize-none"></textarea>
+                    </div>
+                    <button type="submit" class="btn-warm w-full py-2.5 text-xs font-bold cursor-pointer">
+                        Escalate to Municipal Case
+                    </button>
+                </form>
+
+                <!-- MODE 4: Public Work Update -->
+                <div x-show="actionMode === 'update'" x-cloak class="space-y-3 text-xs">
+                    {% if report.status == 'accepted' or report.status == 'linked' %}
+                        <form method="post" action="{% url 'moderation:publish_work_update' case_id=case.id %}" class="space-y-3">
+                            {% csrf_token %}
+                            <input name="summary" maxlength="180" required placeholder="Short headline, e.g. Site inspection completed" class="cg-input">
+                            <textarea name="details" rows="3" minlength="20" maxlength="3000" required placeholder="Describe field work done and what evidence demonstrates..." class="cg-input resize-none"></textarea>
+                            <input name="evidence_url" type="url" placeholder="Public evidence link (optional)" class="cg-input">
+                            <button class="btn-warm w-full py-2.5 text-xs font-bold cursor-pointer" type="submit">Publish to Report Timeline</button>
+                        </form>
+                    {% else %}
+                        <p class="py-6 text-center text-zinc-400">Accept or link this report publicly before posting work timeline updates.</p>
+                    {% endif %}
+                </div>
             </div>
-        </div>
-
+        </aside>
     </div>
-
-    {% if report.status == 'accepted' or report.status == 'linked' %}
-        <section class="frost-surface-layer rounded-2xl p-5 sm:p-6 space-y-3">
-            <h2 class="text-lg font-bold text-zinc-900 dark:text-zinc-100">Publish a work update</h2>
-            <p class="text-sm text-zinc-600 dark:text-zinc-400">Record what was done and link public evidence. Neighbours can then confirm or raise a concern on the report timeline.</p>
-            <form method="post" action="{% url 'moderation:publish_work_update' case_id=case.id %}" class="space-y-3">{% csrf_token %}
-                <input name="summary" maxlength="180" required placeholder="Short update, e.g. Site inspection completed" class="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900">
-                <textarea name="details" rows="3" minlength="20" maxlength="3000" required placeholder="Describe the work completed and what the evidence demonstrates." class="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"></textarea>
-                <input name="evidence_url" type="url" placeholder="Public evidence link (optional)" class="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900">
-                <button class="btn-warm cursor-pointer rounded-full px-4 py-2 text-sm font-bold" type="submit">Publish to report timeline</button>
-            </form>
-        </section>
-    {% endif %}
-
 </div>
 {% endblock %}

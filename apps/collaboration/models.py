@@ -312,3 +312,29 @@ class Comment(models.Model):
 
     def is_root(self):
         return self.parent is None
+
+
+class CommentUpvote(models.Model):
+    comment = models.ForeignKey(
+        Comment,
+        on_delete=models.CASCADE,
+        related_name="upvote_records",
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="comment_upvote_records",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("comment", "user"),
+                name="unique_comment_upvote_per_user",
+            )
+        ]
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.user.get_public_name()} upvoted comment #{self.comment_id}"

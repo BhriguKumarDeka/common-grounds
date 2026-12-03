@@ -1,7 +1,7 @@
 from django import forms
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
-from .models import User, Profile, Skill
+from .models import User, Profile, VerificationRequest, ModeratorApplication
 
 _INPUT_CLS = "w-full px-4 py-2.5 rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-zinc-100/75 dark:bg-zinc-900/80 text-zinc-950 dark:text-zinc-50 placeholder-zinc-400 dark:placeholder-zinc-500 focus:bg-white dark:focus:bg-zinc-900 focus:ring-2 focus:ring-[#0094FC]/25 focus:border-[#0094FC] outline-none transition text-sm"
 
@@ -108,7 +108,16 @@ class EmailLoginForm(forms.Form):
 class ProfileForm(forms.ModelForm):
     class Meta:
         model = Profile
-        fields = ("bio", "locality", "skills", "interests", "public_profile_visibility", "avatar_style", "profile_image")
+        fields = (
+            "bio",
+            "locality",
+            "skills",
+            "interests",
+            "public_profile_visibility",
+            "email_notifications",
+            "avatar_style",
+            "profile_image",
+        )
         widgets = {
             "bio": forms.Textarea(attrs={
                 "rows": 4,
@@ -129,3 +138,41 @@ class ProfileForm(forms.ModelForm):
         if image and image.size > 5 * 1024 * 1024:
             raise forms.ValidationError("Choose an image smaller than 5 MB.")
         return image
+
+
+class VerificationRequestForm(forms.ModelForm):
+    class Meta:
+        model = VerificationRequest
+        fields = ("badge_type", "domain_summary", "credential_notes", "supporting_document")
+        widgets = {
+            "badge_type": forms.Select(attrs={"class": _INPUT_CLS}),
+            "domain_summary": forms.TextInput(attrs={
+                "class": _INPUT_CLS,
+                "placeholder": "e.g. Civil Engineer, Hydrology Specialist, Ward Volunteer Lead",
+            }),
+            "credential_notes": forms.Textarea(attrs={
+                "rows": 3,
+                "class": _INPUT_CLS + " resize-none",
+                "placeholder": "Describe relevant credentials, community work, or certifications...",
+            }),
+            "supporting_document": forms.ClearableFileInput(attrs={"class": _INPUT_CLS + " file:mr-3"}),
+        }
+
+
+class ModeratorApplicationForm(forms.ModelForm):
+    class Meta:
+        model = ModeratorApplication
+        fields = ("locality", "motivation", "experience")
+        widgets = {
+            "locality": forms.Select(attrs={"class": _INPUT_CLS}),
+            "motivation": forms.Textarea(attrs={
+                "rows": 3,
+                "class": _INPUT_CLS + " resize-none",
+                "placeholder": "Why would you like to help review civic reports responsibly?",
+            }),
+            "experience": forms.Textarea(attrs={
+                "rows": 3,
+                "class": _INPUT_CLS + " resize-none",
+                "placeholder": "Optional prior mediation, community coordination, or civic verification experience",
+            }),
+        }

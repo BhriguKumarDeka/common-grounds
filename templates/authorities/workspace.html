@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% load hugeicons_stroke %}
+
+{% block title %}Municipal Representative Workspace — Common Grounds{% endblock %}
+
+{% block content %}
+<div class="page-shell py-6 space-y-5">
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-zinc-200 dark:border-zinc-800">
+        <div class="space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+                <h1 class="text-2xl font-extrabold text-zinc-950 dark:text-zinc-50 font-display">Municipal Authority Workspace</h1>
+                <span class="highlight-yellow px-2.5 py-0.5 rounded-full text-[11px] font-bold">Verified Official</span>
+            </div>
+            <p class="text-xs text-zinc-500 dark:text-zinc-400">
+                {% for rep in reps %}
+                    <strong class="text-zinc-800 dark:text-zinc-200">{{ rep.authority.name }}</strong>{% if rep.department %} &middot; {{ rep.department.name }}{% endif %}{% if not forloop.last %}; {% endif %}
+                {% endfor %}
+            </p>
+        </div>
+
+        <form method="get" class="flex items-center gap-2 text-xs">
+            <select name="status" class="cg-input !w-auto !py-2">
+                <option value="all" {% if status_filter == 'all' %}selected{% endif %}>All Case Statuses</option>
+                {% for val, label in status_choices %}
+                    <option value="{{ val }}" {% if status_filter == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" class="cg-btn-quiet px-4 py-2 text-xs cursor-pointer">Filter</button>
+        </form>
+    </div>
+
+    <div class="cg-panel divide-y divide-zinc-200/70 dark:divide-zinc-800">
+        {% for acase in cases %}
+            <article class="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-zinc-50/70 dark:hover:bg-zinc-900/50 transition-colors">
+                <div class="space-y-1.5 min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap text-xs">
+                        <span class="cg-badge cg-badge--sky">{{ acase.get_status_display }}</span>
+                        <span class="cg-badge {% if acase.priority == 'urgent' or acase.priority == 'high' %}bg-rose-50 text-rose-700{% else %}bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300{% endif %}">
+                            {{ acase.get_priority_display }}
+                        </span>
+                        <span class="font-mono text-zinc-400">#{{ acase.public_reference|slice:":8" }}</span>
+                        {% if acase.locality %}<span class="text-zinc-500">&middot; {{ acase.locality.name }}</span>{% endif %}
+                        {% if acase.department %}<span class="text-zinc-500">&middot; {{ acase.department.name }}</span>{% endif %}
+                    </div>
+                    <h2 class="text-base font-bold text-zinc-950 dark:text-zinc-50">{{ acase.problem_report.title }}</h2>
+                    <p class="text-xs text-zinc-600 dark:text-zinc-300 line-clamp-2">{{ acase.escalation_reason }}</p>
+                </div>
+
+                <div class="shrink-0">
+                    <a href="{% url 'authorities:case_detail' ref=acase.public_reference %}" class="btn-warm px-4 py-2 text-xs font-bold inline-flex items-center gap-1.5">
+                        Open Case &rarr;
+                    </a>
+                </div>
+            </article>
+        {% empty %}
+            <div class="p-10 text-center space-y-1.5">
+                <p class="text-sm font-bold text-zinc-800 dark:text-zinc-200">No escalated cases in your jurisdiction.</p>
+                <p class="text-xs text-zinc-500">Moderators escalate verified civic issues here when municipal work is required.</p>
+            </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

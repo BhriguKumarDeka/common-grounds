@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% load hugeicons_stroke %}
+
+{% block title %}Public Impact Archive — Common Grounds{% endblock %}
+
+{% block content %}
+<div class="page-shell py-6 space-y-6" x-data="{ archiveTab: 'verified' }">
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-4 border-b border-zinc-200 dark:border-zinc-800">
+        <div class="space-y-1">
+            <div class="flex items-center gap-2">
+                <h1 class="text-2xl sm:text-3xl font-extrabold text-zinc-950 dark:text-zinc-50 font-display">Verified Impact Archive</h1>
+                <span class="highlight-yellow px-2.5 py-0.5 rounded-full text-[11px] font-bold">Public Accountability</span>
+            </div>
+            <p class="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">
+                Independently inspected civic resolutions, before-and-after proof, and citizen re-verification records.
+            </p>
+        </div>
+
+        <div class="cg-segmented shrink-0">
+            <button type="button" @click="archiveTab = 'verified'" :class="archiveTab === 'verified' ? 'is-active' : ''" class="cg-seg-tab">Verified Receipts ({{ receipts|length }})</button>
+            <button type="button" @click="archiveTab = 'review'" :class="archiveTab === 'review' ? 'is-active' : ''" class="cg-seg-tab">Needs Community Check ({{ pending_submissions|length }})</button>
+        </div>
+    </div>
+
+    <!-- Clean Inline Filter Bar -->
+    <form method="get" class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 text-xs">
+        <input type="text" name="q" value="{{ query }}" placeholder="Search resolutions..." class="cg-input">
+        <select name="category" class="cg-input">
+            <option value="">All Categories</option>
+            {% for cat in categories %}
+                <option value="{{ cat.slug }}" {% if selected_category == cat.slug %}selected{% endif %}>{{ cat.name }}</option>
+            {% endfor %}
+        </select>
+        <select name="locality" class="cg-input">
+            <option value="">All Localities</option>
+            {% for loc in localities %}
+                <option value="{{ loc.id }}" {% if selected_locality == loc.id|stringformat:"s" %}selected{% endif %}>{{ loc.name }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="cg-btn-quiet py-2 text-xs cursor-pointer">Apply Filters</button>
+    </form>
+
+    <!-- Verified Impact Receipts -->
+    <section x-show="archiveTab === 'verified'" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {% for receipt in receipts %}
+            <article class="cg-panel p-5 space-y-3 flex flex-col justify-between">
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between text-xs">
+                        <span class="cg-badge bg-emerald-50 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">Verified Resolved</span>
+                        <span class="text-zinc-400">{{ receipt.published_at|date:"M j, Y" }}</span>
+                    </div>
+                    <h2 class="text-base font-bold text-zinc-950 dark:text-zinc-50">
+                        {% if receipt.problem_report %}{{ receipt.problem_report.title }}{% elif receipt.challenge %}{{ receipt.challenge.title }}{% else %}{{ receipt.completion_submission.target_title }}{% endif %}
+                    </h2>
+                    <p class="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed line-clamp-3">{{ receipt.summary }}</p>
+                </div>
+                <div class="pt-3 border-t border-zinc-200/70 dark:border-zinc-800 flex items-center justify-between text-xs">
+                    <span class="text-zinc-500">Verified by {{ receipt.verified_by.get_public_name }}</span>
+                    <a href="{% url 'impact:receipt_detail' ref=receipt.public_reference %}" class="font-bold text-[#0094FC] hover:underline">Open Receipt &rarr;</a>
+                </div>
+            </article>
+        {% empty %}
+            <div class="md:col-span-2 py-12 text-center text-xs text-zinc-500">
+                No verified impact receipts match your filter.
+            </div>
+        {% endfor %}
+    </section>
+
+    <!-- Open Community Re-Verification Queue -->
+    <section x-show="archiveTab === 'review'" x-cloak class="cg-panel divide-y divide-zinc-200/70 dark:divide-zinc-800">
+        {% for sub in pending_submissions %}
+            <article class="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs">
+                <div class="space-y-1 min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="cg-badge {% if sub.status == 'disputed' %}bg-rose-50 text-rose-700{% else %}highlight-yellow{% endif %}">{{ sub.get_status_display }}</span>
+                        <span class="text-zinc-400">{{ sub.confirm_count }} confirm &middot; {{ sub.dispute_count }} dispute</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-zinc-950 dark:text-zinc-50">{{ sub.target_title }}</h3>
+                    <p class="text-zinc-600 dark:text-zinc-300 line-clamp-2">{{ sub.completion_description }}</p>
+                </div>
+                <a href="{% url 'impact:submission_detail' ref=sub.public_reference %}" class="btn-warm px-4 py-2 text-xs font-bold shrink-0">Inspect &amp; Check &rarr;</a>
+            </article>
+        {% empty %}
+            <p class="p-10 text-center text-xs text-zinc-500">All submitted completions have been verified.</p>
+        {% endfor %}
+    </section>
+</div>
+{% endblock %}

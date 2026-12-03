@@ -7,8 +7,17 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from datetime import timedelta
 from django.views.decorators.http import require_POST
-from .models import Community, CommunityMembership, Post, PostComment
+from .models import (
+    Community,
+    CommunityMembership,
+    Post,
+    PostComment,
+    PostMedia,
+    PostReaction,
+    PostBookmark,
+)
 from apps.accounts.models import Notification
+from apps.moderation.models import AuditEvent
 from apps.taxonomy.models import Category
 from apps.geography.models import Locality
 from apps.reports.models import ProblemReport
@@ -77,12 +86,19 @@ def community_detail_view(request, slug):
         .order_by("-created_at")
     )
     posts = Paginator(posts, 10).get_page(request.GET.get("page"))
-    memberships = Paginator(community.memberships.select_related("user", "user__profile").prefetch_related("user__profile__skills"), 24).get_page(request.GET.get("members_page"))
-    can_delete = not community.posts.exists() and community.memberships.count() <= 1
+    memberships = Paginator(
+        community.memberships.filter(status=CommunityMembership.Status.ACTIVE)
+        .select_related("user", "user__profile")
+        .prefetch_related("user__profile__skills"),
+        24,
+    ).get_page(request.GET.get("members_page"))
+    can_delete = not community.posts.exists() and community.memberships.filter(status=CommunityMembership.Status.ACTIVE).count() <= 1
 
     is_member = False
     if request.user.is_authenticated:
-        is_member = CommunityMembership.objects.filter(community=community, user=request.user).exists()
+        is_member = CommunityMembership.objects.filter(
+            community=community, user=request.user, status=CommunityMembership.Status.ACTIVE
+        ).exists()
 
     related_challenges = Challenge.objects.filter(is_public=True).exclude(stage=Challenge.Stage.DRAFT)
     if community.category:
@@ -112,8 +128,47 @@ def manage_community_view(request, slug):
     action = request.POST.get("action")
     if action in {"close", "reopen"}:
         community.is_active = action == "reopen"
-        community.save(update_fields=["is_active"])
+        community.status = Community.Status.ACTIVE if action == "reopen" else Community.Status.CLOSED
+        community.save(update_fields=["is_active", "status"])
+        AuditEvent.objects.create(
+            actor=request.user,
+            action=f"social.community.{action}",
+            target_type="Community",
+            target_id=str(community.id),
+        )
         messages.success(request, "Community closed." if action == "close" else "Community reopened.")
+    elif action == "remove_member":
+        target_id = request.POST.get("user_id")
+        reason = (request.POST.get("removal_reason") or "Removed by community administrator").strip()[:300]
+        membership = CommunityMembership.objects.filter(
+            community=community,
+            user_id=target_id,
+            status=CommunityMembership.Status.ACTIVE,
+        ).select_related("user").first()
+        if not membership or membership.user_id == community.created_by_id:
+            messages.error(request, "Cannot remove this member.")
+        else:
+            membership.status = CommunityMembership.Status.REMOVED
+            membership.removed_by = request.user
+            membership.removal_reason = reason
+            membership.removed_at = timezone.now()
+            membership.save(update_fields=["status", "removed_by", "removal_reason", "removed_at"])
+            AuditEvent.objects.create(
+                actor=request.user,
+                action="social.community.member_removed",
+                target_type="CommunityMembership",
+                target_id=str(membership.id),
+                previous_data={"status": "active", "user": membership.user.email},
+                new_data={"status": "removed", "reason": reason},
+            )
+            Notification.notify(
+                recipient=membership.user,
+                actor=request.user,
+                verb=f"removed you from community '{community.name}' ({reason})",
+                category=Notification.Category.SOCIAL,
+                target_url="/social/communities/",
+            )
+            messages.success(request, f"Removed {membership.user.get_public_name()} from {community.name}.")
     elif action == "delete":
         has_content = community.posts.exists() or community.memberships.exclude(user=request.user).exists()
         if has_content:
@@ -130,6 +185,12 @@ def manage_community_view(request, slug):
 def toggle_community_membership_htmx(request, slug):
     community = get_object_or_404(Community, slug=slug, is_active=True)
     membership = CommunityMembership.objects.filter(community=community, user=request.user).first()
+    if membership and membership.status == CommunityMembership.Status.REMOVED:
+        messages.error(request, "You were removed from this community by its administrator.")
+        return render(request, "social/partials/community_join_btn.html", {
+            "community": community,
+            "is_member": False,
+        })
     if membership:
         membership.delete()
         is_member = False
@@ -282,6 +343,13 @@ def create_post_view(request):
         longitude=longitude,
         has_map_pin=latitude is not None and longitude is not None,
     )
+    for extra_file in request.FILES.getlist("media_files"):
+        if extra_file.size <= 5 * 1024 * 1024:
+            try:
+                clean_extra = sanitize_report_image(extra_file)
+                PostMedia.objects.create(post=post, file=clean_extra, media_type=PostMedia.MediaType.IMAGE)
+            except ValueError:
+                pass
 
     if request.headers.get("HX-Request") and not request.headers.get("HX-Boosted"):
         return render(request, "public/partials/feed_post_card.html", {
@@ -316,11 +384,20 @@ def delete_own_post_view(request, ref):
 @require_POST
 def toggle_post_like_htmx(request, ref):
     post = get_object_or_404(Post, public_reference=ref)
+    reaction_type = request.POST.get("reaction_type", PostReaction.ReactionType.LIKE)
+    if reaction_type not in dict(PostReaction.ReactionType.choices):
+        reaction_type = PostReaction.ReactionType.LIKE
     if post.likes.filter(id=request.user.id).exists():
         post.likes.remove(request.user)
+        PostReaction.objects.filter(post=post, user=request.user).delete()
         is_liked = False
     else:
         post.likes.add(request.user)
+        PostReaction.objects.update_or_create(
+            post=post,
+            user=request.user,
+            defaults={"reaction_type": reaction_type},
+        )
         is_liked = True
         Notification.notify(
             recipient=post.author,
@@ -335,6 +412,55 @@ def toggle_post_like_htmx(request, ref):
         "is_liked": is_liked,
         "count": post.likes.count(),
     })
+
+
+@login_required
+@require_POST
+def toggle_bookmark_view(request):
+    post_ref = request.POST.get("post_ref", "").strip()
+    challenge_slug = request.POST.get("challenge_slug", "").strip()
+    report_ref = request.POST.get("report_ref", "").strip()
+
+    if post_ref:
+        post = get_object_or_404(Post, public_reference=post_ref)
+        bm = PostBookmark.objects.filter(user=request.user, post=post).first()
+        if bm:
+            bm.delete()
+            messages.info(request, "Removed post from bookmarks.")
+        else:
+            PostBookmark.objects.create(user=request.user, post=post)
+            messages.success(request, "Saved post to your bookmarks.")
+    elif challenge_slug:
+        challenge = get_object_or_404(Challenge, slug=challenge_slug)
+        bm = PostBookmark.objects.filter(user=request.user, challenge=challenge).first()
+        if bm:
+            bm.delete()
+            messages.info(request, "Removed challenge from bookmarks.")
+        else:
+            PostBookmark.objects.create(user=request.user, challenge=challenge)
+            messages.success(request, "Saved challenge to your bookmarks.")
+    elif report_ref:
+        report = get_object_or_404(ProblemReport, public_reference=report_ref)
+        bm = PostBookmark.objects.filter(user=request.user, problem_report=report).first()
+        if bm:
+            bm.delete()
+            messages.info(request, "Removed report from bookmarks.")
+        else:
+            PostBookmark.objects.create(user=request.user, problem_report=report)
+            messages.success(request, "Saved report to your bookmarks.")
+
+    return _safe_redirect_back(request, fallback="social:bookmarks")
+
+
+@login_required
+def bookmarks_list_view(request):
+    bookmarks = request.user.bookmarks.select_related(
+        "post",
+        "post__author",
+        "challenge",
+        "problem_report",
+    ).order_by("-created_at")
+    return render(request, "social/bookmarks.html", {"bookmarks": bookmarks})
 
 
 @login_required

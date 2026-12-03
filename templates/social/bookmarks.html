@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% load hugeicons_stroke %}
+
+{% block title %}Saved Bookmarks — Common Grounds{% endblock %}
+
+{% block content %}
+<div class="page-shell py-6 space-y-6">
+    <div class="frost-surface-layer rounded-3xl p-6 flex items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-extrabold text-zinc-950 dark:text-zinc-50">Saved Bookmarks</h1>
+            <p class="text-xs text-zinc-500">Civic reports, challenges, and community updates you bookmarked for follow-up.</p>
+        </div>
+        <a href="{% url 'public:feed' %}" class="btn-cool px-4 py-2 text-xs font-bold">Back to Feed &rarr;</a>
+    </div>
+
+    <div class="space-y-3">
+        {% for bm in bookmarks %}
+            <article class="frost-surface-layer rounded-3xl p-5 flex items-center justify-between gap-4 text-xs">
+                <div class="space-y-1 min-w-0">
+                    {% if bm.post %}
+                        <span class="cg-badge cg-badge--sky">Community Post</span>
+                        <h2 class="text-sm font-bold text-zinc-950 dark:text-zinc-50">{{ bm.post.title|default:bm.post.content|truncatechars:80 }}</h2>
+                        <span class="text-zinc-400">By {{ bm.post.author.get_public_name }} &middot; {{ bm.created_at|date:"M d, Y" }}</span>
+                    {% elif bm.challenge %}
+                        <span class="cg-badge bg-emerald-50 text-emerald-700">Challenge</span>
+                        <a href="{% url 'challenges:challenge_detail' slug=bm.challenge.slug %}" class="text-sm font-bold text-zinc-950 dark:text-zinc-50 hover:text-[#0094FC] block">{{ bm.challenge.title }}</a>
+                    {% elif bm.problem_report %}
+                        <span class="cg-badge bg-amber-50 text-amber-800">Problem Report</span>
+                        <a href="{% url 'reports:report_tracking' ref=bm.problem_report.public_reference %}" class="text-sm font-bold text-zinc-950 dark:text-zinc-50 hover:text-[#0094FC] block">{{ bm.problem_report.title }}</a>
+                    {% endif %}
+                </div>
+
+                <form method="post" action="{% url 'social:toggle_bookmark' %}">
+                    {% csrf_token %}
+                    {% if bm.post %}<input type="hidden" name="post_ref" value="{{ bm.post.public_reference }}">{% endif %}
+                    {% if bm.challenge %}<input type="hidden" name="challenge_slug" value="{{ bm.challenge.slug }}">{% endif %}
+                    {% if bm.problem_report %}<input type="hidden" name="report_ref" value="{{ bm.problem_report.public_reference }}">{% endif %}
+                    <button type="submit" class="px-3 py-1.5 rounded-full font-bold bg-rose-50 text-rose-700 hover:bg-rose-100 cursor-pointer">Remove</button>
+                </form>
+            </article>
+        {% empty %}
+            <div class="frost-surface-layer rounded-3xl p-10 text-center text-xs text-zinc-500">
+                You have no bookmarked items yet. Save posts, reports, or challenges from the Community Feed.
+            </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

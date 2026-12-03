@@ -1,40 +1,261 @@
 {% extends "base.html" %}
+{% load hugeicons_stroke %}
+
 {% block title %}Synthesize Challenge — Common Grounds{% endblock %}
 
 {% block content %}
-<div class="page-shell max-w-3xl py-6 space-y-5">
-    <nav class="app-breadcrumbs" aria-label="Breadcrumb">
-        <a href="{% url 'challenges:explore' %}">Challenges</a>
-        <span class="app-breadcrumbs-sep" aria-hidden="true">/</span>
-        <span class="app-breadcrumbs-current">Synthesize challenge</span>
-    </nav>
-    <section class="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#121215] p-6 space-y-4">
-        <div>
-            <h1 class="text-xl font-bold text-zinc-950 dark:text-zinc-50 font-display">Synthesize a Civic Challenge</h1>
-            <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Turn reviewed community observations into a structured brief with explicit scope and desired outcomes.</p>
+<div class="page-shell py-6 space-y-6"
+     x-data="{
+        step: {% if form.stage.errors %}3{% elif form.background.errors or form.desired_outcome.errors or form.scope_in.errors or form.scope_out.errors %}2{% else %}1{% endif %},
+        titleVal: '{{ form.title.value|default:''|escapejs }}',
+        problemVal: '{{ form.problem_statement.value|default:''|escapejs }}',
+        outcomeVal: '{{ form.desired_outcome.value|default:''|escapejs }}',
+        scopeInVal: '{{ form.scope_in.value|default:''|escapejs }}',
+        scopeOutVal: '{{ form.scope_out.value|default:''|escapejs }}',
+        stageVal: '{{ form.stage.value|default:'open_contributions'|escapejs }}',
+        sourceOpen: true,
+        get readiness() {
+            let score = 0;
+            if (this.titleVal.trim().length > 4) score += 25;
+            if (this.problemVal.trim().length > 10) score += 25;
+            if (this.outcomeVal.trim().length > 6) score += 20;
+            if (this.scopeInVal.trim().length > 4) score += 15;
+            if (this.scopeOutVal.trim().length > 4) score += 15;
+            return score;
+        }
+     }">
+
+    <!-- Breadcrumb + Studio Header -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-zinc-200 dark:border-zinc-800">
+        <div class="space-y-1">
+            <nav class="app-breadcrumbs" aria-label="Breadcrumb">
+                <a href="{% url 'challenges:explore' %}">Challenges</a>
+                <span class="app-breadcrumbs-sep" aria-hidden="true">/</span>
+                <span class="app-breadcrumbs-current">Synthesize brief</span>
+            </nav>
+            <h1 class="text-2xl font-extrabold text-zinc-950 dark:text-zinc-50 font-display">Synthesize a Civic Challenge</h1>
+            <p class="text-xs text-zinc-500 dark:text-zinc-400">Shape verified neighbourhood issues into an actionable engineering &amp; volunteer brief.</p>
         </div>
-        {% if source_reports %}
-            <div class="rounded-xl bg-zinc-50 dark:bg-[#0e0e11] border border-zinc-200 dark:border-zinc-800 p-3.5 space-y-1.5 text-xs">
-                <p class="font-bold text-zinc-800 dark:text-zinc-200">Linking {{ source_reports|length }} accepted source report{{ source_reports|length|pluralize }}:</p>
-                {% for rep in source_reports %}
-                    <p class="text-zinc-600 dark:text-zinc-400">&bull; {{ rep.title }}</p>
-                {% endfor %}
-            </div>
-        {% endif %}
-        <form method="post" class="space-y-4 text-xs">
-            {% csrf_token %}
-            {% if report_ref %}<input type="hidden" name="report_ref" value="{{ report_ref }}">{% endif %}
-            {% if folder_id %}<input type="hidden" name="folder_id" value="{{ folder_id }}">{% endif %}
-            {% for field in form %}
-                <label class="block space-y-1">
-                    <span class="font-semibold text-zinc-700 dark:text-zinc-300">{{ field.label }}</span>
-                    {{ field }}
-                    {% for error in field.errors %}<span class="block text-rose-500">{{ error }}</span>{% endfor %}
-                </label>
-            {% endfor %}
+
+        <!-- Interactive Stepper Switch -->
+        <div class="cg-segmented self-start md:self-auto" role="tablist">
+            <button type="button" @click="step = 1" :class="step === 1 ? 'is-active' : ''" class="cg-seg-tab">1. Core Problem</button>
+            <button type="button" @click="step = 2" :class="step === 2 ? 'is-active' : ''" class="cg-seg-tab">2. Scope &amp; Outcome</button>
+            <button type="button" @click="step = 3" :class="step === 3 ? 'is-active' : ''" class="cg-seg-tab">3. Stage &amp; Publish</button>
+        </div>
+    </div>
+
+    {% if form.errors %}
+        <div class="cg-panel border-rose-300 dark:border-rose-800 p-4 text-xs text-rose-700 dark:text-rose-300 space-y-1">
+            <strong class="block font-bold">Please review the highlighted fields before publishing:</strong>
             {{ form.non_field_errors }}
-            <button type="submit" class="btn-warm px-5 py-2.5 text-xs font-bold cursor-pointer">Publish Challenge Brief</button>
-        </form>
-    </section>
+            {% for field in form %}
+                {% if field.errors %}<span class="block">&bull; <strong>{{ field.label }}:</strong> {{ field.errors|join:", " }}</span>{% endif %}
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <form method="post" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {% csrf_token %}
+        {% if report_ref %}<input type="hidden" name="report_ref" value="{{ report_ref }}">{% endif %}
+        {% if folder_id %}<input type="hidden" name="folder_id" value="{{ folder_id }}">{% endif %}
+
+        <!-- LEFT 7 COLS: Progressive Interactive Builder -->
+        <div class="lg:col-span-7 space-y-5">
+
+            {% if source_reports %}
+                <div class="cg-panel overflow-hidden">
+                    <button type="button" @click="sourceOpen = !sourceOpen" class="w-full px-5 py-3 flex items-center justify-between text-xs font-bold text-zinc-900 dark:text-zinc-100 hover:bg-zinc-50 dark:hover:bg-zinc-900/60 cursor-pointer">
+                        <span class="flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-[#0094FC]"></span>
+                            Linking {{ source_reports|length }} accepted source report{{ source_reports|length|pluralize }}
+                        </span>
+                        <span class="text-zinc-400" x-text="sourceOpen ? 'Hide' : 'Show'"></span>
+                    </button>
+                    <div x-show="sourceOpen" class="px-5 pb-3.5 pt-1 border-t border-zinc-200/70 dark:border-zinc-800 space-y-1.5 text-xs">
+                        {% for rep in source_reports %}
+                            <div class="flex items-center justify-between gap-2 py-1">
+                                <span class="text-zinc-700 dark:text-zinc-300 font-semibold truncate">&bull; {{ rep.title }}</span>
+                                <span class="text-[11px] text-zinc-400 shrink-0">{{ rep.locality.name }}</span>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            {% endif %}
+
+            <!-- STAGE 1: Core Problem & Geography -->
+            <section x-show="step === 1" class="cg-panel p-6 space-y-5">
+                <div class="flex items-center justify-between border-b border-zinc-200/70 dark:border-zinc-800 pb-3.5">
+                    <div>
+                        <span class="text-[11px] font-bold text-[#0094FC] block">Step 1 of 3</span>
+                        <h2 class="text-base font-bold text-zinc-950 dark:text-zinc-50">Define the challenge &amp; locality</h2>
+                    </div>
+                </div>
+
+                <div class="space-y-4 text-xs">
+                    <div>
+                        <label for="{{ form.title.id_for_label }}" class="block font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">Challenge Title</label>
+                        <input type="text" name="{{ form.title.html_name }}" id="{{ form.title.id_for_label }}"
+                               x-model="titleVal" maxlength="200" required
+                               placeholder="e.g. Solar Pathway Lighting Along Deer Park West Trail"
+                               class="cg-input">
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label for="{{ form.category.id_for_label }}" class="block font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">Domain Category</label>
+                            {{ form.category }}
+                        </div>
+                        <div>
+                            <label for="{{ form.locality.id_for_label }}" class="block font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">Focus Locality</label>
+                            {{ form.locality }}
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="{{ form.problem_statement.id_for_label }}" class="block font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">Concrete Problem Statement</label>
+                        <textarea name="{{ form.problem_statement.html_name }}" id="{{ form.problem_statement.id_for_label }}"
+                                  x-model="problemVal" rows="4" required
+                                  placeholder="What specifically needs fixing and who is affected locally?"
+                                  class="cg-input resize-y">{{ form.problem_statement.value|default:'' }}</textarea>
+                    </div>
+                </div>
+
+                <div class="flex justify-end pt-2 border-t border-zinc-200/70 dark:border-zinc-800">
+                    <button type="button" @click="step = 2" class="btn-warm px-5 py-2 text-xs font-bold cursor-pointer">
+                        Continue to Scope &rarr;
+                    </button>
+                </div>
+            </section>
+
+            <!-- STAGE 2: Context, Outcomes & Explicit Boundaries -->
+            <section x-show="step === 2" x-cloak class="cg-panel p-6 space-y-5">
+                <div class="border-b border-zinc-200/70 dark:border-zinc-800 pb-3.5">
+                    <span class="text-[11px] font-bold text-[#0094FC] block">Step 2 of 3</span>
+                    <h2 class="text-base font-bold text-zinc-950 dark:text-zinc-50">Background, outcomes &amp; boundaries</h2>
+                </div>
+
+                <div class="space-y-4 text-xs">
+                    <div>
+                        <label for="{{ form.background.id_for_label }}" class="block font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">Local Context &amp; Background</label>
+                        <textarea name="{{ form.background.html_name }}" id="{{ form.background.id_for_label }}"
+                                  rows="3" placeholder="Why does this matter now and what observations led here?"
+                                  class="cg-input resize-y">{{ form.background.value|default:'' }}</textarea>
+                    </div>
+
+                    <div>
+                        <label for="{{ form.desired_outcome.id_for_label }}" class="block font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">Desired Measurable Outcome</label>
+                        <textarea name="{{ form.desired_outcome.html_name }}" id="{{ form.desired_outcome.id_for_label }}"
+                                  x-model="outcomeVal" rows="2" placeholder="Clear definition of success when resolved..."
+                                  class="cg-input resize-y">{{ form.desired_outcome.value|default:'' }}</textarea>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                        <div class="cg-panel-muted p-3.5 space-y-1.5 border-l-2 border-l-emerald-500">
+                            <label for="{{ form.scope_in.id_for_label }}" class="block font-bold text-emerald-700 dark:text-emerald-300">In Scope (Our Control)</label>
+                            <textarea name="{{ form.scope_in.html_name }}" id="{{ form.scope_in.id_for_label }}"
+                                      x-model="scopeInVal" rows="3" placeholder="Field audits, prototypes, signage..."
+                                      class="cg-input resize-none">{{ form.scope_in.value|default:'' }}</textarea>
+                        </div>
+                        <div class="cg-panel-muted p-3.5 space-y-1.5 border-l-2 border-l-amber-500">
+                            <label for="{{ form.scope_out.id_for_label }}" class="block font-bold text-amber-700 dark:text-amber-300">Out of Scope</label>
+                            <textarea name="{{ form.scope_out.html_name }}" id="{{ form.scope_out.id_for_label }}"
+                                      x-model="scopeOutVal" rows="3" placeholder="Statutory enforcement, heavy grid works..."
+                                      class="cg-input resize-none">{{ form.scope_out.value|default:'' }}</textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between pt-2 border-t border-zinc-200/70 dark:border-zinc-800">
+                    <button type="button" @click="step = 1" class="cg-btn-quiet px-4 py-2 text-xs cursor-pointer">&larr; Back</button>
+                    <button type="button" @click="step = 3" class="btn-warm px-5 py-2 text-xs font-bold cursor-pointer">Continue to Stage &rarr;</button>
+                </div>
+            </section>
+
+            <!-- STAGE 3: Launch Stage Selector & Publish -->
+            <section x-show="step === 3" x-cloak class="cg-panel p-6 space-y-5">
+                <div class="border-b border-zinc-200/70 dark:border-zinc-800 pb-3.5">
+                    <span class="text-[11px] font-bold text-[#0094FC] block">Step 3 of 3</span>
+                    <h2 class="text-base font-bold text-zinc-950 dark:text-zinc-50">Choose launch stage &amp; publish</h2>
+                </div>
+
+                <div class="space-y-3 text-xs">
+                    <label for="{{ form.stage.id_for_label }}" class="block font-bold text-zinc-700 dark:text-zinc-300">Initial Challenge Stage</label>
+                    <select name="{{ form.stage.html_name }}" id="{{ form.stage.id_for_label }}" x-model="stageVal" class="cg-input">
+                        {% for val, label in form.fields.stage.choices %}
+                            <option value="{{ val }}" {% if form.stage.value == val %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2">
+                        <button type="button" @click="stageVal = 'open_contributions'" :class="stageVal === 'open_contributions' ? 'border-[#0094FC] bg-[#E0F2FE]/60 dark:bg-[#0094FC]/15' : 'border-zinc-200 dark:border-zinc-800'" class="p-3 rounded-xl border text-left transition-colors cursor-pointer">
+                            <span class="font-bold block text-zinc-950 dark:text-zinc-50">Open Contributions</span>
+                            <span class="text-[11px] text-zinc-500">Invite proposals &amp; ideas publicly</span>
+                        </button>
+                        <button type="button" @click="stageVal = 'team_formation'" :class="stageVal === 'team_formation' ? 'border-[#0094FC] bg-[#E0F2FE]/60 dark:bg-[#0094FC]/15' : 'border-zinc-200 dark:border-zinc-800'" class="p-3 rounded-xl border text-left transition-colors cursor-pointer">
+                            <span class="font-bold block text-zinc-950 dark:text-zinc-50">Team Formation</span>
+                            <span class="text-[11px] text-zinc-50">Recruit local volunteers &amp; experts</span>
+                        </button>
+                        <button type="button" @click="stageVal = 'draft'" :class="stageVal === 'draft' ? 'border-[#FFD426] bg-[#FEF9C3]/60 dark:bg-[#FFD426]/15' : 'border-zinc-200 dark:border-zinc-800'" class="p-3 rounded-xl border text-left transition-colors cursor-pointer">
+                            <span class="font-bold block text-zinc-950 dark:text-zinc-50">Save as Draft</span>
+                            <span class="text-[11px] text-zinc-50">Keep private until refined</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between pt-3 border-t border-zinc-200/70 dark:border-zinc-800">
+                    <button type="button" @click="step = 2" class="cg-btn-quiet px-4 py-2 text-xs cursor-pointer">&larr; Back</button>
+                    <button type="submit" class="btn-warm px-6 py-2.5 text-xs font-bold cursor-pointer">
+                        Publish Challenge Brief
+                    </button>
+                </div>
+            </section>
+        </div>
+
+        <!-- RIGHT 5 COLS: Brief Readiness Dial + Live Preview -->
+        <aside class="lg:col-span-5 space-y-5 lg:sticky lg:top-6">
+            <div class="cg-panel p-5 space-y-4">
+                <div class="flex items-center gap-4">
+                    <div class="relative w-16 h-16 shrink-0 flex items-center justify-center">
+                        <svg class="cg-dial-svg w-16 h-16" viewBox="0 0 64 64">
+                            <circle class="cg-dial-track" cx="32" cy="32" r="26" stroke-width="6"></circle>
+                            <circle class="cg-dial-progress" cx="32" cy="32" r="26" stroke-width="6"
+                                    stroke="#0094FC"
+                                    stroke-dasharray="163.36"
+                                    :stroke-dashoffset="163.36 - (163.36 * readiness / 100)"></circle>
+                        </svg>
+                        <span class="absolute text-xs font-extrabold text-zinc-950 dark:text-zinc-50 tabular-nums" x-text="readiness + '%'"></span>
+                    </div>
+                    <div>
+                        <span class="text-xs font-bold text-zinc-950 dark:text-zinc-50 block">Brief Completeness Gauge</span>
+                        <p class="text-[11px] text-zinc-500 dark:text-zinc-400">Clear titles, measurable outcomes, and scope bounds help citizens form working teams faster.</p>
+                    </div>
+                </div>
+
+                <div class="h-px bg-zinc-200/70 dark:bg-zinc-800"></div>
+
+                <!-- Live Preview -->
+                <div class="space-y-2.5 text-xs">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-bold text-zinc-400">Live Card Preview</span>
+                        <span class="highlight-yellow px-2.5 py-0.5 rounded-full text-[10px] font-bold" x-text="stageVal.replace('_', ' ')"></span>
+                    </div>
+                    <h3 class="text-base font-bold text-zinc-950 dark:text-zinc-50 leading-snug" x-text="titleVal || 'Your Challenge Title Appears Here'"></h3>
+                    <p class="text-zinc-600 dark:text-zinc-300 leading-relaxed line-clamp-3" x-text="problemVal || 'Start typing a concrete local problem statement in Step 1...'"></p>
+
+                    <div class="grid grid-cols-2 gap-2 pt-1" x-show="scopeInVal || scopeOutVal" x-cloak>
+                        <div class="cg-panel-muted p-2.5 text-[11px]">
+                            <span class="font-bold text-emerald-600 dark:text-emerald-400 block">In scope</span>
+                            <span class="text-zinc-600 dark:text-zinc-300 line-clamp-2" x-text="scopeInVal || '—'"></span>
+                        </div>
+                        <div class="cg-panel-muted p-2.5 text-[11px]">
+                            <span class="font-bold text-amber-600 dark:text-amber-400 block">Out of scope</span>
+                            <span class="text-zinc-600 dark:text-zinc-300 line-clamp-2" x-text="scopeOutVal || '—'"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+    </form>
 </div>
 {% endblock %}

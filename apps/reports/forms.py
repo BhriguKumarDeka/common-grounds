@@ -1,5 +1,5 @@
 from django import forms
-from .models import ProblemReport, ReportEvidence
+from .models import ProblemReport
 
 
 _QUICK_INPUT = "w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-[#0e0e11] px-3.5 py-2 text-sm text-zinc-900 dark:text-zinc-100 outline-none focus:border-[#0094FC] focus:ring-2 focus:ring-[#0094FC]/15"

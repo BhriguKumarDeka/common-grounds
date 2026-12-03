@@ -17,6 +17,7 @@
                     <a href="{% url 'accounts:member_detail' user_id=item.author.id %}" class="text-xs font-bold text-zinc-950 dark:text-zinc-50 hover:underline truncate">
                         {{ item.author.get_public_name }}
                     </a>
+                    {% include "accounts/partials/user_badges.html" with target_user=item.author compact=True %}
                     {% if item.community %}
                         <span class="text-zinc-300 dark:text-zinc-600">&middot;</span>
                         <a href="{% url 'social:community_detail' slug=item.community.slug %}" class="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 hover:underline truncate">
@@ -30,6 +31,9 @@
         </div>
 
         <div class="flex items-center gap-1.5 shrink-0 relative">
+            {% if item.is_republication %}
+                <span class="cg-badge bg-emerald-50 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">Impact Update</span>
+            {% endif %}
             <span class="at-badge cg-badge--{{ item.post_type }}">
                 @{{ item.get_post_type_display|lower }}
             </span>
@@ -70,6 +74,26 @@
                         <span x-text="showMap ? 'Hide Map Pin' : 'Inspect Location Pin'"></span>
                     </button>
                 {% endif %}
+                {% if user.is_authenticated %}
+                    <form method="post" action="{% url 'social:toggle_bookmark' %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="post_ref" value="{{ item.public_reference }}">
+                        <button type="submit" class="frost-menu-item text-left">
+                            <span class="hgi-inline w-3.5 h-3.5">{% hgi_stroke name="file-01" size="14" color="currentColor" stroke_width="1.8" %}</span>
+                            <span>Save Bookmark</span>
+                        </button>
+                    </form>
+                    <form method="post" action="{% url 'moderation:flag_content' %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="target_type" value="post">
+                        <input type="hidden" name="target_id" value="{{ item.id }}">
+                        <input type="hidden" name="reason" value="misinformation">
+                        <button type="submit" class="frost-menu-item text-left text-rose-600 dark:text-rose-400">
+                            <span class="hgi-inline w-3.5 h-3.5">{% hgi_stroke name="alert-02" size="14" color="currentColor" stroke_width="1.8" %}</span>
+                            <span>Flag for Safety Review</span>
+                        </button>
+                    </form>
+                {% endif %}
             </div>
         </div>
     </div>
@@ -88,6 +112,13 @@
         {% if item.get_image_url %}
             <div class="rounded-xl overflow-hidden border border-stone-200/80 dark:border-white/[0.08] max-h-72 bg-stone-100 dark:bg-[#0e0e11]">
                 <img src="{{ item.get_image_url }}" alt="{{ item.title|default:'Community observation' }}" class="w-full h-full max-h-72 object-cover" loading="lazy">
+            </div>
+        {% endif %}
+        {% if item.media_items.all %}
+            <div class="grid grid-cols-2 gap-2">
+                {% for media in item.media_items.all %}
+                    <img src="{{ media.file.url }}" alt="{{ media.caption|default:'Attached photo' }}" class="w-full h-36 object-cover rounded-xl border border-stone-200/80 dark:border-white/[0.08]" loading="lazy">
+                {% endfor %}
             </div>
         {% endif %}
 

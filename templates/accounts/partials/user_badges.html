@@ -1,0 +1,25 @@
+{% load static %}
+{% if target_user.is_superuser %}
+    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300" title="Platform SuperAdmin">
+        SuperAdmin
+    </span>
+{% elif target_user.is_moderator %}
+    <span class="inline-flex items-center shrink-0" title="Community Moderator">
+        <img src="{% static 'badges/moderator.png' %}" alt="Community Moderator" class="{% if compact %}w-6 h-6{% else %}w-8 h-8{% endif %} object-contain shrink-0 drop-shadow-xs">
+    </span>
+{% endif %}
+{% if target_user.is_verified_expert %}
+    <span class="inline-flex items-center shrink-0" title="Verified Expert">
+        <img src="{% static 'badges/expert.png' %}" alt="Verified Expert" class="{% if compact %}w-6 h-6{% else %}w-8 h-8{% endif %} object-contain shrink-0 drop-shadow-xs">
+    </span>
+{% endif %}
+{% if target_user.is_verified_volunteer %}
+    <span class="inline-flex items-center shrink-0" title="Verified Volunteer">
+        <img src="{% static 'badges/volunteer.png' %}" alt="Verified Volunteer" class="{% if compact %}w-6 h-6{% else %}w-8 h-8{% endif %} object-contain shrink-0 drop-shadow-xs">
+    </span>
+{% endif %}
+{% if target_user.is_municipal_representative %}
+    <span class="inline-flex items-center shrink-0" title="Municipal Representative">
+        <img src="{% static 'badges/government.png' %}" alt="Municipal Representative" class="{% if compact %}w-6 h-6{% else %}w-8 h-8{% endif %} object-contain shrink-0 drop-shadow-xs">
+    </span>
+{% endif %}

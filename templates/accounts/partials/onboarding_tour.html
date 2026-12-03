@@ -1,0 +1,238 @@
+{% load static hugeicons_stroke %}
+<script>
+    window.cgOnboardingTour = function (autoStart) {
+        return {
+            open: false,
+            step: 0,
+            total: 5,
+            init() {
+                if (autoStart) {
+                    try {
+                        if (!localStorage.getItem('cgTourSeen_v1')) {
+                            this.open = true;
+                        }
+                    } catch (e) {
+                        this.open = true;
+                    }
+                }
+            },
+            startTour() {
+                this.step = 0;
+                this.open = true;
+            },
+            closeTour() {
+                this.open = false;
+                try {
+                    localStorage.setItem('cgTourSeen_v1', 'true');
+                } catch (e) {}
+            },
+            next() {
+                if (this.step < this.total - 1) {
+                    this.step += 1;
+                } else {
+                    this.closeTour();
+                }
+            },
+            prev() {
+                if (this.step > 0) {
+                    this.step -= 1;
+                }
+            }
+        };
+    };
+</script>
+
+<div x-data="cgOnboardingTour({{ start_onboarding_tour|yesno:'true,false' }})"
+     @cg-start-tour.window="startTour()"
+     @keydown.escape.window="if (open) closeTour()"
+     x-show="open"
+     x-cloak
+     role="dialog"
+     aria-modal="true"
+     aria-label="Common Grounds Welcome Tour"
+     class="fixed inset-0 z-[100] flex items-center justify-center p-4 frost-overlay">
+
+    <div @click.away="closeTour()"
+         x-transition:enter="anim-frost-enter"
+         x-transition:leave="anim-frost-leave"
+         class="frost-popover w-full max-w-xl overflow-hidden shadow-2xl">
+
+        <!-- Top progress hairline & header -->
+        <div class="h-1 bg-zinc-200/80 dark:bg-zinc-800 w-full">
+            <div class="h-full bg-[#0094FC] transition-all duration-300"
+                 :style="'width: ' + (((step + 1) / total) * 100) + '%'"></div>
+        </div>
+
+        <div class="px-6 pt-5 pb-3 flex items-center justify-between border-b border-zinc-200/70 dark:border-white/[0.08]">
+            <div class="flex items-center gap-2.5">
+                <img src="{% static 'images/commongroundslogo.png' %}" alt="Common Grounds" class="w-6 h-6 rounded-md object-cover">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-[#0094FC]">
+                    Quick Tour &middot; <span x-text="step + 1"></span>/<span x-text="total"></span>
+                </span>
+            </div>
+            <button type="button"
+                    @click="closeTour()"
+                    class="text-xs font-semibold text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer px-2 py-1 rounded-lg">
+                Skip tour
+            </button>
+        </div>
+
+        <!-- Tour Slides -->
+        <div class="p-6 space-y-5 min-h-[270px] flex flex-col justify-between">
+            <!-- Step 1: Navigation & Rail -->
+            <div x-show="step === 0" class="space-y-4">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold bg-[#E0F2FE] text-[#0369A1] dark:bg-[#009FFD]/20 dark:text-[#7DD3FC]">
+                    Navigation &amp; Shortcuts
+                </div>
+                <h2 class="text-xl font-extrabold text-zinc-950 dark:text-zinc-50 font-display">
+                    Find anything cleanly without clutter
+                </h2>
+                <p class="text-sm text-zinc-600 dark:text-zinc-300 leading-relaxed">
+                    Common Grounds stays calm and focused. Use the left rail to move between your neighborhood feed, working teams, and civic archive.
+                </p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 text-xs">
+                    <div class="p-3.5 rounded-2xl bg-zinc-50 dark:bg-white/[0.04] border border-zinc-200/70 dark:border-white/[0.08] space-y-1">
+                        <div class="font-bold text-zinc-900 dark:text-zinc-100 flex items-center justify-between">
+                            <span>Expand / collapse rail</span>
+                            <kbd class="px-1.5 py-0.5 rounded bg-zinc-200 dark:bg-zinc-800 text-[10px] font-mono">Ctrl+\</kbd>
+                        </div>
+                        <p class="text-zinc-500 dark:text-zinc-400">Click the sunny logo mark at the top-left corner anytime to open labels.</p>
+                    </div>
+                    <div class="p-3.5 rounded-2xl bg-zinc-50 dark:bg-white/[0.04] border border-zinc-200/70 dark:border-white/[0.08] space-y-1">
+                        <div class="font-bold text-zinc-900 dark:text-zinc-100 flex items-center justify-between">
+                            <span>Command jump</span>
+                            <kbd class="px-1.5 py-0.5 rounded bg-zinc-200 dark:bg-zinc-800 text-[10px] font-mono">Ctrl+K</kbd>
+                        </div>
+                        <p class="text-zinc-500 dark:text-zinc-400">Jump straight to searches, challenges, reports, or toggle dark mode.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 2: Community & Trust Badges -->
+            <div x-show="step === 1" class="space-y-4">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold bg-[#FEF9C3] text-[#854D0E] dark:bg-[#FFD426]/20 dark:text-[#FDE047]">
+                    Trusted People &amp; Badges
+                </div>
+                <h2 class="text-xl font-extrabold text-zinc-950 dark:text-zinc-50 font-display">
+                    Recognize verified civic roles at a glance
+                </h2>
+                <p class="text-sm text-zinc-600 dark:text-zinc-300 leading-relaxed">
+                    Hover over any emblem next to a member's name on the feed, comments, or directory to see their verified role:
+                </p>
+                <div class="grid grid-cols-2 gap-2.5 text-xs">
+                    <div class="p-3 rounded-2xl bg-zinc-50 dark:bg-white/[0.04] border border-zinc-200/70 dark:border-white/[0.08] flex items-center gap-3">
+                        <img src="{% static 'badges/expert.png' %}" alt="Verified Expert" class="w-8 h-8 object-contain shrink-0">
+                        <div>
+                            <div class="font-bold text-zinc-900 dark:text-zinc-100">Verified Expert</div>
+                            <div class="text-[11px] text-zinc-500">Domain specialists</div>
+                        </div>
+                    </div>
+                    <div class="p-3 rounded-2xl bg-zinc-50 dark:bg-white/[0.04] border border-zinc-200/70 dark:border-white/[0.08] flex items-center gap-3">
+                        <img src="{% static 'badges/volunteer.png' %}" alt="Verified Volunteer" class="w-8 h-8 object-contain shrink-0">
+                        <div>
+                            <div class="font-bold text-zinc-900 dark:text-zinc-100">Verified Volunteer</div>
+                            <div class="text-[11px] text-zinc-500">Active contributors</div>
+                        </div>
+                    </div>
+                    <div class="p-3 rounded-2xl bg-zinc-50 dark:bg-white/[0.04] border border-zinc-200/70 dark:border-white/[0.08] flex items-center gap-3">
+                        <img src="{% static 'badges/moderator.png' %}" alt="Community Moderator" class="w-8 h-8 object-contain shrink-0">
+                        <div>
+                            <div class="font-bold text-zinc-900 dark:text-zinc-100">Moderator</div>
+                            <div class="text-[11px] text-zinc-500">Safety &amp; triage stewards</div>
+                        </div>
+                    </div>
+                    <div class="p-3 rounded-2xl bg-zinc-50 dark:bg-white/[0.04] border border-zinc-200/70 dark:border-white/[0.08] flex items-center gap-3">
+                        <img src="{% static 'badges/government.png' %}" alt="Municipal Representative" class="w-8 h-8 object-contain shrink-0">
+                        <div>
+                            <div class="font-bold text-zinc-900 dark:text-zinc-100">Municipal Rep</div>
+                            <div class="text-[11px] text-zinc-500">City institution liaisons</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 3: Private Civic Reporting -->
+            <div x-show="step === 2" class="space-y-4">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold bg-[#E0F2FE] text-[#0369A1] dark:bg-[#009FFD]/20 dark:text-[#7DD3FC]">
+                    Privacy-First Reporting
+                </div>
+                <h2 class="text-xl font-extrabold text-zinc-950 dark:text-zinc-50 font-display">
+                    Report a neighborhood issue safely
+                </h2>
+                <p class="text-sm text-zinc-600 dark:text-zinc-300 leading-relaxed">
+                    Spot a broken streetlight, unsafe intersection, or drainage issue? Submit it through the <strong>Report issue</strong> wizard.
+                </p>
+                <div class="p-4 rounded-2xl bg-zinc-50 dark:bg-white/[0.04] border border-zinc-200/70 dark:border-white/[0.08] space-y-2 text-xs text-zinc-600 dark:text-zinc-300">
+                    <div class="font-bold text-zinc-900 dark:text-zinc-100">Your privacy stays protected:</div>
+                    <p>Exact street details and uploaded evidence photos stay visible only to you and community moderators until verified and summarized safely for public work.</p>
+                </div>
+                <div>
+                    <a href="{% url 'reports:report_wizard' %}" @click="closeTour()" class="text-xs font-bold text-[#0094FC] hover:underline">
+                        Open Report Wizard &rarr;
+                    </a>
+                </div>
+            </div>
+
+            <!-- Step 4: Challenges & Teams -->
+            <div x-show="step === 3" class="space-y-4">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold bg-[#FEF9C3] text-[#854D0E] dark:bg-[#FFD426]/20 dark:text-[#FDE047]">
+                    Collaborative Action
+                </div>
+                <h2 class="text-xl font-extrabold text-zinc-950 dark:text-zinc-50 font-display">
+                    Turn shared issues into Challenges &amp; Teams
+                </h2>
+                <p class="text-sm text-zinc-600 dark:text-zinc-300 leading-relaxed">
+                    Once moderators green-flag a report, it becomes a structured <strong>Civic Challenge</strong>. Neighbors propose solutions, discuss blueprints, join working teams, and track actionable tasks together.
+                </p>
+                <div class="flex items-center gap-4 text-xs">
+                    <a href="{% url 'challenges:explore' %}" @click="closeTour()" class="font-bold text-[#0094FC] hover:underline">Explore Challenges &rarr;</a>
+                    <a href="{% url 'social:communities_list' %}" @click="closeTour()" class="font-bold text-[#0094FC] hover:underline">Local Communities &rarr;</a>
+                </div>
+            </div>
+
+            <!-- Step 5: Municipal Escalation & Impact -->
+            <div x-show="step === 4" class="space-y-4">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
+                    Accountability &amp; Real Proof
+                </div>
+                <h2 class="text-xl font-extrabold text-zinc-950 dark:text-zinc-50 font-display">
+                    Official escalation &amp; public impact verification
+                </h2>
+                <p class="text-sm text-zinc-600 dark:text-zinc-300 leading-relaxed">
+                    High-priority issues escalate straight to verified Municipal Departments. Completed work is logged publicly with before/after evidence in the <strong>Impact Archive</strong> — and you can even request an expert or volunteer badge on your profile!
+                </p>
+                <div class="flex items-center gap-4 text-xs">
+                    <a href="{% url 'impact:archive' %}" @click="closeTour()" class="font-bold text-[#0094FC] hover:underline">View Impact Archive &rarr;</a>
+                    <a href="{% url 'accounts:profile' %}" @click="closeTour()" class="font-bold text-[#0094FC] hover:underline">Customize your profile &rarr;</a>
+                </div>
+            </div>
+
+            <!-- Footer controls -->
+            <div class="pt-4 border-t border-zinc-200/70 dark:border-white/[0.08] flex items-center justify-between gap-3">
+                <div class="flex items-center gap-1.5">
+                    <template x-for="idx in [0, 1, 2, 3, 4]" :key="idx">
+                        <button type="button"
+                                @click="step = idx"
+                                :aria-label="'Go to step ' + (idx + 1)"
+                                class="h-2 rounded-full transition-all cursor-pointer"
+                                :class="step === idx ? 'w-6 bg-[#0094FC]' : 'w-2 bg-zinc-300 dark:bg-zinc-700 hover:bg-zinc-400'"></button>
+                    </template>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <button type="button"
+                            x-show="step > 0"
+                            @click="prev()"
+                            class="cg-btn-quiet px-3.5 py-2 text-xs font-bold cursor-pointer">
+                        Back
+                    </button>
+                    <button type="button"
+                            @click="next()"
+                            class="btn-warm px-5 py-2 text-xs font-bold cursor-pointer">
+                        <span x-text="step === total - 1 ? 'Start exploring' : 'Next step'"></span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

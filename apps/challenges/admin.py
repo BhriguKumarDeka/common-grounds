@@ -3,7 +3,6 @@ from .models import (
     Challenge,
     ChallengeSource,
     ChallengeNeed,
-    ChallengeFollow,
     Milestone,
     ChallengeUpdate,
     OutcomeReport,

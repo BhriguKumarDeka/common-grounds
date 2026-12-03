@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+{% load hugeicons_stroke ui_tags %}
+
+{% block title %}Content Safety Flags — Common Grounds{% endblock %}
+
+{% block content %}
+<div class="page-shell py-6 space-y-6">
+    <!-- Top Header & Switch Tabs -->
+    <div class="cg-panel p-6 space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+            <div class="space-y-1">
+                <div class="flex items-center gap-2">
+                    <span class="hgi-inline w-5 h-5 text-rose-500">{% hgi_stroke name="alert-02" size="20" color="currentColor" stroke_width="1.9" %}</span>
+                    <h1 class="text-2xl font-extrabold text-zinc-950 dark:text-zinc-50 font-display">Content Safety &amp; Flags</h1>
+                    {% if open_count %}
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300 tabular-nums">
+                            {{ open_count }} open
+                        </span>
+                    {% endif %}
+                </div>
+                <p class="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">
+                    Inspect flagged posts, comments, discussions, and challenges directly before marking them resolved or dismissed.
+                </p>
+            </div>
+            <div class="flex items-center gap-2">
+                <a href="{% url 'moderation:queue' %}" class="cg-btn-quiet px-4 py-2 text-xs font-bold">
+                    Report Queue
+                </a>
+                <a href="{% url 'moderation:appeals' %}" class="cg-btn-quiet px-4 py-2 text-xs font-bold">
+                    Appeals
+                </a>
+            </div>
+        </div>
+
+        <div class="pt-3 border-t border-zinc-200/70 dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+            <div class="cg-segmented">
+                <a href="{% url 'moderation:flags_queue' %}?status=all" class="cg-segmented-item {% if status_filter == 'all' %}is-active{% endif %}">
+                    All ({{ open_count|add:reviewed_count }})
+                </a>
+                <a href="{% url 'moderation:flags_queue' %}?status=open" class="cg-segmented-item {% if status_filter == 'open' %}is-active{% endif %}">
+                    Open ({{ open_count }})
+                </a>
+                <a href="{% url 'moderation:flags_queue' %}?status=closed" class="cg-segmented-item {% if status_filter == 'closed' %}is-active{% endif %}">
+                    Reviewed ({{ reviewed_count }})
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Flags List -->
+    <div class="space-y-4">
+        {% for flag in flags %}
+            <article class="cg-panel p-5 space-y-4 text-xs" x-data="{ previewOpen: false }" @keydown.escape.window="previewOpen = false">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300">
+                            {{ flag.get_reason_display }}
+                        </span>
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#E0F2FE] text-[#0369A1] dark:bg-[#009FFD]/20 dark:text-[#7DD3FC]">
+                            {{ flag.get_target_type_display }} #{{ flag.target_id|truncatechars:14 }}
+                        </span>
+                        <span class="text-zinc-500 dark:text-zinc-400 inline-flex items-center gap-1 flex-wrap">
+                            Flagged by
+                            <a href="{% url 'accounts:member_detail' user_id=flag.reporter.id %}" class="font-bold text-zinc-900 dark:text-zinc-100 hover:underline">{{ flag.reporter.get_public_name }}</a>
+                            {% include "accounts/partials/user_badges.html" with target_user=flag.reporter compact=True %}
+                            &middot; {{ flag.created_at|short_timesince }} ago
+                        </span>
+                    </div>
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold {% if flag.status == 'open' %}bg-[#FEF9C3] text-[#854D0E] dark:bg-[#FFD426]/20 dark:text-[#FDE047]{% elif flag.status == 'resolved' %}bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300{% else %}bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300{% endif %}">
+                        {{ flag.get_status_display }}
+                    </span>
+                </div>
+
+                {% if flag.details %}
+                    <p class="text-xs text-zinc-600 dark:text-zinc-300">
+                        <span class="font-bold text-zinc-800 dark:text-zinc-200">Reporter note:</span> {{ flag.details }}
+                    </p>
+                {% endif %}
+
+                <!-- Flagged Content Preview Card -->
+                {% if flag.preview.exists %}
+                    <div class="cg-panel-muted p-4 space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                {% if flag.preview.author %}
+                                    <a href="{% url 'accounts:member_detail' user_id=flag.preview.author.id %}" class="w-6 h-6 rounded-full overflow-hidden bg-zinc-200 dark:bg-zinc-800 shrink-0 flex items-center justify-center text-[10px] font-bold">
+                                        {% if flag.preview.author.get_avatar_url %}
+                                            <img src="{{ flag.preview.author.get_avatar_url }}" alt="{{ flag.preview.author.get_public_name }}" class="w-full h-full object-cover">
+                                        {% else %}
+                                            {{ flag.preview.author.get_public_name|slice:":1"|upper }}
+                                        {% endif %}
+                                    </a>
+                                    <a href="{% url 'accounts:member_detail' user_id=flag.preview.author.id %}" class="font-bold text-zinc-900 dark:text-zinc-100 hover:underline truncate">
+                                        {{ flag.preview.author.get_public_name }}
+                                    </a>
+                                    {% include "accounts/partials/user_badges.html" with target_user=flag.preview.author compact=True %}
+                                {% endif %}
+                                {% if flag.preview.context_label %}
+                                    <span class="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">&middot; {{ flag.preview.context_label }}</span>
+                                {% endif %}
+                            </div>
+
+                            <div class="flex items-center gap-2 shrink-0">
+                                <button type="button"
+                                        @click="previewOpen = true"
+                                        class="cg-btn-quiet px-3 py-1.5 text-[11px] font-bold cursor-pointer">
+                                    View full content
+                                </button>
+                                {% if flag.preview.url %}
+                                    <a href="{{ flag.preview.url }}"
+                                       target="_blank"
+                                       rel="noopener"
+                                       class="text-[11px] font-bold text-[#0094FC] hover:underline px-1.5">
+                                        Open page &rarr;
+                                    </a>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <div class="flex items-start gap-3">
+                            <div class="min-w-0 flex-1 space-y-1">
+                                <h3 class="text-sm font-bold text-zinc-950 dark:text-zinc-50">{{ flag.preview.title }}</h3>
+                                {% if flag.preview.body %}
+                                    <p class="text-xs text-zinc-700 dark:text-zinc-300 line-clamp-3 leading-relaxed">{{ flag.preview.body }}</p>
+                                {% endif %}
+                            </div>
+                            {% if flag.preview.image_url %}
+                                <img src="{{ flag.preview.image_url }}"
+                                     alt="Flagged post attachment"
+                                     @click="previewOpen = true"
+                                     class="w-16 h-16 rounded-xl object-cover border border-zinc-200 dark:border-zinc-700 shrink-0 cursor-pointer hover:opacity-90">
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <!-- Full Content Inspection Modal -->
+                    <div x-show="previewOpen" x-cloak class="fixed inset-0 z-[95] flex items-center justify-center p-4 frost-overlay">
+                        <div @click.away="previewOpen = false" class="frost-popover w-full max-w-2xl max-h-[85vh] overflow-y-auto p-6 space-y-4 shadow-2xl">
+                            <div class="flex items-start justify-between gap-4 border-b border-zinc-200/70 dark:border-white/[0.08] pb-3">
+                                <div class="space-y-1">
+                                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#E0F2FE] text-[#0369A1] dark:bg-[#009FFD]/20 dark:text-[#7DD3FC]">
+                                        {{ flag.get_target_type_display }} &middot; {{ flag.preview.context_label }}
+                                    </span>
+                                    <h2 class="text-lg font-extrabold text-zinc-950 dark:text-zinc-50 font-display">{{ flag.preview.title }}</h2>
+                                    {% if flag.preview.author %}
+                                        <div class="flex items-center gap-2 text-xs text-zinc-500">
+                                            <span>By <strong class="text-zinc-900 dark:text-zinc-100">{{ flag.preview.author.get_public_name }}</strong></span>
+                                            {% include "accounts/partials/user_badges.html" with target_user=flag.preview.author compact=True %}
+                                            {% if flag.preview.created_at %}<span>&middot; {{ flag.preview.created_at|date:"M j, Y · H:i" }}</span>{% endif %}
+                                        </div>
+                                    {% endif %}
+                                </div>
+                                <button type="button" @click="previewOpen = false" class="cg-btn-quiet px-3 py-1 text-xs font-bold cursor-pointer">
+                                    Close
+                                </button>
+                            </div>
+
+                            {% if flag.preview.body %}
+                                <div class="text-sm text-zinc-800 dark:text-zinc-200 whitespace-pre-line leading-relaxed">{{ flag.preview.body }}</div>
+                            {% endif %}
+
+                            {% if flag.preview.image_url %}
+                                <div class="rounded-2xl overflow-hidden border border-zinc-200 dark:border-zinc-800">
+                                    <img src="{{ flag.preview.image_url }}" alt="Flagged content media" class="w-full max-h-[420px] object-contain bg-zinc-50 dark:bg-zinc-900">
+                                </div>
+                            {% endif %}
+
+                            <div class="pt-3 border-t border-zinc-200/70 dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+                                <span class="text-[11px] text-rose-600 dark:text-rose-400 font-semibold">
+                                    Flag reason: {{ flag.get_reason_display }}
+                                </span>
+                                {% if flag.preview.url %}
+                                    <a href="{{ flag.preview.url }}" target="_blank" rel="noopener" class="btn-warm px-4 py-2 text-xs font-bold">
+                                        Open in context &rarr;
+                                    </a>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                {% else %}
+                    <div class="cg-panel-muted p-3 text-xs text-zinc-500 italic">
+                        Original flagged item (#{{ flag.target_id }}) is no longer available or has already been removed.
+                    </div>
+                {% endif %}
+
+                {% if flag.status == 'open' %}
+                    <form method="post" action="{% url 'moderation:resolve_flag' flag_id=flag.id %}" class="flex flex-wrap items-center gap-2.5 pt-3 border-t border-zinc-200/70 dark:border-white/[0.08]">
+                        {% csrf_token %}
+                        <input type="text"
+                               name="resolution_note"
+                               placeholder="Record resolution decision or moderation action note..."
+                               class="flex-1 min-w-[200px] px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-white/[0.1] bg-white dark:bg-zinc-900/70 text-zinc-900 dark:text-zinc-100">
+                        <button type="submit" name="decision" value="dismissed" class="cg-btn-quiet px-4 py-2 font-bold cursor-pointer">
+                            Dismiss
+                        </button>
+                        <button type="submit" name="decision" value="resolved" class="btn-warm px-4 py-2 font-bold cursor-pointer">
+                            Resolve Flag
+                        </button>
+                    </form>
+                {% elif flag.resolution_note %}
+                    <div class="pt-2.5 border-t border-zinc-200/70 dark:border-white/[0.08] text-[11px] text-zinc-500 dark:text-zinc-400">
+                        <span class="font-bold text-zinc-700 dark:text-zinc-300">Resolution:</span> {{ flag.resolution_note }}
+                        {% if flag.resolved_by %}&middot; by {{ flag.resolved_by.get_public_name }}{% endif %}
+                    </div>
+                {% endif %}
+            </article>
+        {% empty %}
+            <div class="cg-panel p-12 text-center space-y-2">
+                <p class="text-sm font-bold text-zinc-700 dark:text-zinc-300">No content safety flags in this view.</p>
+                <p class="text-xs text-zinc-500">All flagged community posts and comments are currently clear.</p>
+            </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

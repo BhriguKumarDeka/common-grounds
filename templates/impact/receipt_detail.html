@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% load hugeicons_stroke %}
+
+{% block title %}Impact Receipt #{{ receipt.public_reference|slice:":8" }} — Common Grounds{% endblock %}
+
+{% block content %}
+<div class="page-shell py-6 space-y-5">
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-4 border-b border-zinc-200 dark:border-zinc-800">
+        <div class="space-y-1.5">
+            <nav class="app-breadcrumbs" aria-label="Breadcrumb">
+                <a href="{% url 'impact:archive' %}">Impact Archive</a>
+                <span class="app-breadcrumbs-sep" aria-hidden="true">/</span>
+                <span class="app-breadcrumbs-current">Receipt #{{ receipt.public_reference|slice:":8" }}</span>
+            </nav>
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+                <span class="cg-badge bg-emerald-50 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">Verified Impact Receipt</span>
+                <span class="highlight-yellow px-2.5 py-0.5 rounded-full text-[11px] font-bold">Public Accountability</span>
+                <span class="text-zinc-400">Published {{ receipt.published_at|date:"M d, Y" }}</span>
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-zinc-950 dark:text-zinc-50 font-display">{{ submission.target_title }}</h1>
+            <p class="text-xs text-zinc-500">
+                Verified by <strong class="text-zinc-800 dark:text-zinc-200">{{ receipt.verified_by.get_public_name }}</strong>
+                {% if receipt.authority_case %} &middot; Executed by <strong class="text-zinc-800 dark:text-zinc-200">{{ receipt.authority_case.authority.name }}</strong>{% endif %}
+            </p>
+        </div>
+
+        <a href="{% url 'impact:submission_detail' ref=submission.public_reference %}" class="btn-warm px-4 py-2 text-xs font-bold shrink-0">
+            Inspect Full Verification Log &rarr;
+        </a>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div class="lg:col-span-8 cg-panel p-6 space-y-4">
+            <h2 class="text-sm font-bold text-zinc-950 dark:text-zinc-50">Verification Outcome Summary</h2>
+            <div class="cg-panel-muted p-4 text-sm text-zinc-800 dark:text-zinc-200 leading-relaxed">
+                {{ receipt.summary|linebreaks }}
+            </div>
+        </div>
+
+        <aside class="lg:col-span-4 cg-panel p-5 divide-y divide-zinc-200/70 dark:divide-zinc-800 text-xs">
+            <div class="pb-3 flex items-center justify-between">
+                <span class="text-zinc-500 font-semibold">Evidence Attachments</span>
+                <strong class="text-lg font-extrabold text-zinc-950 dark:text-zinc-50 tabular-nums">{{ submission.evidences.count }}</strong>
+            </div>
+            <div class="py-3 flex items-center justify-between">
+                <span class="text-zinc-500 font-semibold">Citizen Confirmations</span>
+                <strong class="text-lg font-extrabold text-emerald-600 tabular-nums">{{ submission.confirm_count }}</strong>
+            </div>
+            <div class="pt-3 flex items-center justify-between">
+                <span class="text-zinc-500 font-semibold">Citizen Disputes</span>
+                <strong class="text-lg font-extrabold text-rose-600 tabular-nums">{{ submission.dispute_count }}</strong>
+            </div>
+        </aside>
+    </div>
+</div>
+{% endblock %}

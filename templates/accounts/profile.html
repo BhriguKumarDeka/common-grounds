@@ -4,12 +4,26 @@
 {% block title %}Profile &amp; Skills — Common Grounds{% endblock %}
 
 {% block content %}
-<div class="w-full max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+<div class="page-shell py-6 space-y-6"
+     x-data="{
+        ptab: 'identity',
+        showVerifForm: false,
+        showModForm: false,
+        bioVal: '{{ profile.bio|default:''|escapejs }}',
+        get completeness() {
+            let pts = 20;
+            if (this.bioVal.trim().length > 10) pts += 25;
+            {% if profile.locality %}pts += 20;{% endif %}
+            {% if profile.skills.count %}pts += 20;{% endif %}
+            {% if profile.interests.count %}pts += 15;{% endif %}
+            return Math.min(100, pts);
+        }
+     }">
 
-    <!-- Profile Hero Header -->
-    <div class="border-b border-zinc-200 dark:border-zinc-800 p-2 pb-6 sm:p-4 sm:pb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+    <!-- Hero Identity Bar with SVG Readiness Gauge -->
+    <div class="cg-panel p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-5">
         <div class="flex items-center gap-4 min-w-0">
-            <span class="w-16 h-16 sm:w-20 sm:h-20 rounded-full overflow-hidden bg-[#E0F2FE] text-[#0369A1] dark:bg-[#0C4A6E] dark:text-[#E0F2FE] font-bold flex items-center justify-center text-xl shrink-0">
+            <span class="w-16 h-16 rounded-2xl overflow-hidden bg-[#E0F2FE] text-[#0369A1] dark:bg-[#0C4A6E] dark:text-[#E0F2FE] font-bold flex items-center justify-center text-xl shrink-0">
                 {% if user.get_avatar_url %}
                     <img src="{{ user.get_avatar_url }}" alt="{{ user.get_public_name }}" class="w-full h-full object-cover">
                 {% else %}
@@ -17,146 +31,265 @@
                 {% endif %}
             </span>
             <div class="min-w-0 space-y-1">
-                <h1 class="text-xl sm:text-2xl font-bold text-zinc-950 dark:text-zinc-50 truncate">{{ user.get_public_name }}</h1>
+                <div class="flex items-center gap-2 flex-wrap">
+                    <h1 class="text-xl sm:text-2xl font-extrabold text-zinc-950 dark:text-zinc-50 truncate">{{ user.get_public_name }}</h1>
+                    {% include "accounts/partials/user_badges.html" with target_user=user %}
+                </div>
                 <p class="text-xs text-zinc-500 dark:text-zinc-400">
-                    {% if profile.locality %}{{ profile.locality.name }}{% else %}No locality selected{% endif %} &middot; {{ user.email }}
+                    {% if profile.locality %}{{ profile.locality.name }}{% else %}No locality set{% endif %} &middot; {{ user.email }}
                 </p>
             </div>
         </div>
-        <a href="{% url 'accounts:member_detail' user_id=user.id %}" class="btn-cool px-4 py-2 text-xs font-bold shrink-0 text-center">
-            View public profile &rarr;
-        </a>
+
+        <div class="flex items-center gap-4 shrink-0">
+            <!-- Profile Readiness Dial -->
+            <div class="flex items-center gap-2.5 pr-3 border-r border-zinc-200 dark:border-zinc-800">
+                <div class="relative w-12 h-12 flex items-center justify-center">
+                    <svg class="cg-dial-svg w-12 h-12" viewBox="0 0 48 48">
+                        <circle class="cg-dial-track" cx="24" cy="24" r="19" stroke-width="5"></circle>
+                        <circle class="cg-dial-progress" cx="24" cy="24" r="19" stroke-width="5"
+                                stroke="#0094FC"
+                                stroke-dasharray="119.38"
+                                :stroke-dashoffset="119.38 - (119.38 * completeness / 100)"></circle>
+                    </svg>
+                    <span class="absolute text-[10px] font-extrabold text-zinc-950 dark:text-zinc-50 tabular-nums" x-text="completeness + '%'"></span>
+                </div>
+                <div class="text-[11px]">
+                    <span class="font-bold text-zinc-900 dark:text-zinc-100 block">Profile Meter</span>
+                    <span class="text-zinc-400">Team readiness</span>
+                </div>
+            </div>
+
+            <a href="{% url 'accounts:member_detail' user_id=user.id %}" class="cg-btn-quiet px-4 py-2 text-xs">
+                Public card &rarr;
+            </a>
+        </div>
     </div>
 
-    <form method="post" enctype="multipart/form-data" data-avatar-picker class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <!-- Segmented Studio Navigation -->
+    <div class="cg-segmented">
+        <button type="button" @click="ptab = 'identity'" :class="ptab === 'identity' ? 'is-active' : ''" class="cg-seg-tab">Identity &amp; Privacy</button>
+        <button type="button" @click="ptab = 'skills'" :class="ptab === 'skills' ? 'is-active' : ''" class="cg-seg-tab">Skills &amp; Interests</button>
+        <button type="button" @click="ptab = 'trust'" :class="ptab === 'trust' ? 'is-active' : ''" class="cg-seg-tab">Verification &amp; Moderator Role</button>
+    </div>
+
+    <!-- TAB 1 & TAB 2 SHARE ONE CLEAN PROFILE FORM -->
+    <form method="post" enctype="multipart/form-data" data-avatar-picker x-show="ptab === 'identity' || ptab === 'skills'" class="space-y-5">
         {% csrf_token %}
 
-        <!-- Left Column: Bio, Locality & Skills -->
-        <div class="lg:col-span-7 space-y-6">
-            <div class="frost-surface-layer rounded-3xl p-6 space-y-5">
-                <div class="flex items-center gap-2.5">
-                    <span class="w-8 h-8 rounded-xl bg-[#E0F2FE] dark:bg-[#009FFD]/15 text-[#0094FC] flex items-center justify-center">
-                        {% hgi_stroke name="user-circle" size="18" color="currentColor" stroke_width="1.8" %}
-                    </span>
-                    <div>
-                        <h2 class="text-sm font-bold text-zinc-950 dark:text-zinc-50">About &amp; neighbourhood</h2>
-                        <p class="text-[11px] text-zinc-500 dark:text-zinc-400">Share your civic background without exposing private details.</p>
-                    </div>
-                </div>
+        <!-- TAB 1: Identity, Avatar, Locality & Privacy -->
+        <div x-show="ptab === 'identity'" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div class="lg:col-span-7 cg-panel p-6 space-y-5">
+                <h2 class="text-sm font-bold text-zinc-950 dark:text-zinc-50 border-b border-zinc-200/70 dark:border-zinc-800 pb-3">About &amp; neighbourhood</h2>
 
-                <div class="profile-avatar-editor">
+                <div class="profile-avatar-editor !border-zinc-200 dark:!border-zinc-800 !bg-zinc-50 dark:!bg-zinc-900/50">
                     <img data-avatar-preview data-avatar-seed="{{ profile.avatar_seed }}" data-custom-image="{% if profile.profile_image %}true{% else %}false{% endif %}" src="{{ user.get_avatar_url }}" alt="Preview of your profile image" referrerpolicy="no-referrer">
-                    <div class="min-w-0 flex-1 space-y-3">
+                    <div class="min-w-0 flex-1 space-y-3 text-xs">
                         <div>
-                            <label class="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1">Avatar style</label>
+                            <label class="block font-bold text-zinc-700 dark:text-zinc-300 mb-1">Avatar style</label>
                             {{ form.avatar_style }}
                         </div>
                         <div>
-                            <label class="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1">Upload a profile image</label>
+                            <label class="block font-bold text-zinc-700 dark:text-zinc-300 mb-1">Custom photo (optional)</label>
                             {{ form.profile_image }}
-                            <p class="text-[11px] text-zinc-400 mt-1">Optional · JPG, PNG or WebP · up to 5 MB. Upload overrides the generated avatar.</p>
                             {% if form.profile_image.errors %}<p class="text-xs text-rose-500 mt-1">{{ form.profile_image.errors.0 }}</p>{% endif %}
                         </div>
                     </div>
                 </div>
 
-                <div>
-                    <label class="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">Bio / About</label>
-                    {{ form.bio }}
+                <div class="text-xs">
+                    <label class="block font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">Bio / About</label>
+                    <textarea name="{{ form.bio.html_name }}" id="{{ form.bio.id_for_label }}" rows="4" x-model="bioVal" placeholder="Share your civic interests or background..." class="cg-input resize-none">{{ form.bio.value|default:'' }}</textarea>
                 </div>
 
-                <div>
-                    <label class="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">Your General Locality</label>
+                <div class="text-xs">
+                    <label class="block font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">General Locality</label>
                     {{ form.locality }}
-                    <p class="text-[11px] text-zinc-400 mt-1.5">Used to match you with neighbourhood problems near you.</p>
                 </div>
             </div>
 
-            <!-- Interactive Skill Pills -->
-            <div class="frost-surface-layer rounded-3xl p-6 space-y-4">
-                <div class="flex items-center gap-2.5">
-                    <span class="w-8 h-8 rounded-xl bg-[#E0F2FE] dark:bg-[#009FFD]/15 text-[#0094FC] flex items-center justify-center">
-                        {% hgi_stroke name="wrench-01" size="18" color="currentColor" stroke_width="1.8" %}
-                    </span>
-                    <div>
-                        <h2 class="text-sm font-bold text-zinc-950 dark:text-zinc-50">Skills you can offer</h2>
-                        <p class="text-[11px] text-zinc-500 dark:text-zinc-400">Tap to toggle skills you'd like to contribute to local teams.</p>
-                    </div>
-                </div>
+            <div class="lg:col-span-5 cg-panel p-6 space-y-5">
+                <h2 class="text-sm font-bold text-zinc-950 dark:text-zinc-50 border-b border-zinc-200/70 dark:border-zinc-800 pb-3">Visibility &amp; Alerts</h2>
 
-                <div class="flex flex-wrap gap-2">
-                    {% for checkbox in form.skills %}
-                        <label class="cursor-pointer select-none">
-                            <input type="checkbox"
-                                   name="{{ form.skills.html_name }}"
-                                   value="{{ checkbox.data.value }}"
-                                   {% if checkbox.data.selected %}checked{% endif %}
-                                   class="peer sr-only">
-                            <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900/70 text-zinc-700 dark:text-zinc-300 hover:border-[#0094FC]/50 peer-checked:bg-[#0094FC] peer-checked:text-white peer-checked:border-[#0094FC] peer-checked:shadow-sm transition-all">
-                                {{ checkbox.choice_label }}
-                            </span>
-                        </label>
-                    {% empty %}
-                        <p class="text-xs text-zinc-400 italic">No skills configured yet.</p>
-                    {% endfor %}
-                </div>
-            </div>
-        </div>
-
-        <!-- Right Column: Interests, Privacy & Save -->
-        <div class="lg:col-span-5 space-y-6">
-            <div class="frost-surface-layer rounded-3xl p-6 space-y-4">
-                <div class="flex items-center gap-2.5">
-                    <span class="w-8 h-8 rounded-xl bg-[#FEF9C3] dark:bg-[#FFD426]/15 text-[#A16207] dark:text-[#FDE047] flex items-center justify-center">
-                        {% hgi_stroke name="idea-01" size="18" color="currentColor" stroke_width="1.8" %}
-                    </span>
-                    <div>
-                        <h2 class="text-sm font-bold text-zinc-950 dark:text-zinc-50">Civic topic interests</h2>
-                        <p class="text-[11px] text-zinc-500 dark:text-zinc-400">Choose causes you care most about.</p>
-                    </div>
-                </div>
-
-                <div class="flex flex-wrap gap-2">
-                    {% for checkbox in form.interests %}
-                        <label class="cursor-pointer select-none">
-                            <input type="checkbox"
-                                   name="{{ form.interests.html_name }}"
-                                   value="{{ checkbox.data.value }}"
-                                   {% if checkbox.data.selected %}checked{% endif %}
-                                   class="peer sr-only">
-                            <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900/70 text-zinc-700 dark:text-zinc-300 hover:border-[#FDE047] peer-checked:bg-[#FEF08A] peer-checked:text-[#854D0E] peer-checked:border-[#FDE047] dark:peer-checked:bg-[#FFD426]/20 dark:peer-checked:text-[#FDE047] transition-all">
-                                {{ checkbox.choice_label }}
-                            </span>
-                        </label>
-                    {% empty %}
-                        <p class="text-xs text-zinc-400 italic">No topics configured yet.</p>
-                    {% endfor %}
-                </div>
-            </div>
-
-            <div class="frost-surface-layer rounded-3xl p-6 space-y-5">
                 <label class="flex items-center justify-between gap-4 cursor-pointer">
                     <div>
                         <span class="text-xs font-bold text-zinc-950 dark:text-zinc-50 block">Public profile visibility</span>
-                        <span class="text-[11px] text-zinc-500 dark:text-zinc-400">Make skills and public card visible to challenge teams.</span>
+                        <span class="text-[11px] text-zinc-500 dark:text-zinc-400">Appear in Discover directory for local team formation.</span>
                     </div>
                     <div class="relative shrink-0">
-                        <input type="checkbox"
-                               name="{{ form.public_profile_visibility.html_name }}"
-                               id="{{ form.public_profile_visibility.id_for_label }}"
-                               {% if form.public_profile_visibility.value %}checked{% endif %}
-                               class="peer sr-only">
+                        <input type="checkbox" name="{{ form.public_profile_visibility.html_name }}" id="{{ form.public_profile_visibility.id_for_label }}" {% if form.public_profile_visibility.value %}checked{% endif %} class="peer sr-only">
                         <div class="w-11 h-6 rounded-full bg-zinc-200 dark:bg-zinc-700 peer-checked:bg-[#0094FC] transition-colors p-0.5">
                             <div class="w-5 h-5 rounded-full bg-white shadow-xs transform transition-transform peer-checked:translate-x-5"></div>
                         </div>
                     </div>
                 </label>
 
-                <button type="submit" class="btn-warm w-full py-3 text-sm font-bold cursor-pointer">
-                    Save Profile Changes
-                </button>
+                <label class="flex items-center justify-between gap-4 cursor-pointer">
+                    <div>
+                        <span class="text-xs font-bold text-zinc-950 dark:text-zinc-50 block">Email workflow alerts</span>
+                        <span class="text-[11px] text-zinc-500 dark:text-zinc-400">Optional alerts on authority escalations &amp; verification decisions.</span>
+                    </div>
+                    <div class="relative shrink-0">
+                        <input type="checkbox" name="{{ form.email_notifications.html_name }}" id="{{ form.email_notifications.id_for_label }}" {% if form.email_notifications.value %}checked{% endif %} class="peer sr-only">
+                        <div class="w-11 h-6 rounded-full bg-zinc-200 dark:bg-zinc-700 peer-checked:bg-[#0094FC] transition-colors p-0.5">
+                            <div class="w-5 h-5 rounded-full bg-white shadow-xs transform transition-transform peer-checked:translate-x-5"></div>
+                        </div>
+                    </div>
+                </label>
+
+                <div class="pt-3 border-t border-zinc-200/70 dark:border-zinc-800">
+                    <button type="submit" class="btn-warm w-full py-2.5 text-xs font-bold cursor-pointer">
+                        Save Profile Changes
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: Interactive Skills & Civic Interests -->
+        <div x-show="ptab === 'skills'" x-cloak class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+            <div class="cg-panel p-6 space-y-4">
+                <div>
+                    <h2 class="text-sm font-bold text-zinc-950 dark:text-zinc-50">Skills you can contribute</h2>
+                    <p class="text-[11px] text-zinc-500">Tap to toggle skills for challenge working teams.</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    {% for checkbox in form.skills %}
+                        <label class="cursor-pointer select-none">
+                            <input type="checkbox" name="{{ form.skills.html_name }}" value="{{ checkbox.data.value }}" {% if checkbox.data.selected %}checked{% endif %} class="peer sr-only">
+                            <span class="inline-flex items-center px-3.5 py-1.5 rounded-full text-xs font-semibold border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 peer-checked:bg-[#0094FC] peer-checked:text-white peer-checked:border-[#0094FC] transition-colors">
+                                {{ checkbox.choice_label }}
+                            </span>
+                        </label>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="cg-panel p-6 space-y-4">
+                <div>
+                    <h2 class="text-sm font-bold text-zinc-950 dark:text-zinc-50">Civic topic interests</h2>
+                    <p class="text-[11px] text-zinc-500">Select local issues you follow closely.</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    {% for checkbox in form.interests %}
+                        <label class="cursor-pointer select-none">
+                            <input type="checkbox" name="{{ form.interests.html_name }}" value="{{ checkbox.data.value }}" {% if checkbox.data.selected %}checked{% endif %} class="peer sr-only">
+                            <span class="inline-flex items-center px-3.5 py-1.5 rounded-full text-xs font-semibold border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 peer-checked:bg-[#FEF08A] peer-checked:text-[#854D0E] peer-checked:border-[#FFD426] transition-colors">
+                                {{ checkbox.choice_label }}
+                            </span>
+                        </label>
+                    {% endfor %}
+                </div>
+                <div class="pt-3 border-t border-zinc-200/70 dark:border-zinc-800 flex justify-end">
+                    <button type="submit" class="btn-warm px-6 py-2.5 text-xs font-bold cursor-pointer">Save Profile Changes</button>
+                </div>
             </div>
         </div>
     </form>
+
+    <!-- TAB 3: Trust Badges & Moderator Application (Expandable Progressive Panels) -->
+    <div x-show="ptab === 'trust'" x-cloak class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+
+        <!-- Verification Badges Section -->
+        <section class="cg-panel p-6 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-sm font-bold text-zinc-950 dark:text-zinc-50">Expert &amp; Volunteer Badges</h2>
+                    <p class="text-[11px] text-zinc-500">Verified badges improve credibility across reports and proposals.</p>
+                </div>
+                <button type="button" @click="showVerifForm = !showVerifForm" class="cg-btn-quiet px-3.5 py-1.5 text-xs cursor-pointer" x-text="showVerifForm ? 'Close' : '+ Request Badge'"></button>
+            </div>
+
+            <div class="divide-y divide-zinc-200/70 dark:divide-zinc-800 text-xs">
+                {% for vr in verification_requests %}
+                    <div class="py-3 flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <span class="font-bold text-zinc-950 dark:text-zinc-50 block truncate">{{ vr.get_badge_type_display }} &middot; {{ vr.domain_summary }}</span>
+                            {% if vr.review_notes %}<span class="text-[11px] text-zinc-500 block">{{ vr.review_notes }}</span>{% endif %}
+                        </div>
+                        <span class="cg-badge {% if vr.status == 'approved' %}bg-emerald-50 text-emerald-700{% elif vr.status == 'rejected' or vr.status == 'revoked' %}bg-rose-50 text-rose-700{% else %}highlight-yellow{% endif %} shrink-0">
+                            {{ vr.get_status_display }}
+                        </span>
+                    </div>
+                {% empty %}
+                    <p class="py-4 text-zinc-400">No badge verification requests submitted yet.</p>
+                {% endfor %}
+            </div>
+
+            <form x-show="showVerifForm" x-cloak method="post" action="{% url 'accounts:request_verification' %}" enctype="multipart/form-data" class="cg-panel-muted p-4 space-y-3 text-xs">
+                {% csrf_token %}
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-bold mb-1">Badge Type</label>
+                        {{ verif_form.badge_type }}
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">Domain / Field</label>
+                        {{ verif_form.domain_summary }}
+                    </div>
+                </div>
+                <div>
+                    <label class="block font-bold mb-1">Credentials / Community Track Record</label>
+                    {{ verif_form.credential_notes }}
+                </div>
+                <div>
+                    <label class="block font-bold mb-1">Supporting Document (Optional, stored privately)</label>
+                    {{ verif_form.supporting_document }}
+                </div>
+                <button type="submit" class="btn-warm px-5 py-2 text-xs font-bold cursor-pointer">Submit Verification Request</button>
+            </form>
+        </section>
+
+        <!-- Moderator Role Application Section -->
+        <section class="cg-panel p-6 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-sm font-bold text-zinc-950 dark:text-zinc-50">Moderator Application</h2>
+                    <p class="text-[11px] text-zinc-500">Help verify neighbourhood observations &amp; completion evidence.</p>
+                </div>
+                {% if not user.is_platform_moderator %}
+                    <button type="button" @click="showModForm = !showModForm" class="cg-btn-quiet px-3.5 py-1.5 text-xs cursor-pointer" x-text="showModForm ? 'Close' : '+ Apply Now'"></button>
+                {% endif %}
+            </div>
+
+            {% if user.is_platform_moderator %}
+                <div class="cg-panel-muted p-4 text-xs text-emerald-700 dark:text-emerald-300 font-bold">
+                    Active Moderator role granted on your account.
+                </div>
+            {% else %}
+                <div class="divide-y divide-zinc-200/70 dark:divide-zinc-800 text-xs">
+                    {% for app in moderator_applications %}
+                        <div class="py-3 flex items-center justify-between gap-3">
+                            <div class="min-w-0">
+                                <span class="font-bold block">{{ app.submitted_at|date:"M j, Y" }}{% if app.locality %} &middot; {{ app.locality.name }}{% endif %}</span>
+                                {% if app.review_notes %}<span class="text-[11px] text-zinc-500 block">{{ app.review_notes }}</span>{% endif %}
+                            </div>
+                            <span class="cg-badge {% if app.status == 'approved' %}bg-emerald-50 text-emerald-700{% elif app.status == 'rejected' %}bg-rose-50 text-rose-700{% else %}highlight-yellow{% endif %} shrink-0">
+                                {{ app.get_status_display }}
+                            </span>
+                        </div>
+                    {% empty %}
+                        <p class="py-4 text-zinc-400">No moderator applications submitted yet.</p>
+                    {% endfor %}
+                </div>
+
+                <form x-show="showModForm" x-cloak method="post" action="{% url 'accounts:apply_moderator' %}" class="cg-panel-muted p-4 space-y-3 text-xs">
+                    {% csrf_token %}
+                    <div>
+                        <label class="block font-bold mb-1">Focus Locality (Optional)</label>
+                        {{ mod_app_form.locality }}
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">Why you'd like to moderate</label>
+                        {{ mod_app_form.motivation }}
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">Relevant experience</label>
+                        {{ mod_app_form.experience }}
+                    </div>
+                    <button type="submit" class="btn-warm px-5 py-2 text-xs font-bold cursor-pointer">Apply as Moderator</button>
+                </form>
+            {% endif %}
+        </section>
+    </div>
 </div>
 {% endblock %}

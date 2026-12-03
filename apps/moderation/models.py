@@ -80,6 +80,8 @@ class AuditEvent(models.Model):
     target_type = models.CharField(max_length=80)
     target_id = models.CharField(max_length=80)
     details = models.JSONField(default=dict, blank=True)
+    previous_data = models.JSONField(default=dict, blank=True)
+    new_data = models.JSONField(default=dict, blank=True)
     timestamp = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -176,3 +178,52 @@ class ModerationWorkResponse(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=("update", "user"), name="unique_work_update_response")]
         ordering = ["created_at"]
+
+
+class ContentFlag(models.Model):
+    class TargetType(models.TextChoices):
+        POST = "post", "Community Post"
+        POST_COMMENT = "post_comment", "Post Comment"
+        THREAD = "thread", "Discussion Thread"
+        COMMENT = "comment", "Discussion Comment"
+        CHALLENGE = "challenge", "Challenge"
+
+    class Reason(models.TextChoices):
+        SPAM = "spam", "Spam or promotional abuse"
+        ABUSE = "abuse", "Harassment or abuse"
+        MISINFORMATION = "misinformation", "Misleading or fabricated claim"
+        PRIVACY = "privacy", "Exposes private personal information"
+        OFF_TOPIC = "off_topic", "Off-topic or disruptive"
+        OTHER = "other", "Other concern"
+
+    class Status(models.TextChoices):
+        OPEN = "open", "Open for Review"
+        RESOLVED = "resolved", "Resolved / Action Taken"
+        DISMISSED = "dismissed", "Dismissed"
+
+    reporter = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="content_flags",
+    )
+    target_type = models.CharField(max_length=30, choices=TargetType.choices, db_index=True)
+    target_id = models.CharField(max_length=80, db_index=True)
+    reason = models.CharField(max_length=25, choices=Reason.choices, default=Reason.OTHER)
+    details = models.TextField(max_length=1500, blank=True)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.OPEN, db_index=True)
+    resolved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="resolved_content_flags",
+    )
+    resolution_note = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Flag ({self.get_reason_display()}) on {self.target_type}:{self.target_id}"

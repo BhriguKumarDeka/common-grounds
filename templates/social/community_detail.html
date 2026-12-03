@@ -4,121 +4,158 @@
 {% block title %}{{ community.name }} — Common Grounds{% endblock %}
 
 {% block content %}
-<div class="page-shell py-6 space-y-6">
+<div class="page-shell py-6 space-y-6" x-data="{ composeOpen: false }">
 
-    <nav class="app-breadcrumbs" aria-label="Breadcrumb">
-        <a href="{% url 'social:communities_list' %}">Communities</a>
-        <span class="app-breadcrumbs-sep" aria-hidden="true">/</span>
-        <span class="app-breadcrumbs-current">{{ community.name }}</span>
-    </nav>
-
-    <!-- Community Header -->
-    <div class="community-cover-hero rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 {% if community.category and community.category.cover_image_url %}has-community-cover{% endif %}" {% if community.category and community.category.cover_image_url %}style="--community-cover:url('{{ community.category.cover_image_url }}')"{% endif %}>
-        <div class="space-y-2 max-w-2xl">
-            <div class="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300">
-                {% if community.category %}<span class="inline-flex items-center gap-1.5">{% include "public/partials/domain_illustration.html" with domain_slug=community.category.slug %}{{ community.category.name }}</span>{% endif %}
-                {% if community.category and community.locality %}<span>&middot;</span>{% endif %}
+    <!-- Clean Community Header -->
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-zinc-200 dark:border-zinc-800">
+        <div class="space-y-1.5 max-w-2xl">
+            <nav class="app-breadcrumbs" aria-label="Breadcrumb">
+                <a href="{% url 'social:communities_list' %}">Communities</a>
+                <span class="app-breadcrumbs-sep" aria-hidden="true">/</span>
+                <span class="app-breadcrumbs-current">{{ community.name }}</span>
+            </nav>
+            <div class="flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+                {% if community.category %}<span class="cg-badge cg-badge--sky">{{ community.category.name }}</span>{% endif %}
                 {% if community.locality %}<span>{{ community.locality.full_hierarchy_path }}</span>{% endif %}
+                <span>&middot; {{ community.member_count }} active member{{ community.member_count|pluralize }}</span>
             </div>
             <h1 class="text-2xl sm:text-3xl font-extrabold text-zinc-950 dark:text-zinc-50 font-display headline-balance">
                 {{ community.name }}
             </h1>
-            <p class="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed text-pretty">
-                {{ community.description }}
-            </p>
-            <div class="flex items-center gap-3 pt-1">
-                <div class="avatar-stack">
-                    {% for m in memberships|slice:":5" %}
-                        <span class="avatar-stack-item">{{ m.user.get_public_name|slice:":1"|upper }}</span>
-                    {% endfor %}
-                </div>
-                <span class="text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
-                    {{ community.member_count }} active member{{ community.member_count|pluralize }}
-                </span>
-            </div>
-            {% if community.category.cover_photo_url %}<p class="community-image-credit">Photo by <a href="{{ community.category.cover_photographer_url }}" target="_blank" rel="noopener noreferrer">{{ community.category.cover_photographer_name }}</a> on <a href="https://unsplash.com/?utm_source=common_grounds&amp;utm_medium=referral" target="_blank" rel="noopener noreferrer">Unsplash</a></p>{% endif %}
-            {% if is_owner %}<div class="flex flex-wrap gap-2 pt-2"><form method="post" action="{% url 'social:manage_community' slug=community.slug %}">{% csrf_token %}<button name="action" value="{% if community.is_active %}close{% else %}reopen{% endif %}" class="btn-cool px-3 py-2 text-xs cursor-pointer">{% if community.is_active %}Close community{% else %}Reopen community{% endif %}</button></form>{% if can_delete %}<form method="post" action="{% url 'social:manage_community' slug=community.slug %}" onsubmit="return confirm('Delete this empty community?')">{% csrf_token %}<button name="action" value="delete" class="px-3 py-2 rounded-full text-xs text-red-700 bg-red-50 hover:bg-red-100 cursor-pointer">Delete empty community</button></form>{% endif %}</div>{% endif %}
+            <p class="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">{{ community.description }}</p>
         </div>
 
-        <div class="shrink-0">
-            {% if user.is_authenticated and community.is_active %}
-                {% if community.is_active %}{% include "social/partials/community_join_btn.html" with community=community is_member=is_member %}{% endif %}
-            {% elif not user.is_authenticated and community.is_active %}
-                <a href="{% url 'accounts:login' %}?next={{ request.path }}" class="px-4 py-2 rounded-lg text-xs font-semibold bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 cursor-pointer">Sign in to Join</a>
+        <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+            {% if is_owner %}
+                <form method="post" action="{% url 'social:manage_community' slug=community.slug %}">
+                    {% csrf_token %}
+                    <button name="action" value="{% if community.is_active %}close{% else %}reopen{% endif %}" class="cg-btn-quiet px-3.5 py-2 text-xs cursor-pointer">
+                        {% if community.is_active %}Close space{% else %}Reopen space{% endif %}
+                    </button>
+                </form>
+                {% if can_delete %}
+                    <form method="post" action="{% url 'social:manage_community' slug=community.slug %}" onsubmit="return confirm('Delete this empty community?')">
+                        {% csrf_token %}
+                        <button name="action" value="delete" class="px-3.5 py-2 rounded-full text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 cursor-pointer">Delete empty</button>
+                    </form>
+                {% endif %}
             {% endif %}
-            {% if not community.is_active %}<div class="frost-surface-layer rounded-xl p-4 text-sm text-zinc-600 dark:text-zinc-300">This community is closed. Its posts and members remain available to its creator.</div>{% endif %}
+
+            {% if user.is_authenticated and community.is_active %}
+                {% include "social/partials/community_join_btn.html" with community=community is_member=is_member %}
+            {% elif not user.is_authenticated and community.is_active %}
+                <a href="{% url 'accounts:login' %}?next={{ request.path }}" class="btn-warm px-4 py-2 text-xs font-bold">Sign in to Join</a>
+            {% endif %}
         </div>
     </div>
 
-    <!-- 2-Column Content: Community Posts + Members & Challenges -->
+    {% if not community.is_active %}
+        <div class="cg-panel p-4 text-xs text-amber-700 dark:text-amber-300">
+            This community is closed. Its archived posts and members remain readable.
+        </div>
+    {% endif %}
+
+    <!-- 2-Column Workspace: Posts Feed | Members & Challenges -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div class="lg:col-span-8 space-y-4">
             {% if user.is_authenticated and community.is_active %}
-                <form action="{% url 'social:create_post' %}" method="POST" enctype="multipart/form-data" class="frost-surface-layer rounded-xl p-4 space-y-3">
-                    {% csrf_token %}
-                    <input type="hidden" name="community_id" value="{{ community.id }}">
-                    {% if community.category %}<input type="hidden" name="category_id" value="{{ community.category.id }}">{% endif %}
-                    {% if community.locality %}<input type="hidden" name="locality_id" value="{{ community.locality.id }}">{% endif %}
-                    <div class="flex items-center gap-2">
-                        <select name="post_type" class="px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-white/[0.08] bg-zinc-50 dark:bg-zinc-900 text-[11px] font-semibold text-zinc-800 dark:text-zinc-200">
-                            <option value="observation">Observation</option>
-                            <option value="discussion">Discussion</option>
-                            <option value="knowledge">Knowledge</option>
-                            <option value="activity">Activity</option>
-                            <option value="update">Progress Update</option>
-                        </select>
-                        <input type="text" name="title" placeholder="Headline (optional)" class="flex-1 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-white/[0.08] bg-zinc-50 dark:bg-white/[0.03] text-xs text-zinc-900 dark:text-zinc-100 outline-none">
-                    </div>
-                    <textarea name="content" rows="2" required placeholder="Share an observation, field finding, or activity with {{ community.name }}..." class="w-full px-3 py-2 rounded-lg border border-zinc-200 dark:border-white/[0.08] bg-zinc-50 dark:bg-white/[0.03] text-xs text-zinc-900 dark:text-zinc-100 outline-none"></textarea>
-                    <div class="flex items-center justify-between">
-                        <input type="file" name="image" accept="image/*" class="text-[11px] text-zinc-500">
-                        <button type="submit" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 cursor-pointer">
-                            Post to Community
+                <div class="cg-panel p-4 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <button type="button" @click="composeOpen = !composeOpen" class="text-xs font-bold text-zinc-700 dark:text-zinc-200 flex items-center gap-2 cursor-pointer flex-1 text-left">
+                            <span class="w-7 h-7 rounded-full bg-[#E0F2FE] text-[#0369A1] flex items-center justify-center text-[11px] font-bold">{{ user.get_public_name|slice:":1"|upper }}</span>
+                            <span class="text-zinc-500">Share an observation, field note, or activity with {{ community.name }}...</span>
                         </button>
+                        <button type="button" @click="composeOpen = !composeOpen" class="cg-btn-quiet px-3 py-1.5 text-xs cursor-pointer" x-text="composeOpen ? 'Hide' : '+ Post'"></button>
                     </div>
-                </form>
+
+                    <form x-show="composeOpen" x-cloak action="{% url 'social:create_post' %}" method="POST" enctype="multipart/form-data" class="space-y-3 pt-2 border-t border-zinc-200/70 dark:border-zinc-800 text-xs">
+                        {% csrf_token %}
+                        <input type="hidden" name="community_id" value="{{ community.id }}">
+                        {% if community.category %}<input type="hidden" name="category_id" value="{{ community.category.id }}">{% endif %}
+                        {% if community.locality %}<input type="hidden" name="locality_id" value="{{ community.locality.id }}">{% endif %}
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <select name="post_type" class="cg-input">
+                                <option value="observation">Observation</option>
+                                <option value="discussion">Discussion</option>
+                                <option value="knowledge">Knowledge</option>
+                                <option value="activity">Activity</option>
+                                <option value="update">Progress Update</option>
+                            </select>
+                            <input type="text" name="title" placeholder="Headline (optional)" class="sm:col-span-2 cg-input">
+                        </div>
+                        <textarea name="content" rows="3" required placeholder="Write observation details..." class="cg-input resize-none"></textarea>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <input type="file" name="image" accept="image/*" class="text-[11px] text-zinc-500">
+                            <button type="submit" class="btn-warm px-5 py-2 text-xs font-bold cursor-pointer">Post to Community</button>
+                        </div>
+                    </form>
+                </div>
             {% endif %}
 
-            {% for post in posts %}
-                {% include "public/partials/feed_post_card.html" with item=post %}
-            {% empty %}
-                <div class="frost-surface-layer rounded-xl p-8 text-center text-xs text-zinc-500 dark:text-zinc-400">
-                    No posts in this community yet. Share the first observation or knowledge note above.
-                </div>
-            {% endfor %}
-            {% if posts.has_other_pages %}<nav class="flex items-center justify-center gap-3 py-4" aria-label="Community post pages">{% if posts.has_previous %}<a href="?page={{ posts.previous_page_number }}" class="btn-cool rounded-full px-4 py-2 text-sm">Previous</a>{% endif %}<span class="text-sm text-zinc-500">{{ posts.number }} / {{ posts.paginator.num_pages }}</span>{% if posts.has_next %}<a href="?page={{ posts.next_page_number }}" class="btn-cool rounded-full px-4 py-2 text-sm">More posts</a>{% endif %}</nav>{% endif %}
+            <div class="divide-y divide-zinc-200/70 dark:divide-zinc-800">
+                {% for post in posts %}
+                    {% include "public/partials/feed_post_card.html" with item=post %}
+                {% empty %}
+                    <div class="cg-panel p-8 text-center text-xs text-zinc-500">
+                        No posts in this community yet. Share the first observation above.
+                    </div>
+                {% endfor %}
+            </div>
+
+            {% if posts.has_other_pages %}
+                <nav class="flex items-center justify-center gap-3 py-4" aria-label="Community post pages">
+                    {% if posts.has_previous %}<a href="?page={{ posts.previous_page_number }}" class="cg-btn-quiet px-4 py-2 text-xs">Previous</a>{% endif %}
+                    <span class="text-xs text-zinc-500">{{ posts.number }} / {{ posts.paginator.num_pages }}</span>
+                    {% if posts.has_next %}<a href="?page={{ posts.next_page_number }}" class="cg-btn-quiet px-4 py-2 text-xs">More posts</a>{% endif %}
+                </nav>
+            {% endif %}
         </div>
 
         <aside class="lg:col-span-4 space-y-4">
-            <div class="frost-surface-layer rounded-xl p-4 space-y-3">
-                    <h3 class="text-sm font-semibold text-zinc-600 dark:text-zinc-400">Members &amp; expertise</h3>
-                <div class="space-y-2.5">
+            <div class="cg-panel p-5 space-y-3">
+                <h2 class="text-xs font-bold text-zinc-500">Members &amp; Verified Roles</h2>
+                <div class="divide-y divide-zinc-200/60 dark:divide-zinc-800">
                     {% for m in memberships %}
-                        <a href="{% url 'accounts:member_detail' user_id=m.user.id %}" class="flex items-center justify-between gap-2 p-2 rounded-lg hover:bg-black/[0.03] dark:hover:bg-white/[0.04] transition-colors">
-                            <div class="flex items-center gap-2.5 min-w-0">
-                                <span class="w-7 h-7 rounded-full bg-zinc-200 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 font-bold flex items-center justify-center text-[10px] shrink-0">
-                                    {{ m.user.get_public_name|slice:":1"|upper }}
+                        <div class="py-2.5 flex items-center justify-between gap-2">
+                            <a href="{% url 'accounts:member_detail' user_id=m.user.id %}" class="flex items-center gap-2.5 min-w-0 flex-1">
+                                <span class="w-7 h-7 rounded-full overflow-hidden bg-zinc-200 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 font-bold flex items-center justify-center text-[10px] shrink-0">
+                                    {% if m.user.get_avatar_url %}
+                                        <img src="{{ m.user.get_avatar_url }}" alt="{{ m.user.get_public_name }}" class="w-full h-full object-cover">
+                                    {% else %}
+                                        {{ m.user.get_public_name|slice:":1"|upper }}
+                                    {% endif %}
                                 </span>
                                 <div class="min-w-0">
-                                    <span class="text-xs font-semibold text-zinc-900 dark:text-zinc-100 block truncate">{{ m.user.get_public_name }}</span>
+                                    <span class="flex items-center gap-1 min-w-0">
+                                        <span class="text-xs font-bold text-zinc-950 dark:text-zinc-50 truncate">{{ m.user.get_public_name }}</span>
+                                        {% include "accounts/partials/user_badges.html" with target_user=m.user compact=True %}
+                                    </span>
                                     <span class="text-[10px] text-zinc-400 block truncate">
                                         {% for sk in m.user.profile.skills.all|slice:":2" %}{{ sk.name }}{% if not forloop.last %}, {% endif %}{% empty %}{{ m.get_role_display }}{% endfor %}
                                     </span>
                                 </div>
-                            </div>
-                        </a>
+                            </a>
+                            {% if is_owner and m.user_id != community.created_by_id %}
+                                <form method="post" action="{% url 'social:manage_community' slug=community.slug %}" onsubmit="return confirm('Remove this member from the community?');">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="remove_member">
+                                    <input type="hidden" name="user_id" value="{{ m.user_id }}">
+                                    <button type="submit" class="px-2 py-1 rounded-full text-[10px] font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/15 cursor-pointer">Remove</button>
+                                </form>
+                            {% endif %}
+                        </div>
                     {% endfor %}
                 </div>
             </div>
 
             {% if related_challenges %}
-                <div class="frost-surface-layer rounded-xl p-4 space-y-3">
-                    <h3 class="text-sm font-semibold text-zinc-600 dark:text-zinc-400">Active challenges</h3>
+                <div class="cg-panel p-5 space-y-3">
+                    <h2 class="text-xs font-bold text-zinc-500">Related Civic Challenges</h2>
                     <div class="space-y-2">
                         {% for c in related_challenges %}
-                            <a href="{% url 'challenges:challenge_detail' slug=c.slug %}" class="nested-preview-card block">
-                                <span class="text-[11px] text-zinc-500 dark:text-zinc-400 block">{{ c.get_stage_display }}</span>
-                                <span class="text-xs font-bold text-zinc-900 dark:text-zinc-100 block mt-0.5">{{ c.title }}</span>
+                            <a href="{% url 'challenges:challenge_detail' slug=c.slug %}" class="cg-panel-muted p-3 block hover:border-[#0094FC]">
+                                <span class="text-[11px] text-zinc-400 block">{{ c.get_stage_display }}</span>
+                                <span class="text-xs font-bold text-zinc-950 dark:text-zinc-50 block mt-0.5">{{ c.title }}</span>
                             </a>
                         {% endfor %}
                     </div>

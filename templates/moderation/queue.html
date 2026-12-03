@@ -27,6 +27,10 @@
                 <span>Pending appeals</span>
                 <span class="rounded-full {% if counts.pending_appeals %}bg-[#FFD426] text-zinc-950{% else %}bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300{% endif %} px-2 py-0.5 text-[11px] font-mono tabular-nums">{{ counts.pending_appeals|default:"0" }}</span>
             </a>
+            <a href="{% url 'moderation:flags_queue' %}" class="inline-flex items-center gap-2 rounded-full border {% if counts.open_flags %}border-rose-300 bg-rose-50 text-rose-800 dark:bg-rose-500/15 dark:text-rose-200{% else %}border-zinc-200 dark:border-zinc-700 bg-white dark:bg-[#111216] text-zinc-800 dark:text-zinc-100{% endif %} px-4 py-2 text-xs font-bold hover:border-[#0094FC] transition-colors">
+                <span>Safety flags</span>
+                <span class="rounded-full {% if counts.open_flags %}bg-rose-600 text-white{% else %}bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300{% endif %} px-2 py-0.5 text-[11px] font-mono tabular-nums">{{ counts.open_flags|default:"0" }}</span>
+            </a>
         </div>
     </header>
 

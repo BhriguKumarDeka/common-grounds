@@ -1,0 +1,231 @@
+{% extends "base.html" %}
+{% load hugeicons_stroke %}
+
+{% block title %}Authority Case {{ acase.public_reference|slice:":8" }} — Common Grounds{% endblock %}
+
+{% block content %}
+<div class="page-shell py-6 space-y-5"
+     x-data="{
+        infoTab: 'timeline',
+        repMode: '{% if acase.status == 'created' or acase.status == 'assigned' %}ack{% else %}progress{% endif %}'
+     }">
+
+    <!-- Breadcrumb + Case Header -->
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-zinc-200 dark:border-zinc-800">
+        <div class="space-y-1.5">
+            <nav class="app-breadcrumbs" aria-label="Breadcrumb">
+                <a href="{% url 'public:feed' %}">Feed</a>
+                <span class="app-breadcrumbs-sep" aria-hidden="true">/</span>
+                {% if authorized_rep %}<a href="{% url 'authorities:workspace' %}">Authority Workspace</a><span class="app-breadcrumbs-sep" aria-hidden="true">/</span>{% endif %}
+                <span class="app-breadcrumbs-current">Case #{{ acase.public_reference|slice:":8" }}</span>
+            </nav>
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+                <span class="cg-badge cg-badge--sky">{{ acase.authority.name }}</span>
+                {% if acase.department %}<span class="cg-badge bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">{{ acase.department.name }}</span>{% endif %}
+                <span class="highlight-yellow px-2.5 py-0.5 rounded-full text-[11px] font-bold">{{ acase.get_status_display }}</span>
+            </div>
+            <h1 class="text-2xl font-extrabold text-zinc-950 dark:text-zinc-50 font-display">{{ report.title }}</h1>
+            <p class="text-xs text-zinc-500">
+                Escalated {{ acase.created_at|date:"M d, Y H:i" }}
+                {% if acase.locality %} &middot; {{ acase.locality.full_hierarchy_path }}{% endif %}
+                {% if acase.assigned_rep %} &middot; Assigned to {{ acase.assigned_rep.user.get_public_name }}{% endif %}
+            </p>
+        </div>
+
+        <a href="{% url 'reports:report_tracking' ref=report.public_reference %}" class="cg-btn-quiet px-4 py-2 text-xs shrink-0">
+            View Source Report &rarr;
+        </a>
+    </div>
+
+    <!-- Stepped Case Progress Track -->
+    <div class="cg-panel px-5 py-3.5">
+        <div class="status-track !mt-0">
+            <span class="status-track-step is-complete"></span>
+            <span class="status-track-line {% if acase.status != 'created' and acase.status != 'assigned' %}is-complete{% endif %}"></span>
+            <span class="status-track-step {% if acase.status != 'created' and acase.status != 'assigned' %}is-complete{% else %}is-current{% endif %}"></span>
+            <span class="status-track-line {% if acase.status == 'in_progress' or acase.status == 'completion_submitted' or acase.status == 'closed' %}is-complete{% endif %}"></span>
+            <span class="status-track-step {% if acase.status == 'in_progress' or acase.status == 'completion_submitted' or acase.status == 'closed' %}is-complete{% endif %}"></span>
+            <span class="status-track-line {% if acase.status == 'completion_submitted' or acase.status == 'closed' %}is-complete{% endif %}"></span>
+            <span class="status-track-step {% if acase.status == 'closed' %}is-complete{% elif acase.status == 'completion_submitted' %}is-current{% endif %}"></span>
+        </div>
+        <div class="status-track-labels font-semibold">
+            <span>Escalated</span>
+            <span>Acknowledged</span>
+            <span>Field Work</span>
+            <span>Completion Verified</span>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Left 7 Cols: Context + Tabbed Case Records -->
+        <div class="{% if authorized_rep %}lg:col-span-7{% else %}lg:col-span-12{% endif %} space-y-4">
+            <div class="cg-panel p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                <div class="cg-panel-muted p-3.5 space-y-1">
+                    <span class="font-bold text-zinc-400 block">Moderator Escalation Brief</span>
+                    <p class="text-zinc-800 dark:text-zinc-200 leading-relaxed">{{ acase.escalation_reason }}</p>
+                </div>
+                <div class="cg-panel-muted p-3.5 space-y-1">
+                    <span class="font-bold text-zinc-400 block">Action Plan</span>
+                    <p class="text-zinc-800 dark:text-zinc-200 leading-relaxed">{{ acase.proposed_action_plan|default:"Awaiting engineering schedule." }}</p>
+                </div>
+            </div>
+
+            <div class="cg-segmented">
+                <button type="button" @click="infoTab = 'timeline'" :class="infoTab === 'timeline' ? 'is-active' : ''" class="cg-seg-tab">Progress &amp; Statements ({{ progress_logs|length|add:responses|length }})</button>
+                <button type="button" @click="infoTab = 'docs'" :class="infoTab === 'docs' ? 'is-active' : ''" class="cg-seg-tab">Documents ({{ documents|length }})</button>
+                <button type="button" @click="infoTab = 'completions'" :class="infoTab === 'completions' ? 'is-active' : ''" class="cg-seg-tab">Completions ({{ completion_submissions|length }})</button>
+            </div>
+
+            <section x-show="infoTab === 'timeline'" class="cg-panel p-5 space-y-5 text-xs">
+                {% if responses %}
+                    <div class="space-y-2.5">
+                        <h2 class="font-bold text-zinc-500">Official Institutional Statements</h2>
+                        {% for resp in responses %}
+                            <article class="cg-panel-muted p-4 space-y-1.5">
+                                <div class="flex items-center justify-between">
+                                    <span class="cg-badge cg-badge--sky">{{ resp.get_response_type_display }}</span>
+                                    <span class="text-zinc-400">{{ resp.created_at|date:"M d, Y H:i" }}</span>
+                                </div>
+                                <p class="text-zinc-900 dark:text-zinc-100 leading-relaxed">{{ resp.content }}</p>
+                                <span class="text-[11px] text-zinc-400 block">{{ resp.representative.user.get_public_name }}{% if resp.representative.title %} &middot; {{ resp.representative.title }}{% endif %}</span>
+                            </article>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+
+                <div class="space-y-3">
+                    <h2 class="font-bold text-zinc-500">Field Progress Log</h2>
+                    <div class="space-y-3 border-l-2 border-[#0094FC]/40 pl-4">
+                        {% for prog in progress_logs %}
+                            <div class="space-y-0.5">
+                                <div class="flex items-center gap-2">
+                                    <span class="font-bold text-zinc-950 dark:text-zinc-50">{{ prog.get_status_display }}</span>
+                                    <span class="text-zinc-400">{{ prog.created_at|date:"M d, Y H:i" }}</span>
+                                </div>
+                                <p class="text-zinc-600 dark:text-zinc-300">{{ prog.progress_description }}</p>
+                                <span class="text-[11px] text-zinc-400">Logged by {{ prog.representative.user.get_public_name }}</span>
+                            </div>
+                        {% empty %}
+                            <p class="text-zinc-400">No progress updates logged yet.</p>
+                        {% endfor %}
+                    </div>
+                </div>
+            </section>
+
+            <section x-show="infoTab === 'docs'" x-cloak class="cg-panel p-5 space-y-3 text-xs">
+                {% for doc in documents %}
+                    <div class="cg-panel-muted p-3.5 flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <span class="font-bold text-zinc-950 dark:text-zinc-50 block">{{ doc.get_document_type_display }}</span>
+                            {% if doc.description %}<span class="text-zinc-500 block truncate">{{ doc.description }}</span>{% endif %}
+                        </div>
+                        <a href="{% url 'authorities:document_download' doc_id=doc.id %}" class="cg-btn-quiet px-3.5 py-1.5 text-[11px] shrink-0" target="_blank" rel="noopener">Open File</a>
+                    </div>
+                {% empty %}
+                    <p class="py-6 text-center text-zinc-400">No official documents uploaded yet.</p>
+                {% endfor %}
+            </section>
+
+            <section x-show="infoTab === 'completions'" x-cloak class="cg-panel p-5 space-y-3 text-xs">
+                {% for sub in completion_submissions %}
+                    <div class="cg-panel-muted p-4 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="font-bold text-zinc-950 dark:text-zinc-50">{{ sub.submitted_by.get_public_name }}</span>
+                            <span class="cg-badge cg-badge--sky">{{ sub.get_status_display }}</span>
+                        </div>
+                        <p class="text-zinc-600 dark:text-zinc-300">{{ sub.completion_description }}</p>
+                        <a href="{% url 'impact:submission_detail' ref=sub.public_reference %}" class="font-bold text-[#0094FC] hover:underline inline-block">Inspect Verification Record &rarr;</a>
+                    </div>
+                {% empty %}
+                    <p class="py-6 text-center text-zinc-400">No completion claims submitted yet.</p>
+                {% endfor %}
+            </section>
+        </div>
+
+        <!-- Right 5 Cols: Focused Rep Action Switcher -->
+        {% if authorized_rep %}
+            <aside class="lg:col-span-5 lg:sticky lg:top-6">
+                <div class="cg-panel p-5 space-y-4">
+                    <div class="cg-segmented w-full grid grid-cols-2 sm:grid-cols-4 text-center">
+                        {% if acase.status == 'created' or acase.status == 'assigned' %}
+                            <button type="button" @click="repMode = 'ack'" :class="repMode === 'ack' ? 'is-active' : ''" class="cg-seg-tab !px-1.5">Claim</button>
+                        {% endif %}
+                        <button type="button" @click="repMode = 'progress'" :class="repMode === 'progress' ? 'is-active' : ''" class="cg-seg-tab !px-1.5">Progress</button>
+                        <button type="button" @click="repMode = 'statement'" :class="repMode === 'statement' ? 'is-active' : ''" class="cg-seg-tab !px-1.5">Statement</button>
+                        <button type="button" @click="repMode = 'doc'" :class="repMode === 'doc' ? 'is-active' : ''" class="cg-seg-tab !px-1.5">Document</button>
+                        <button type="button" @click="repMode = 'complete'" :class="repMode === 'complete' ? 'is-active' : ''" class="cg-seg-tab !px-1.5">Complete</button>
+                    </div>
+
+                    {% if acase.status == 'created' or acase.status == 'assigned' %}
+                        <form x-show="repMode === 'ack'" method="post" action="{% url 'authorities:case_action' ref=acase.public_reference %}" class="space-y-3 text-xs">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="acknowledge">
+                            <p class="text-zinc-500">Acknowledge department intake and assign this case to yourself.</p>
+                            <input type="text" name="note" placeholder="Optional intake note..." class="cg-input">
+                            <button type="submit" class="btn-warm w-full py-2.5 font-bold cursor-pointer">Acknowledge &amp; Claim Case</button>
+                        </form>
+                    {% endif %}
+
+                    <form x-show="repMode === 'progress'" x-cloak method="post" action="{% url 'authorities:case_action' ref=acase.public_reference %}" class="space-y-3 text-xs">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="update_progress">
+                        <select name="status" class="cg-input">
+                            <option value="under_review">Under Technical Review</option>
+                            <option value="action_planned">Action Plan Scheduled</option>
+                            <option value="in_progress">Field Work in Progress</option>
+                        </select>
+                        <textarea name="proposed_action_plan" rows="2" placeholder="Schedule / engineering plan..." class="cg-input resize-none">{{ acase.proposed_action_plan }}</textarea>
+                        <textarea name="progress_description" rows="3" required minlength="5" placeholder="Describe work completed or site status..." class="cg-input resize-none"></textarea>
+                        <button type="submit" class="btn-warm w-full py-2.5 font-bold cursor-pointer">Log Work Progress</button>
+                    </form>
+
+                    <form x-show="repMode === 'statement'" x-cloak method="post" action="{% url 'authorities:case_action' ref=acase.public_reference %}" class="space-y-3 text-xs">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="publish_response">
+                        <select name="response_type" class="cg-input">
+                            {% for val, label in response_types %}
+                                <option value="{{ val }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                        <textarea name="content" rows="3" required minlength="5" placeholder="Official municipal statement visible to citizens..." class="cg-input resize-none"></textarea>
+                        <input type="url" name="external_reference" placeholder="External circular / docket URL (optional)" class="cg-input">
+                        <button type="submit" class="btn-warm w-full py-2.5 font-bold cursor-pointer">Publish Statement</button>
+                    </form>
+
+                    <form x-show="repMode === 'doc'" x-cloak method="post" action="{% url 'authorities:case_action' ref=acase.public_reference %}" enctype="multipart/form-data" class="space-y-3 text-xs">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="upload_document">
+                        <select name="document_type" class="cg-input">
+                            {% for val, label in doc_types %}
+                                <option value="{{ val }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                        <input type="file" name="file" required class="cg-input !py-2">
+                        <input type="text" name="description" placeholder="Document summary..." class="cg-input">
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="checkbox" name="is_public" checked>
+                            <span>Visible to citizens on public case record</span>
+                        </label>
+                        <button type="submit" class="btn-warm w-full py-2.5 font-bold cursor-pointer">Attach Document</button>
+                    </form>
+
+                    <form x-show="repMode === 'complete'" x-cloak method="post" action="{% url 'impact:submit_completion' %}" enctype="multipart/form-data" class="space-y-3 text-xs">
+                        {% csrf_token %}
+                        <input type="hidden" name="authority_case_id" value="{{ acase.id }}">
+                        <p class="text-[11px] text-zinc-500">Attach photo or inspection proof. Only an independent Moderator and local citizens can verify completion.</p>
+                        <textarea name="completion_description" rows="3" required minlength="15" placeholder="Describe the repair completed and how it resolves the issue..." class="cg-input resize-none"></textarea>
+                        <select name="evidence_type" class="cg-input">
+                            <option value="after_photo">After Photo</option>
+                            <option value="before_photo">Before Photo</option>
+                            <option value="field_report">Field Inspection Report</option>
+                            <option value="document">Completion Certificate</option>
+                        </select>
+                        <input type="file" name="evidence_files" multiple required class="cg-input !py-2">
+                        <button type="submit" class="btn-warm w-full py-2.5 font-bold cursor-pointer">Submit Completion Evidence</button>
+                    </form>
+                </div>
+            </aside>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

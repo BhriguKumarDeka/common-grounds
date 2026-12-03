@@ -1,0 +1,960 @@
+{% extends "base.html" %}
+{% load hugeicons_stroke ui_tags %}
+
+{% block title %}Platform Management Dashboard — Common Grounds{% endblock %}
+
+{% block content %}
+<div class="page-shell py-6 space-y-6"
+     x-data="{
+        tab: '{{ active_tab|default:"users" }}',
+        createUserOpen: false,
+        confirmOpen: false,
+        confirmTitle: '',
+        confirmBody: '',
+        confirmActionUrl: '',
+        confirmFields: {},
+        askConfirm(title, body, actionUrl, fields) {
+            this.confirmTitle = title;
+            this.confirmBody = body;
+            this.confirmActionUrl = actionUrl;
+            this.confirmFields = fields || {};
+            this.confirmOpen = true;
+        }
+     }">
+
+    <!-- Hero Header -->
+    <div class="frost-surface-layer rounded-3xl p-6 sm:p-7 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="space-y-1.5">
+            <div class="flex items-center gap-2.5 flex-wrap">
+                <h1 class="text-2xl sm:text-3xl font-extrabold text-zinc-950 dark:text-zinc-50">Platform Management Dashboard</h1>
+                <span class="highlight-yellow px-2.5 py-0.5 rounded-full text-[11px] font-bold">SuperAdmin</span>
+            </div>
+            <p class="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">
+                Full control over members, moderator assignments, reports, challenges, communities, teams, and audit records.
+            </p>
+        </div>
+
+        <div class="flex items-center gap-2.5 flex-wrap shrink-0">
+            <button type="button" @click="createUserOpen = true" class="btn-warm inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold cursor-pointer">
+                <span>+ Create User</span>
+            </button>
+            <a href="{% url 'moderation:queue' %}" class="px-4 py-2 rounded-full text-xs font-bold border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 transition-colors">
+                Moderation queue
+            </a>
+            <a href="/admin/" target="_blank" rel="noopener" class="px-4 py-2 rounded-full text-xs font-bold border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 transition-colors">
+                Django admin &rarr;
+            </a>
+        </div>
+    </div>
+
+    <!-- Platform Metrics Strip -->
+    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5">
+        <div class="frost-surface-layer rounded-2xl p-4 flex items-center gap-3">
+            <span class="w-10 h-10 rounded-2xl bg-[#E0F2FE] dark:bg-[#009FFD]/15 text-[#0094FC] flex items-center justify-center shrink-0">
+                {% hgi_stroke name="user-group" size="18" color="currentColor" stroke_width="1.8" %}
+            </span>
+            <div>
+                <span class="text-lg font-extrabold text-zinc-950 dark:text-zinc-50 tabular-nums block leading-tight">{{ metrics.total_users }}</span>
+                <span class="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">Members ({{ metrics.superadmins }} admin)</span>
+            </div>
+        </div>
+        <div class="frost-surface-layer rounded-2xl p-4 flex items-center gap-3">
+            <span class="w-10 h-10 rounded-2xl bg-[#FEF9C3] dark:bg-[#FFD426]/15 text-[#A16207] dark:text-[#FDE047] flex items-center justify-center shrink-0">
+                {% hgi_stroke name="user-shield-01" size="18" color="currentColor" stroke_width="1.8" %}
+            </span>
+            <div>
+                <span class="text-lg font-extrabold text-zinc-950 dark:text-zinc-50 tabular-nums block leading-tight">{{ metrics.moderators }}</span>
+                <span class="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">Active moderators</span>
+            </div>
+        </div>
+        <div class="frost-surface-layer rounded-2xl p-4 flex items-center gap-3">
+            <span class="w-10 h-10 rounded-2xl bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                {% hgi_stroke name="file-validation" size="18" color="currentColor" stroke_width="1.8" %}
+            </span>
+            <div>
+                <span class="text-lg font-extrabold text-zinc-950 dark:text-zinc-50 tabular-nums block leading-tight">{{ metrics.reports }} <span class="text-xs font-semibold text-rose-500">({{ metrics.open_cases }} open)</span></span>
+                <span class="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">Problem reports</span>
+            </div>
+        </div>
+        <div class="frost-surface-layer rounded-2xl p-4 flex items-center gap-3">
+            <span class="w-10 h-10 rounded-2xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                {% hgi_stroke name="idea-01" size="18" color="currentColor" stroke_width="1.8" %}
+            </span>
+            <div>
+                <span class="text-lg font-extrabold text-zinc-950 dark:text-zinc-50 tabular-nums block leading-tight">{{ metrics.challenges }} / {{ metrics.active_teams }}</span>
+                <span class="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">Challenges / Teams</span>
+            </div>
+        </div>
+        <div class="frost-surface-layer rounded-2xl p-4 flex items-center gap-3 col-span-2 md:col-span-1">
+            <span class="w-10 h-10 rounded-2xl bg-purple-50 dark:bg-purple-500/15 text-purple-600 dark:text-purple-300 flex items-center justify-center shrink-0">
+                {% hgi_stroke name="bubble-chat" size="18" color="currentColor" stroke_width="1.8" %}
+            </span>
+            <div>
+                <span class="text-lg font-extrabold text-zinc-950 dark:text-zinc-50 tabular-nums block leading-tight">{{ metrics.communities }} / {{ metrics.posts }}</span>
+                <span class="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">Communities / Posts</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Section Switcher Tabs -->
+    <div class="inline-flex items-center gap-1 p-1 rounded-2xl bg-zinc-100/90 dark:bg-white/[0.04] border border-zinc-200/80 dark:border-white/[0.06] overflow-x-auto max-w-full">
+        <button type="button" @click="tab = 'users'" :class="tab === 'users' ? 'is-active' : ''" class="pill-tab cursor-pointer whitespace-nowrap">Users &amp; Roles</button>
+        <button type="button" @click="tab = 'verifications'" :class="tab === 'verifications' ? 'is-active' : ''" class="pill-tab cursor-pointer whitespace-nowrap">Verifications &amp; Apps</button>
+        <button type="button" @click="tab = 'authorities'" :class="tab === 'authorities' ? 'is-active' : ''" class="pill-tab cursor-pointer whitespace-nowrap">Institutions &amp; Reps</button>
+        <button type="button" @click="tab = 'reports'" :class="tab === 'reports' ? 'is-active' : ''" class="pill-tab cursor-pointer whitespace-nowrap">Reports</button>
+        <button type="button" @click="tab = 'challenges'" :class="tab === 'challenges' ? 'is-active' : ''" class="pill-tab cursor-pointer whitespace-nowrap">Challenges</button>
+        <button type="button" @click="tab = 'communities'" :class="tab === 'communities' ? 'is-active' : ''" class="pill-tab cursor-pointer whitespace-nowrap">Communities &amp; Posts</button>
+        <button type="button" @click="tab = 'teams'" :class="tab === 'teams' ? 'is-active' : ''" class="pill-tab cursor-pointer whitespace-nowrap">Teams</button>
+        <button type="button" @click="tab = 'infra'" :class="tab === 'infra' ? 'is-active' : ''" class="pill-tab cursor-pointer whitespace-nowrap">Categories &amp; Localities</button>
+        <button type="button" @click="tab = 'audits'" :class="tab === 'audits' ? 'is-active' : ''" class="pill-tab cursor-pointer whitespace-nowrap">Audit Log</button>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- TAB 1: Users & Roles Management Table                               -->
+    <!-- =================================================================== -->
+    <div x-show="tab === 'users'" class="space-y-4">
+        <div class="frost-surface-layer rounded-3xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <form method="get" class="flex items-center gap-2 flex-1">
+                <input type="hidden" name="tab" value="users">
+                <input type="hidden" name="role" value="{{ role_filter }}">
+                <input type="text" name="q" value="{{ query }}" placeholder="Search users by name or email..." class="w-full max-w-sm px-4 py-2 rounded-2xl border border-zinc-200/80 dark:border-zinc-700 bg-zinc-50/90 dark:bg-[#0e0e11] text-xs text-zinc-900 dark:text-zinc-100 outline-none focus:border-[#0094FC]">
+                <button type="submit" class="btn-cool px-4 py-2 text-xs font-bold cursor-pointer">Search</button>
+            </form>
+
+            <div class="flex items-center gap-1.5 flex-wrap text-xs">
+                <a href="?tab=users&q={{ query|urlencode }}&role=all" class="px-3 py-1.5 rounded-full font-bold {% if role_filter == 'all' %}bg-[#0094FC] text-white{% else %}bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300{% endif %}">All</a>
+                <a href="?tab=users&q={{ query|urlencode }}&role=superadmin" class="px-3 py-1.5 rounded-full font-bold {% if role_filter == 'superadmin' %}bg-[#0094FC] text-white{% else %}bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300{% endif %}">SuperAdmins</a>
+                <a href="?tab=users&q={{ query|urlencode }}&role=moderator" class="px-3 py-1.5 rounded-full font-bold {% if role_filter == 'moderator' %}bg-[#0094FC] text-white{% else %}bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300{% endif %}">Moderators</a>
+                <a href="?tab=users&q={{ query|urlencode }}&role=member" class="px-3 py-1.5 rounded-full font-bold {% if role_filter == 'member' %}bg-[#0094FC] text-white{% else %}bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300{% endif %}">Members</a>
+                <a href="?tab=users&q={{ query|urlencode }}&role=inactive" class="px-3 py-1.5 rounded-full font-bold {% if role_filter == 'inactive' %}bg-[#0094FC] text-white{% else %}bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300{% endif %}">Suspended</a>
+            </div>
+        </div>
+
+        <div class="frost-surface-layer rounded-3xl overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                        <tr class="border-b border-zinc-200/70 dark:border-white/[0.08] bg-zinc-50/70 dark:bg-white/[0.02] text-[11px] font-bold text-zinc-500 dark:text-zinc-400">
+                            <th class="py-3.5 px-4">Member</th>
+                            <th class="py-3.5 px-4">Email</th>
+                            <th class="py-3.5 px-4">Role</th>
+                            <th class="py-3.5 px-4">Locality</th>
+                            <th class="py-3.5 px-4">Status</th>
+                            <th class="py-3.5 px-4">Joined</th>
+                            <th class="py-3.5 px-4 text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-zinc-200/70 dark:divide-white/[0.06]">
+                        {% for member in users_page %}
+                            <tr class="hover:bg-zinc-50/70 dark:hover:bg-white/[0.02] transition-colors">
+                                <td class="py-3.5 px-4">
+                                    <div class="flex items-center gap-2.5 min-w-[140px]">
+                                        <span class="w-8 h-8 rounded-full overflow-hidden bg-[#E0F2FE] dark:bg-[#0C4A6E] text-[#0369A1] dark:text-[#E0F2FE] font-bold flex items-center justify-center text-[11px] shrink-0">
+                                            {% if member.get_avatar_url %}
+                                                <img src="{{ member.get_avatar_url }}" alt="{{ member.get_public_name }}" class="w-full h-full object-cover" loading="lazy">
+                                            {% else %}
+                                                {{ member.get_public_name|slice:":1"|upper }}
+                                            {% endif %}
+                                        </span>
+                                        <a href="{% url 'accounts:member_detail' user_id=member.id %}" class="font-bold text-zinc-950 dark:text-zinc-50 hover:text-[#0094FC] truncate max-w-[150px]">{{ member.get_public_name }}</a>
+                                    </div>
+                                </td>
+                                <td class="py-3.5 px-4 text-zinc-600 dark:text-zinc-300">{{ member.email }}</td>
+                                <td class="py-3.5 px-4">
+                                    {% if member.is_superuser %}
+                                        <span class="highlight-yellow px-2.5 py-0.5 rounded-full text-[10px] font-bold">SuperAdmin</span>
+                                    {% elif member.is_moderator or member.is_staff %}
+                                        <span class="cg-badge cg-badge--sky">Moderator</span>
+                                    {% else %}
+                                        <span class="cg-badge cg-badge--neutral">Member</span>
+                                    {% endif %}
+                                </td>
+                                <td class="py-3.5 px-4 text-zinc-500 dark:text-zinc-400">{{ member.profile.locality.name|default:"—" }}</td>
+                                <td class="py-3.5 px-4">
+                                    {% if member.is_active %}
+                                        <span class="cg-badge cg-badge--mint">Active</span>
+                                    {% else %}
+                                        <span class="cg-badge cg-badge--rose">Suspended</span>
+                                    {% endif %}
+                                </td>
+                                <td class="py-3.5 px-4 text-zinc-400 tabular-nums whitespace-nowrap">{{ member.date_joined|date:"M d, Y" }}</td>
+                                <td class="py-3.5 px-4">
+                                    {% if member.id != request.user.id %}
+                                        <div class="flex items-center justify-end gap-1.5 flex-wrap">
+                                            <form method="post" action="{% url 'moderation:platform_admin_user_action' user_id=member.id %}">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="action" value="toggle_moderator">
+                                                <button type="submit" class="px-2.5 py-1 rounded-full text-[11px] font-bold border border-zinc-200 dark:border-zinc-700 hover:border-[#0094FC] text-zinc-700 dark:text-zinc-200 transition-colors cursor-pointer whitespace-nowrap">
+                                                    {% if member.is_moderator %}Revoke mod{% else %}Make mod{% endif %}
+                                                </button>
+                                            </form>
+                                            <form method="post" action="{% url 'moderation:platform_admin_user_action' user_id=member.id %}">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="action" value="toggle_superadmin">
+                                                <button type="submit" class="px-2.5 py-1 rounded-full text-[11px] font-bold border border-[#FDE047] bg-[#FEF9C3]/70 text-[#854D0E] dark:bg-[#FFD426]/15 dark:text-[#FDE047] dark:border-[#FFD426]/30 hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap">
+                                                    {% if member.is_superuser %}Demote admin{% else %}Make admin{% endif %}
+                                                </button>
+                                            </form>
+                                            {% if not member.is_superuser %}
+                                                <form method="post" action="{% url 'moderation:platform_admin_user_action' user_id=member.id %}">
+                                                    {% csrf_token %}
+                                                    <input type="hidden" name="action" value="toggle_active">
+                                                    <button type="submit" class="px-2.5 py-1 rounded-full text-[11px] font-bold {% if member.is_active %}bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300{% else %}bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300{% endif %} cursor-pointer whitespace-nowrap">
+                                                        {% if member.is_active %}Suspend{% else %}Activate{% endif %}
+                                                    </button>
+                                                </form>
+                                            {% endif %}
+                                            <button type="button"
+                                                    @click="askConfirm('Delete user account?', 'Permanently delete {{ member.get_public_name|escapejs }} ({{ member.email|escapejs }}) and all owned records?', '{% url 'moderation:platform_admin_user_action' user_id=member.id %}', { action: 'delete_user' })"
+                                                    class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300 hover:bg-rose-100 cursor-pointer whitespace-nowrap">
+                                                Delete
+                                            </button>
+                                        </div>
+                                    {% else %}
+                                        <span class="block text-right text-[11px] font-semibold text-zinc-400">Current session</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="7" class="py-10 text-center text-zinc-400">No users matched your search.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- TAB 2: Problem Reports Table                                        -->
+    <!-- =================================================================== -->
+    <div x-show="tab === 'reports'" x-cloak class="frost-surface-layer rounded-3xl overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                    <tr class="border-b border-zinc-200/70 dark:border-white/[0.08] bg-zinc-50/70 dark:bg-white/[0.02] text-[11px] font-bold text-zinc-500 dark:text-zinc-400">
+                        <th class="py-3.5 px-4">Report Title</th>
+                        <th class="py-3.5 px-4">Reporter</th>
+                        <th class="py-3.5 px-4">Category &amp; Locality</th>
+                        <th class="py-3.5 px-4">Status</th>
+                        <th class="py-3.5 px-4">Submitted</th>
+                        <th class="py-3.5 px-4 text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-zinc-200/70 dark:divide-white/[0.06]">
+                    {% for report in reports_list %}
+                        <tr class="hover:bg-zinc-50/70 dark:hover:bg-white/[0.02] transition-colors">
+                            <td class="py-3.5 px-4">
+                                <a href="{% url 'reports:report_tracking' ref=report.public_reference %}" class="font-bold text-zinc-950 dark:text-zinc-50 hover:text-[#0094FC] line-clamp-1 max-w-xs">{{ report.title }}</a>
+                            </td>
+                            <td class="py-3.5 px-4 text-zinc-600 dark:text-zinc-300">{{ report.submitted_by.get_public_name }}</td>
+                            <td class="py-3.5 px-4 text-zinc-500 dark:text-zinc-400">{{ report.category.name }} &middot; {{ report.locality.name }}</td>
+                            <td class="py-3.5 px-4"><span class="cg-badge status-{{ report.status }}">{{ report.get_status_display }}</span></td>
+                            <td class="py-3.5 px-4 text-zinc-400 tabular-nums whitespace-nowrap">{{ report.submitted_at|short_timesince }} ago</td>
+                            <td class="py-3.5 px-4">
+                                <div class="flex items-center justify-end gap-1.5">
+                                    {% with case=report.moderation_cases.first %}
+                                        {% if case %}
+                                            <a href="{% url 'moderation:case_review' case_id=case.id %}" class="px-2.5 py-1 rounded-full text-[11px] font-bold border border-zinc-200 dark:border-zinc-700 hover:border-[#0094FC] text-zinc-700 dark:text-zinc-200">Review</a>
+                                        {% endif %}
+                                    {% endwith %}
+                                    <a href="{% url 'reports:report_tracking' ref=report.public_reference %}" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#E0F2FE] text-[#0369A1] dark:bg-[#009FFD]/15 dark:text-[#7DD3FC]">View</a>
+                                    <button type="button"
+                                            @click="askConfirm('Delete problem report?', 'Permanently delete \'{{ report.title|escapejs }}\'?', '{% url 'moderation:platform_admin_content_action' %}', { kind: 'delete_report', report_id: '{{ report.id }}' })"
+                                            class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300 hover:bg-rose-100 cursor-pointer">
+                                        Delete
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="6" class="py-10 text-center text-zinc-400">No reports submitted yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- TAB 3: Challenges Table                                             -->
+    <!-- =================================================================== -->
+    <div x-show="tab === 'challenges'" x-cloak class="frost-surface-layer rounded-3xl overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                    <tr class="border-b border-zinc-200/70 dark:border-white/[0.08] bg-zinc-50/70 dark:bg-white/[0.02] text-[11px] font-bold text-zinc-500 dark:text-zinc-400">
+                        <th class="py-3.5 px-4">Challenge</th>
+                        <th class="py-3.5 px-4">Steward</th>
+                        <th class="py-3.5 px-4">Domain &amp; Locality</th>
+                        <th class="py-3.5 px-4">Stage</th>
+                        <th class="py-3.5 px-4">Visibility</th>
+                        <th class="py-3.5 px-4 text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-zinc-200/70 dark:divide-white/[0.06]">
+                    {% for ch in challenges_list %}
+                        <tr class="hover:bg-zinc-50/70 dark:hover:bg-white/[0.02] transition-colors">
+                            <td class="py-3.5 px-4">
+                                <a href="{% url 'challenges:challenge_detail' slug=ch.slug %}" class="font-bold text-zinc-950 dark:text-zinc-50 hover:text-[#0094FC] line-clamp-1 max-w-xs">{{ ch.title }}</a>
+                            </td>
+                            <td class="py-3.5 px-4 text-zinc-600 dark:text-zinc-300">{{ ch.steward.get_public_name }}</td>
+                            <td class="py-3.5 px-4 text-zinc-500 dark:text-zinc-400">{{ ch.category.name }} &middot; {{ ch.locality.name }}</td>
+                            <td class="py-3.5 px-4"><span class="highlight-yellow px-2.5 py-0.5 rounded-full text-[10px] font-bold">{{ ch.get_stage_display }}</span></td>
+                            <td class="py-3.5 px-4">
+                                {% if ch.is_public %}
+                                    <span class="cg-badge cg-badge--mint">Public</span>
+                                {% else %}
+                                    <span class="cg-badge cg-badge--neutral">Hidden</span>
+                                {% endif %}
+                            </td>
+                            <td class="py-3.5 px-4">
+                                <div class="flex items-center justify-end gap-1.5">
+                                    <form method="post" action="{% url 'moderation:platform_admin_content_action' %}">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="kind" value="toggle_challenge_public">
+                                        <input type="hidden" name="challenge_id" value="{{ ch.id }}">
+                                        <button type="submit" class="px-2.5 py-1 rounded-full text-[11px] font-bold border border-zinc-200 dark:border-zinc-700 hover:border-[#0094FC] cursor-pointer">
+                                            {% if ch.is_public %}Hide{% else %}Publish{% endif %}
+                                        </button>
+                                    </form>
+                                    <a href="{% url 'challenges:challenge_detail' slug=ch.slug %}" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#E0F2FE] text-[#0369A1] dark:bg-[#009FFD]/15 dark:text-[#7DD3FC]">Open</a>
+                                    <button type="button"
+                                            @click="askConfirm('Delete challenge?', 'Permanently delete challenge \'{{ ch.title|escapejs }}\'?', '{% url 'moderation:platform_admin_content_action' %}', { kind: 'delete_challenge', challenge_id: '{{ ch.id }}' })"
+                                            class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300 hover:bg-rose-100 cursor-pointer">
+                                        Delete
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="6" class="py-10 text-center text-zinc-400">No challenges created yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- TAB 4: Communities & Posts Tables                                   -->
+    <!-- =================================================================== -->
+    <div x-show="tab === 'communities'" x-cloak class="space-y-6">
+        <!-- Communities Table -->
+        <div class="frost-surface-layer rounded-3xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-zinc-200/70 dark:border-white/[0.08] flex items-center justify-between">
+                <h2 class="text-sm font-bold text-zinc-950 dark:text-zinc-50">Civic Communities</h2>
+                <span class="text-[11px] text-zinc-400">{{ communities_list|length }} listed</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                        <tr class="border-b border-zinc-200/70 dark:border-white/[0.08] bg-zinc-50/70 dark:bg-white/[0.02] text-[11px] font-bold text-zinc-500 dark:text-zinc-400">
+                            <th class="py-3 px-4">Community</th>
+                            <th class="py-3 px-4">Domain &amp; Locality</th>
+                            <th class="py-3 px-4">Members / Posts</th>
+                            <th class="py-3 px-4">Status</th>
+                            <th class="py-3 px-4 text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-zinc-200/70 dark:divide-white/[0.06]">
+                        {% for comm in communities_list %}
+                            <tr class="hover:bg-zinc-50/70 dark:hover:bg-white/[0.02] transition-colors">
+                                <td class="py-3 px-4 font-bold text-zinc-950 dark:text-zinc-50">{{ comm.name }}</td>
+                                <td class="py-3 px-4 text-zinc-500 dark:text-zinc-400">{{ comm.category.name|default:"General" }} &middot; {{ comm.locality.name|default:"All" }}</td>
+                                <td class="py-3 px-4 tabular-nums text-zinc-600 dark:text-zinc-300">{{ comm.num_members }} members &middot; {{ comm.num_posts }} posts</td>
+                                <td class="py-3 px-4">
+                                    {% if comm.is_active %}<span class="cg-badge cg-badge--mint">Active</span>{% else %}<span class="cg-badge cg-badge--neutral">Hidden</span>{% endif %}
+                                </td>
+                                <td class="py-3 px-4">
+                                    <div class="flex items-center justify-end gap-1.5">
+                                        <form method="post" action="{% url 'moderation:platform_admin_content_action' %}">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="kind" value="toggle_community_active">
+                                            <input type="hidden" name="community_id" value="{{ comm.id }}">
+                                            <button type="submit" class="px-2.5 py-1 rounded-full text-[11px] font-bold border border-zinc-200 dark:border-zinc-700 hover:border-[#0094FC] cursor-pointer">
+                                                {% if comm.is_active %}Hide{% else %}Activate{% endif %}
+                                            </button>
+                                        </form>
+                                        <a href="{% url 'social:community_detail' slug=comm.slug %}" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#E0F2FE] text-[#0369A1] dark:bg-[#009FFD]/15 dark:text-[#7DD3FC]">View</a>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="5" class="py-8 text-center text-zinc-400">No communities created yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Recent Community Posts Table -->
+        <div class="frost-surface-layer rounded-3xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-zinc-200/70 dark:border-white/[0.08] flex items-center justify-between">
+                <h2 class="text-sm font-bold text-zinc-950 dark:text-zinc-50">Recent Community Posts</h2>
+                <span class="text-[11px] text-zinc-400">Latest {{ posts_list|length }}</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                        <tr class="border-b border-zinc-200/70 dark:border-white/[0.08] bg-zinc-50/70 dark:bg-white/[0.02] text-[11px] font-bold text-zinc-500 dark:text-zinc-400">
+                            <th class="py-3 px-4">Author</th>
+                            <th class="py-3 px-4">Type</th>
+                            <th class="py-3 px-4">Post Summary</th>
+                            <th class="py-3 px-4">Locality</th>
+                            <th class="py-3 px-4">Posted</th>
+                            <th class="py-3 px-4 text-right">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-zinc-200/70 dark:divide-white/[0.06]">
+                        {% for post in posts_list %}
+                            <tr class="hover:bg-zinc-50/70 dark:hover:bg-white/[0.02] transition-colors">
+                                <td class="py-3 px-4 font-bold text-zinc-900 dark:text-zinc-100 whitespace-nowrap">{{ post.author.get_public_name }}</td>
+                                <td class="py-3 px-4"><span class="cg-badge cg-badge--{{ post.post_type }}">@{{ post.post_type }}</span></td>
+                                <td class="py-3 px-4 text-zinc-600 dark:text-zinc-300 max-w-md"><span class="line-clamp-1">{{ post.title|default:post.content }}</span></td>
+                                <td class="py-3 px-4 text-zinc-500 dark:text-zinc-400 whitespace-nowrap">{{ post.locality.name|default:"—" }}</td>
+                                <td class="py-3 px-4 text-zinc-400 tabular-nums whitespace-nowrap">{{ post.created_at|short_timesince }} ago</td>
+                                <td class="py-3 px-4 text-right">
+                                    <button type="button"
+                                            @click="askConfirm('Delete community post?', 'Remove this post by {{ post.author.get_public_name|escapejs }}?', '{% url 'moderation:platform_admin_content_action' %}', { kind: 'delete_post', post_id: '{{ post.id }}' })"
+                                            class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300 hover:bg-rose-100 cursor-pointer">
+                                        Delete
+                                    </button>
+                                </td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="6" class="py-8 text-center text-zinc-400">No community posts yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- TAB 5: Teams Table                                                  -->
+    <!-- =================================================================== -->
+    <div x-show="tab === 'teams'" x-cloak class="frost-surface-layer rounded-3xl overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                    <tr class="border-b border-zinc-200/70 dark:border-white/[0.08] bg-zinc-50/70 dark:bg-white/[0.02] text-[11px] font-bold text-zinc-500 dark:text-zinc-400">
+                        <th class="py-3.5 px-4">Team Name</th>
+                        <th class="py-3.5 px-4">Challenge</th>
+                        <th class="py-3.5 px-4">Lead</th>
+                        <th class="py-3.5 px-4">Members</th>
+                        <th class="py-3.5 px-4">Status</th>
+                        <th class="py-3.5 px-4 text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-zinc-200/70 dark:divide-white/[0.06]">
+                    {% for team in teams_list %}
+                        <tr class="hover:bg-zinc-50/70 dark:hover:bg-white/[0.02] transition-colors">
+                            <td class="py-3.5 px-4 font-bold text-zinc-950 dark:text-zinc-50">{{ team.name }}</td>
+                            <td class="py-3.5 px-4 text-zinc-600 dark:text-zinc-300 max-w-xs"><span class="line-clamp-1">{{ team.challenge.title }}</span></td>
+                            <td class="py-3.5 px-4 text-zinc-500 dark:text-zinc-400">{{ team.lead.get_public_name }}</td>
+                            <td class="py-3.5 px-4 tabular-nums text-zinc-600 dark:text-zinc-300">{{ team.active_members_count }}/{{ team.capacity }}</td>
+                            <td class="py-3.5 px-4"><span class="cg-badge cg-badge--sky">{{ team.get_status_display }}</span></td>
+                            <td class="py-3.5 px-4">
+                                <div class="flex items-center justify-end gap-1.5">
+                                    <a href="{% url 'collaboration:team_workspace' ref=team.public_reference %}" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#E0F2FE] text-[#0369A1] dark:bg-[#009FFD]/15 dark:text-[#7DD3FC]">Workspace</a>
+                                    <button type="button"
+                                            @click="askConfirm('Delete working team?', 'Remove team \'{{ team.name|escapejs }}\' and all its tasks?', '{% url 'moderation:platform_admin_content_action' %}', { kind: 'delete_team', team_id: '{{ team.id }}' })"
+                                            class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300 hover:bg-rose-100 cursor-pointer">
+                                        Delete
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="6" class="py-10 text-center text-zinc-400">No working teams formed yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- TAB 6: Categories & Localities Tables                               -->
+    <!-- =================================================================== -->
+    <div x-show="tab === 'infra'" x-cloak class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Categories -->
+        <div class="frost-surface-layer rounded-3xl p-5 sm:p-6 space-y-5">
+            <div>
+                <h2 class="text-base font-bold text-zinc-950 dark:text-zinc-50">Civic Categories</h2>
+                <p class="text-xs text-zinc-500 dark:text-zinc-400">Domains used across posts, reports, and challenges.</p>
+            </div>
+
+            <form method="post" action="{% url 'moderation:platform_admin_taxonomy_action' %}" class="space-y-2.5 p-4 rounded-2xl bg-zinc-50/90 dark:bg-white/[0.03] border border-zinc-200/70 dark:border-white/[0.06]">
+                {% csrf_token %}
+                <input type="hidden" name="kind" value="create_category">
+                <input type="text" name="name" required placeholder="New category name" class="w-full px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs outline-none focus:border-[#0094FC]">
+                <input type="text" name="description" placeholder="Short description (optional)" class="w-full px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs outline-none focus:border-[#0094FC]">
+                <button type="submit" class="btn-warm px-4 py-2 text-xs font-bold cursor-pointer">+ Add category</button>
+            </form>
+
+            <div class="overflow-x-auto max-h-96 overflow-y-auto rounded-2xl border border-zinc-200/70 dark:border-white/[0.06]">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                        <tr class="border-b border-zinc-200/70 dark:border-white/[0.08] bg-zinc-50/80 dark:bg-white/[0.02] text-[11px] font-bold text-zinc-500">
+                            <th class="py-2.5 px-3">Category</th>
+                            <th class="py-2.5 px-3">Status</th>
+                            <th class="py-2.5 px-3 text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-zinc-200/70 dark:divide-white/[0.06]">
+                        {% for cat in categories %}
+                            <tr>
+                                <td class="py-2.5 px-3">
+                                    <span class="font-bold text-zinc-900 dark:text-zinc-100 block">{{ cat.name }}</span>
+                                    <span class="text-[11px] text-zinc-400">{{ cat.slug }}</span>
+                                </td>
+                                <td class="py-2.5 px-3">
+                                    <form method="post" action="{% url 'moderation:platform_admin_taxonomy_action' %}">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="kind" value="toggle_category">
+                                        <input type="hidden" name="category_id" value="{{ cat.id }}">
+                                        <button type="submit" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold cursor-pointer {% if cat.is_active %}bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300{% else %}bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400{% endif %}">
+                                            {% if cat.is_active %}Active{% else %}Hidden{% endif %}
+                                        </button>
+                                    </form>
+                                </td>
+                                <td class="py-2.5 px-3 text-right">
+                                    <button type="button"
+                                            @click="askConfirm('Delete category?', 'Delete \'{{ cat.name|escapejs }}\'? (Blocked if reports or challenges use it)', '{% url 'moderation:platform_admin_taxonomy_action' %}', { kind: 'delete_category', category_id: '{{ cat.id }}' })"
+                                            class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300 cursor-pointer">
+                                        Delete
+                                    </button>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Localities -->
+        <div class="frost-surface-layer rounded-3xl p-5 sm:p-6 space-y-5">
+            <div>
+                <h2 class="text-base font-bold text-zinc-950 dark:text-zinc-50">Localities &amp; Regions</h2>
+                <p class="text-xs text-zinc-500 dark:text-zinc-400">Geographic hierarchy available to members.</p>
+            </div>
+
+            <form method="post" action="{% url 'moderation:platform_admin_taxonomy_action' %}" class="space-y-2.5 p-4 rounded-2xl bg-zinc-50/90 dark:bg-white/[0.03] border border-zinc-200/70 dark:border-white/[0.06]">
+                {% csrf_token %}
+                <input type="hidden" name="kind" value="create_locality">
+                <input type="text" name="name" required placeholder="Locality name" class="w-full px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs outline-none focus:border-[#0094FC]">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <select name="locality_type" class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs outline-none">
+                        {% for val, label in locality_types %}
+                            <option value="{{ val }}">{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                    <select name="parent_id" class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs outline-none">
+                        <option value="">No parent</option>
+                        {% for loc in localities %}
+                            <option value="{{ loc.id }}">{{ loc.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <button type="submit" class="btn-warm px-4 py-2 text-xs font-bold cursor-pointer">+ Add locality</button>
+            </form>
+
+            <div class="overflow-x-auto max-h-96 overflow-y-auto rounded-2xl border border-zinc-200/70 dark:border-white/[0.06]">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                        <tr class="border-b border-zinc-200/70 dark:border-white/[0.08] bg-zinc-50/80 dark:bg-white/[0.02] text-[11px] font-bold text-zinc-500">
+                            <th class="py-2.5 px-3">Locality</th>
+                            <th class="py-2.5 px-3">Status</th>
+                            <th class="py-2.5 px-3 text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-zinc-200/70 dark:divide-white/[0.06]">
+                        {% for loc in localities %}
+                            <tr>
+                                <td class="py-2.5 px-3">
+                                    <span class="font-bold text-zinc-900 dark:text-zinc-100 block">{{ loc.name }}</span>
+                                    <span class="text-[11px] text-zinc-400">{{ loc.get_locality_type_display }}{% if loc.parent %} &middot; {{ loc.parent.name }}{% endif %}</span>
+                                </td>
+                                <td class="py-2.5 px-3">
+                                    <form method="post" action="{% url 'moderation:platform_admin_taxonomy_action' %}">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="kind" value="toggle_locality">
+                                        <input type="hidden" name="locality_id" value="{{ loc.id }}">
+                                        <button type="submit" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold cursor-pointer {% if loc.is_active %}bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300{% else %}bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400{% endif %}">
+                                            {% if loc.is_active %}Active{% else %}Inactive{% endif %}
+                                        </button>
+                                    </form>
+                                </td>
+                                <td class="py-2.5 px-3 text-right">
+                                    <button type="button"
+                                            @click="askConfirm('Delete locality?', 'Delete \'{{ loc.name|escapejs }}\'? (Blocked if reports or challenges use it)', '{% url 'moderation:platform_admin_taxonomy_action' %}', { kind: 'delete_locality', locality_id: '{{ loc.id }}' })"
+                                            class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300 cursor-pointer">
+                                        Delete
+                                    </button>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- TAB: Verifications & Moderator Applications                         -->
+    <!-- =================================================================== -->
+    <div x-show="tab === 'verifications'" x-cloak class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="frost-surface-layer rounded-3xl p-5 sm:p-6 space-y-4">
+            <div>
+                <h2 class="text-sm font-bold text-zinc-950 dark:text-zinc-50">Expert &amp; Volunteer Badge Requests</h2>
+                <p class="text-xs text-zinc-500 dark:text-zinc-400">Verify credentials before awarding trust badges.</p>
+            </div>
+            <div class="space-y-3">
+                {% for vr in verification_requests %}
+                    <div class="p-4 rounded-2xl border border-zinc-200/80 dark:border-white/[0.08] bg-zinc-50/70 dark:bg-white/[0.02] space-y-2.5 text-xs">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <a href="{% url 'accounts:member_detail' user_id=vr.user.id %}" class="font-bold text-zinc-950 dark:text-zinc-50 hover:text-[#0094FC]">{{ vr.user.get_public_name }}</a>
+                                <span class="text-zinc-400"> &middot; {{ vr.user.email }}</span>
+                                <div class="mt-1 flex items-center gap-2 flex-wrap">
+                                    <span class="cg-badge cg-badge--sky">{{ vr.get_badge_type_display }}</span>
+                                    <span class="font-semibold text-zinc-700 dark:text-zinc-300">{{ vr.domain_summary }}</span>
+                                </div>
+                            </div>
+                            <span class="cg-badge {% if vr.status == 'approved' %}bg-emerald-50 text-emerald-700{% elif vr.status == 'rejected' or vr.status == 'revoked' %}bg-rose-50 text-rose-700{% else %}bg-amber-50 text-amber-800{% endif %}">
+                                {{ vr.get_status_display }}
+                            </span>
+                        </div>
+                        <p class="text-zinc-600 dark:text-zinc-300">{{ vr.credential_notes }}</p>
+                        <form method="post" action="{% url 'moderation:platform_admin_verification_action' %}" class="flex flex-wrap items-center gap-2 pt-1">
+                            {% csrf_token %}
+                            <input type="hidden" name="request_id" value="{{ vr.id }}">
+                            <input type="text" name="review_notes" placeholder="Optional review note..." class="flex-1 min-w-[140px] px-3 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs">
+                            {% if vr.status != 'approved' %}
+                                <button type="submit" name="kind" value="approve_verification" class="px-3 py-1.5 rounded-full font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">Approve</button>
+                                <button type="submit" name="kind" value="reject_verification" class="px-3 py-1.5 rounded-full font-bold bg-rose-50 text-rose-700 hover:bg-rose-100 cursor-pointer">Reject</button>
+                            {% else %}
+                                <button type="submit" name="kind" value="revoke_verification" class="px-3 py-1.5 rounded-full font-bold bg-rose-50 text-rose-700 hover:bg-rose-100 cursor-pointer">Revoke Badge</button>
+                            {% endif %}
+                        </form>
+                    </div>
+                {% empty %}
+                    <p class="text-xs text-zinc-400 py-6 text-center">No verification requests submitted yet.</p>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="frost-surface-layer rounded-3xl p-5 sm:p-6 space-y-4">
+            <div>
+                <h2 class="text-sm font-bold text-zinc-950 dark:text-zinc-50">Moderator Applications</h2>
+                <p class="text-xs text-zinc-500 dark:text-zinc-400">Approve community members to become platform moderators.</p>
+            </div>
+            <div class="space-y-3">
+                {% for app in moderator_applications %}
+                    <div class="p-4 rounded-2xl border border-zinc-200/80 dark:border-white/[0.08] bg-zinc-50/70 dark:bg-white/[0.02] space-y-2.5 text-xs">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <a href="{% url 'accounts:member_detail' user_id=app.user.id %}" class="font-bold text-zinc-950 dark:text-zinc-50 hover:text-[#0094FC]">{{ app.user.get_public_name }}</a>
+                                <span class="text-zinc-400"> &middot; {% if app.locality %}{{ app.locality.name }}{% else %}Platform-wide{% endif %}</span>
+                            </div>
+                            <span class="cg-badge {% if app.status == 'approved' %}bg-emerald-50 text-emerald-700{% elif app.status == 'rejected' %}bg-rose-50 text-rose-700{% else %}bg-amber-50 text-amber-800{% endif %}">
+                                {{ app.get_status_display }}
+                            </span>
+                        </div>
+                        <p class="text-zinc-600 dark:text-zinc-300">{{ app.motivation }}</p>
+                        {% if app.experience %}<p class="text-[11px] text-zinc-500">Experience: {{ app.experience }}</p>{% endif %}
+                        {% if app.status == 'pending' %}
+                            <form method="post" action="{% url 'moderation:platform_admin_verification_action' %}" class="flex flex-wrap items-center gap-2 pt-1">
+                                {% csrf_token %}
+                                <input type="hidden" name="application_id" value="{{ app.id }}">
+                                <input type="text" name="review_notes" placeholder="Decision note..." class="flex-1 min-w-[140px] px-3 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs">
+                                <button type="submit" name="kind" value="approve_moderator_app" class="px-3 py-1.5 rounded-full font-bold bg-[#0094FC] hover:bg-[#0284C7] text-white cursor-pointer">Approve &amp; Grant Role</button>
+                                <button type="submit" name="kind" value="reject_moderator_app" class="px-3 py-1.5 rounded-full font-bold bg-rose-50 text-rose-700 hover:bg-rose-100 cursor-pointer">Decline</button>
+                            </form>
+                        {% endif %}
+                    </div>
+                {% empty %}
+                    <p class="text-xs text-zinc-400 py-6 text-center">No moderator applications yet.</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- TAB: Institutions, Departments & Municipal Representatives          -->
+    <!-- =================================================================== -->
+    <div x-show="tab === 'authorities'" x-cloak class="space-y-5" x-data="{ authForm: '' }">
+        <div class="flex flex-wrap items-center justify-between gap-3 cg-panel p-4">
+            <div class="text-xs">
+                <span class="font-bold text-zinc-950 dark:text-zinc-50 block">Institutional Governance</span>
+                <span class="text-zinc-500">Verify municipal bodies, configure departments, and assign jurisdictional representatives.</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+                <button type="button" @click="authForm = authForm === 'inst' ? '' : 'inst'" :class="authForm === 'inst' ? 'btn-warm' : 'cg-btn-quiet'" class="px-3.5 py-1.5 font-bold cursor-pointer">+ Add Institution</button>
+                <button type="button" @click="authForm = authForm === 'dept' ? '' : 'dept'" :class="authForm === 'dept' ? 'btn-warm' : 'cg-btn-quiet'" class="px-3.5 py-1.5 font-bold cursor-pointer">+ Add Department</button>
+                <button type="button" @click="authForm = authForm === 'rep' ? '' : 'rep'" :class="authForm === 'rep' ? 'btn-warm' : 'cg-btn-quiet'" class="px-3.5 py-1.5 font-bold cursor-pointer">+ Onboard Rep</button>
+            </div>
+        </div>
+
+        <!-- Collapsible Onboarding Drawers (One active at a time) -->
+        <div x-show="authForm === 'inst'" x-cloak class="cg-panel p-5 space-y-3 text-xs">
+            <div class="flex items-center justify-between">
+                <h2 class="text-sm font-bold text-zinc-950 dark:text-zinc-50">Register Civic Institution</h2>
+                <button type="button" @click="authForm = ''" class="text-zinc-400 hover:text-zinc-900 cursor-pointer">&times; Close</button>
+            </div>
+            <form method="post" action="{% url 'moderation:platform_admin_authority_action' %}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {% csrf_token %}
+                <input type="hidden" name="kind" value="create_authority">
+                <input type="text" name="name" required placeholder="Institution Name" class="cg-input">
+                <select name="institution_type" class="cg-input">
+                    {% for val, label in institution_types %}<option value="{{ val }}">{{ label }}</option>{% endfor %}
+                </select>
+                <input type="text" name="jurisdiction" required placeholder="Jurisdiction scope (e.g. Ward 14)" class="cg-input">
+                <select name="locality_id" class="cg-input">
+                    <option value="">Primary Locality (Optional)</option>
+                    {% for loc in localities %}<option value="{{ loc.id }}">{{ loc.name }}</option>{% endfor %}
+                </select>
+                <input type="text" name="address" placeholder="Office address (optional)" class="cg-input">
+                <button type="submit" class="btn-warm py-2 font-bold cursor-pointer">Verify &amp; Add Institution</button>
+            </form>
+        </div>
+
+        <div x-show="authForm === 'dept'" x-cloak class="cg-panel p-5 space-y-3 text-xs">
+            <div class="flex items-center justify-between">
+                <h2 class="text-sm font-bold text-zinc-950 dark:text-zinc-50">Add Institution Department</h2>
+                <button type="button" @click="authForm = ''" class="text-zinc-400 hover:text-zinc-900 cursor-pointer">&times; Close</button>
+            </div>
+            <form method="post" action="{% url 'moderation:platform_admin_authority_action' %}" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {% csrf_token %}
+                <input type="hidden" name="kind" value="create_department">
+                <select name="authority_id" required class="cg-input">
+                    <option value="">Select Institution...</option>
+                    {% for auth in authorities_list %}<option value="{{ auth.id }}">{{ auth.name }}</option>{% endfor %}
+                </select>
+                <input type="text" name="name" required placeholder="Department name (e.g. Stormwater)" class="cg-input">
+                <button type="submit" class="btn-warm py-2 font-bold cursor-pointer">Add Department</button>
+            </form>
+        </div>
+
+        <div x-show="authForm === 'rep'" x-cloak class="cg-panel p-5 space-y-3 text-xs">
+            <div class="flex items-center justify-between">
+                <h2 class="text-sm font-bold text-zinc-950 dark:text-zinc-50">Onboard Municipal Representative</h2>
+                <button type="button" @click="authForm = ''" class="text-zinc-400 hover:text-zinc-900 cursor-pointer">&times; Close</button>
+            </div>
+            <form method="post" action="{% url 'moderation:platform_admin_authority_action' %}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {% csrf_token %}
+                <input type="hidden" name="kind" value="onboard_rep">
+                <select name="user_id" required class="cg-input">
+                    <option value="">Select Member Account...</option>
+                    {% for u in all_active_users %}<option value="{{ u.id }}">{{ u.get_public_name }} ({{ u.email }})</option>{% endfor %}
+                </select>
+                <select name="authority_id" required class="cg-input">
+                    <option value="">Select Institution...</option>
+                    {% for auth in authorities_list %}<option value="{{ auth.id }}">{{ auth.name }}</option>{% endfor %}
+                </select>
+                <select name="department_id" class="cg-input">
+                    <option value="">Department (Optional)</option>
+                    {% for dept in departments_list %}<option value="{{ dept.id }}">{{ dept.authority.name }} — {{ dept.name }}</option>{% endfor %}
+                </select>
+                <input type="text" name="title" placeholder="Official designation" class="cg-input">
+                <select name="jurisdiction_ids" multiple size="2" class="cg-input">
+                    {% for loc in localities %}<option value="{{ loc.id }}">{{ loc.name }}</option>{% endfor %}
+                </select>
+                <button type="submit" class="btn-warm py-2 font-bold cursor-pointer">Verify &amp; Assign Rep</button>
+            </form>
+        </div>
+
+        <!-- Institutions & Representatives Tables -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="cg-panel overflow-hidden">
+                <div class="px-5 py-3.5 border-b border-zinc-200/70 dark:border-white/[0.08]">
+                    <h3 class="text-sm font-bold text-zinc-950 dark:text-zinc-50">Verified Institutions ({{ authorities_list|length }})</h3>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead>
+                            <tr class="bg-zinc-50/70 dark:bg-white/[0.02] text-[11px] font-bold text-zinc-500 border-b border-zinc-200/70 dark:border-white/[0.08]">
+                                <th class="py-3 px-4">Institution</th>
+                                <th class="py-3 px-4">Jurisdiction</th>
+                                <th class="py-3 px-4">Status</th>
+                                <th class="py-3 px-4 text-right">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-zinc-200/70 dark:divide-white/[0.06]">
+                            {% for auth in authorities_list %}
+                                <tr>
+                                    <td class="py-3 px-4">
+                                        <span class="font-bold text-zinc-900 dark:text-zinc-100 block">{{ auth.name }}</span>
+                                        <span class="text-[11px] text-zinc-400">{{ auth.get_institution_type_display }} &middot; {{ auth.departments.count }} depts</span>
+                                    </td>
+                                    <td class="py-3 px-4 text-zinc-600 dark:text-zinc-300">{{ auth.jurisdiction }}</td>
+                                    <td class="py-3 px-4"><span class="cg-badge {% if auth.verification_status == 'verified' %}bg-emerald-50 text-emerald-700{% else %}bg-amber-50 text-amber-800{% endif %}">{{ auth.get_verification_status_display }}</span></td>
+                                    <td class="py-3 px-4 text-right">
+                                        <form method="post" action="{% url 'moderation:platform_admin_authority_action' %}">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="kind" value="toggle_authority_status">
+                                            <input type="hidden" name="authority_id" value="{{ auth.id }}">
+                                            <button type="submit" class="px-2.5 py-1 rounded-full font-bold bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 cursor-pointer">
+                                                {% if auth.verification_status == 'verified' %}Suspend{% else %}Verify{% endif %}
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            {% empty %}
+                                <tr><td colspan="4" class="py-8 text-center text-zinc-400">No civic institutions registered yet.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="frost-surface-layer rounded-3xl overflow-hidden">
+                <div class="px-5 py-3.5 border-b border-zinc-200/70 dark:border-white/[0.08]">
+                    <h3 class="text-sm font-bold text-zinc-950 dark:text-zinc-50">Municipal Representatives ({{ reps_list|length }})</h3>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead>
+                            <tr class="bg-zinc-50/70 dark:bg-white/[0.02] text-[11px] font-bold text-zinc-500 border-b border-zinc-200/70 dark:border-white/[0.08]">
+                                <th class="py-3 px-4">Representative</th>
+                                <th class="py-3 px-4">Institution / Dept</th>
+                                <th class="py-3 px-4">Status</th>
+                                <th class="py-3 px-4 text-right">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-zinc-200/70 dark:divide-white/[0.06]">
+                            {% for rep in reps_list %}
+                                <tr>
+                                    <td class="py-3 px-4">
+                                        <a href="{% url 'accounts:member_detail' user_id=rep.user.id %}" class="font-bold text-zinc-900 dark:text-zinc-100 hover:text-[#0094FC] block">{{ rep.user.get_public_name }}</a>
+                                        <span class="text-[11px] text-zinc-400">{{ rep.title|default:rep.user.email }}</span>
+                                    </td>
+                                    <td class="py-3 px-4 text-zinc-600 dark:text-zinc-300">
+                                        <span class="block font-semibold">{{ rep.authority.name }}</span>
+                                        {% if rep.department %}<span class="text-[11px] text-zinc-400">{{ rep.department.name }}</span>{% endif %}
+                                    </td>
+                                    <td class="py-3 px-4"><span class="cg-badge {% if rep.is_verified %}bg-emerald-50 text-emerald-700{% else %}bg-rose-50 text-rose-700{% endif %}">{{ rep.get_verification_status_display }}</span></td>
+                                    <td class="py-3 px-4 text-right">
+                                        <form method="post" action="{% url 'moderation:platform_admin_authority_action' %}">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="kind" value="toggle_rep">
+                                            <input type="hidden" name="rep_id" value="{{ rep.id }}">
+                                            <button type="submit" class="px-2.5 py-1 rounded-full font-bold bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 cursor-pointer">
+                                                {% if rep.is_verified %}Suspend{% else %}Activate{% endif %}
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            {% empty %}
+                                <tr><td colspan="4" class="py-8 text-center text-zinc-400">No municipal representatives onboarded yet.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- TAB 7: Audit Log Table                                              -->
+    <!-- =================================================================== -->
+    <div x-show="tab === 'audits'" x-cloak class="frost-surface-layer rounded-3xl overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                    <tr class="border-b border-zinc-200/70 dark:border-white/[0.08] bg-zinc-50/70 dark:bg-white/[0.02] text-[11px] font-bold text-zinc-500 dark:text-zinc-400">
+                        <th class="py-3.5 px-4">Action</th>
+                        <th class="py-3.5 px-4">Target</th>
+                        <th class="py-3.5 px-4">Actor</th>
+                        <th class="py-3.5 px-4">Details</th>
+                        <th class="py-3.5 px-4 text-right">Time</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-zinc-200/70 dark:divide-white/[0.06]">
+                    {% for event in recent_audits %}
+                        <tr class="hover:bg-zinc-50/70 dark:hover:bg-white/[0.02] transition-colors">
+                            <td class="py-3 px-4 whitespace-nowrap"><span class="cg-badge cg-badge--sky">{{ event.action }}</span></td>
+                            <td class="py-3 px-4 font-bold text-zinc-900 dark:text-zinc-100 whitespace-nowrap">{{ event.target_type }} <span class="text-zinc-400 font-normal">#{{ event.target_id|truncatechars:14 }}</span></td>
+                            <td class="py-3 px-4 text-zinc-600 dark:text-zinc-300 whitespace-nowrap">{{ event.actor.get_public_name|default:"System" }}</td>
+                            <td class="py-3 px-4 text-zinc-500 dark:text-zinc-400 max-w-md"><span class="line-clamp-1">{{ event.details }}</span></td>
+                            <td class="py-3 px-4 text-right text-zinc-400 tabular-nums whitespace-nowrap">{{ event.timestamp|short_timesince }} ago</td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="5" class="py-10 text-center text-zinc-400">No audit events recorded yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- MODAL: Create New User                                              -->
+    <!-- =================================================================== -->
+    <div x-show="createUserOpen" x-cloak class="fixed inset-0 z-[90] flex items-center justify-center p-4 frost-overlay">
+        <div @click.away="createUserOpen = false" class="frost-modal rounded-3xl max-w-md w-full p-6 sm:p-7 space-y-5 border">
+            <div class="flex items-center justify-between border-b border-zinc-200/70 dark:border-white/[0.08] pb-3">
+                <h3 class="text-base font-bold text-zinc-950 dark:text-zinc-50">Create New Account</h3>
+                <button type="button" @click="createUserOpen = false" class="text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 cursor-pointer">
+                    <span class="hgi-inline w-4 h-4">{% hgi_stroke name="cancel-01" size="16" color="currentColor" stroke_width="1.8" %}</span>
+                </button>
+            </div>
+
+            <form method="post" action="{% url 'moderation:platform_admin_create_user' %}" class="space-y-3.5 text-xs">
+                {% csrf_token %}
+                <div>
+                    <label class="block font-bold text-zinc-700 dark:text-zinc-300 mb-1">Email Address</label>
+                    <input type="email" name="email" required placeholder="member@example.com" class="w-full px-3.5 py-2.5 rounded-2xl border border-zinc-200 dark:border-zinc-700 bg-white/90 dark:bg-zinc-900 outline-none focus:border-[#0094FC]">
+                </div>
+                <div>
+                    <label class="block font-bold text-zinc-700 dark:text-zinc-300 mb-1">Display Name</label>
+                    <input type="text" name="display_name" required minlength="2" placeholder="Public name" class="w-full px-3.5 py-2.5 rounded-2xl border border-zinc-200 dark:border-zinc-700 bg-white/90 dark:bg-zinc-900 outline-none focus:border-[#0094FC]">
+                </div>
+                <div>
+                    <label class="block font-bold text-zinc-700 dark:text-zinc-300 mb-1">Temporary Password</label>
+                    <input type="password" name="password" required minlength="8" placeholder="At least 8 characters" class="w-full px-3.5 py-2.5 rounded-2xl border border-zinc-200 dark:border-zinc-700 bg-white/90 dark:bg-zinc-900 outline-none focus:border-[#0094FC]">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="block font-bold text-zinc-700 dark:text-zinc-300 mb-1">Role</label>
+                        <select name="role" class="w-full px-3 py-2.5 rounded-2xl border border-zinc-200 dark:border-zinc-700 bg-white/90 dark:bg-zinc-900 outline-none">
+                            <option value="member">Member</option>
+                            <option value="moderator">Moderator</option>
+                            <option value="superadmin">SuperAdmin</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-zinc-700 dark:text-zinc-300 mb-1">Locality</label>
+                        <select name="locality_id" class="w-full px-3 py-2.5 rounded-2xl border border-zinc-200 dark:border-zinc-700 bg-white/90 dark:bg-zinc-900 outline-none">
+                            <option value="">Optional</option>
+                            {% for loc in localities %}
+                                <option value="{{ loc.id }}">{{ loc.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-3 border-t border-zinc-200/70 dark:border-white/[0.08]">
+                    <button type="button" @click="createUserOpen = false" class="px-4 py-2 rounded-full font-bold text-zinc-500 hover:text-zinc-900 cursor-pointer">Cancel</button>
+                    <button type="submit" class="btn-warm px-5 py-2 font-bold cursor-pointer">Create Account</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- MODAL: Confirm Destructive Action                                   -->
+    <!-- =================================================================== -->
+    <div x-show="confirmOpen" x-cloak class="fixed inset-0 z-[95] flex items-center justify-center p-4 frost-overlay">
+        <div @click.away="confirmOpen = false" class="frost-modal rounded-3xl max-w-sm w-full p-6 space-y-4 border">
+            <h3 class="text-base font-bold text-zinc-950 dark:text-zinc-50" x-text="confirmTitle"></h3>
+            <p class="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed" x-text="confirmBody"></p>
+            <form method="post" :action="confirmActionUrl" class="flex justify-end gap-2 pt-2">
+                {% csrf_token %}
+                <template x-for="[key, val] in Object.entries(confirmFields)" :key="key">
+                    <input type="hidden" :name="key" :value="val">
+                </template>
+                <button type="button" @click="confirmOpen = false" class="px-4 py-2 rounded-full text-xs font-bold text-zinc-500 hover:text-zinc-900 cursor-pointer">Cancel</button>
+                <button type="submit" class="px-4 py-2 rounded-full text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer">Confirm Delete</button>
+            </form>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

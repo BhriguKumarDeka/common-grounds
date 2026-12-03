@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% load hugeicons_stroke %}
+
+{% block title %}Completion Verification — Common Grounds{% endblock %}
+
+{% block content %}
+<div class="page-shell py-6 space-y-5" x-data="{ reviewMode: '{% if can_moderate %}verify{% else %}citizen{% endif %}' }">
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-zinc-200 dark:border-zinc-800">
+        <div class="space-y-1.5">
+            <nav class="app-breadcrumbs" aria-label="Breadcrumb">
+                <a href="{% url 'impact:archive' %}">Impact Archive</a>
+                <span class="app-breadcrumbs-sep" aria-hidden="true">/</span>
+                <span class="app-breadcrumbs-current">Completion #{{ submission.public_reference|slice:":8" }}</span>
+            </nav>
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+                <span class="cg-badge {% if submission.status == 'accepted' %}bg-emerald-50 text-emerald-700{% elif submission.status == 'disputed' or submission.status == 'rejected' %}bg-rose-50 text-rose-700{% else %}highlight-yellow{% endif %}">
+                    {{ submission.get_status_display }}
+                </span>
+                {% if submission.authority_case %}
+                    <span class="cg-badge cg-badge--sky">{{ submission.authority_case.authority.name }}</span>
+                {% endif %}
+                <span class="text-zinc-400">Submitted {{ submission.submitted_at|date:"M d, Y" }} by {{ submission.submitted_by.get_public_name }}</span>
+            </div>
+            <h1 class="text-2xl font-extrabold text-zinc-950 dark:text-zinc-50 font-display">{{ submission.target_title }}</h1>
+        </div>
+
+        <div class="flex items-center gap-2.5 shrink-0">
+            {% if user.is_authenticated and user.is_platform_moderator and not submission.republished_post %}
+                <form method="post" action="{% url 'impact:republish_completion' ref=submission.public_reference %}">
+                    {% csrf_token %}
+                    <button type="submit" class="cg-btn-quiet px-4 py-2 text-xs cursor-pointer">Republish to Feed</button>
+                </form>
+            {% endif %}
+            {% if receipt %}
+                <a href="{% url 'impact:receipt_detail' ref=receipt.public_reference %}" class="btn-warm px-4 py-2 text-xs font-bold">View Impact Receipt &rarr;</a>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Left 7 Cols: Proof + Community Re-Verification Ratio Dial + Reviews -->
+        <div class="lg:col-span-7 space-y-5">
+            <section class="cg-panel p-5 space-y-4 text-xs">
+                <p class="text-sm text-zinc-800 dark:text-zinc-200 leading-relaxed">{{ submission.completion_description|linebreaks }}</p>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-zinc-200/70 dark:border-zinc-800">
+                    {% for ev in evidences %}
+                        <div class="cg-panel-muted p-3.5 space-y-1.5">
+                            <span class="cg-badge cg-badge--sky">{{ ev.get_evidence_type_display }}</span>
+                            <a href="{{ ev.file.url }}" target="_blank" rel="noopener" class="block font-bold text-[#0094FC] hover:underline truncate">{{ ev.description|default:ev.file.name }}</a>
+                            <span class="text-[11px] text-zinc-400">Uploaded {{ ev.uploaded_at|date:"M d, Y" }}</span>
+                        </div>
+                    {% endfor %}
+                </div>
+            </section>
+
+            <section class="cg-panel p-5 space-y-4 text-xs">
+                <div class="flex items-center justify-between gap-4 border-b border-zinc-200/70 dark:border-zinc-800 pb-3.5">
+                    <div>
+                        <h2 class="text-sm font-bold text-zinc-950 dark:text-zinc-50">Citizen Re-Verification Check</h2>
+                        <p class="text-[11px] text-zinc-500">{{ submission.confirm_count }} confirmation{{ submission.confirm_count|pluralize }} &middot; {{ submission.dispute_count }} dispute{{ submission.dispute_count|pluralize }}</p>
+                    </div>
+                    <!-- Visual Confirmation Ratio Dial -->
+                    {% with total_rev=submission.confirm_count|add:submission.dispute_count %}
+                    <div class="relative w-12 h-12 flex items-center justify-center shrink-0">
+                        <svg class="cg-dial-svg w-12 h-12" viewBox="0 0 48 48">
+                            <circle class="cg-dial-track" cx="24" cy="24" r="19" stroke-width="5"></circle>
+                            <circle class="cg-dial-progress" cx="24" cy="24" r="19" stroke-width="5"
+                                    stroke="{% if submission.dispute_count > submission.confirm_count %}#F43F5E{% else %}#10B981{% endif %}"
+                                    stroke-dasharray="119.38"
+                                    stroke-dashoffset="{% if total_rev > 0 %}{% widthratio submission.dispute_count total_rev 119 %}{% else %}119{% endif %}"></circle>
+                        </svg>
+                        <span class="absolute text-[10px] font-extrabold tabular-nums">{{ submission.confirm_count }}/{{ total_rev }}</span>
+                    </div>
+                    {% endwith %}
+                </div>
+
+                <div class="divide-y divide-zinc-200/70 dark:divide-zinc-800">
+                    {% for rev in reviews %}
+                        <div class="py-3 space-y-1">
+                            <div class="flex items-center justify-between">
+                                <span class="cg-badge {% if rev.feedback_type == 'confirm' %}bg-emerald-50 text-emerald-700{% else %}bg-rose-50 text-rose-700{% endif %}">{{ rev.get_feedback_type_display }}</span>
+                                <span class="text-zinc-400">{{ rev.user.get_public_name }} &middot; {{ rev.created_at|date:"M d, Y" }}</span>
+                            </div>
+                            {% if rev.comment %}<p class="text-zinc-700 dark:text-zinc-300">{{ rev.comment }}</p>{% endif %}
+                        </div>
+                    {% empty %}
+                        <p class="py-4 text-zinc-400">No citizen feedback recorded yet.</p>
+                    {% endfor %}
+                </div>
+            </section>
+        </div>
+
+        <!-- Right 5 Cols: Focused Verification Workbench -->
+        <aside class="lg:col-span-5 lg:sticky lg:top-6 space-y-4">
+            {% if can_moderate or user.is_authenticated and user.id != submission.submitted_by_id %}
+                <div class="cg-panel p-5 space-y-4">
+                    {% if can_moderate and user.id != submission.submitted_by_id %}
+                        <div class="cg-segmented w-full grid grid-cols-2 text-center">
+                            <button type="button" @click="reviewMode = 'verify'" :class="reviewMode === 'verify' ? 'is-active' : ''" class="cg-seg-tab">Moderator Verify</button>
+                            <button type="button" @click="reviewMode = 'citizen'" :class="reviewMode === 'citizen' ? 'is-active' : ''" class="cg-seg-tab">Citizen Check</button>
+                        </div>
+                    {% endif %}
+
+                    {% if can_moderate %}
+                        <form x-show="reviewMode === 'verify'" method="post" action="{% url 'impact:verify_completion' ref=submission.public_reference %}" class="space-y-3 text-xs">
+                            {% csrf_token %}
+                            <label class="block font-bold text-zinc-700 dark:text-zinc-300">Independent Moderator Verdict</label>
+                            <select name="decision" required class="cg-input">
+                                <option value="accepted">Accept &amp; Issue Impact Receipt</option>
+                                <option value="insufficient_evidence">Insufficient Evidence (Reopen)</option>
+                                <option value="disputed">Mark Disputed (Reopen)</option>
+                                <option value="rejected">Reject Completion Claim</option>
+                            </select>
+                            <textarea name="remarks" rows="3" required minlength="5" placeholder="Inspection notes & verification summary..." class="cg-input resize-none"></textarea>
+                            <button type="submit" class="btn-warm w-full py-2.5 font-bold cursor-pointer">Save Verification Verdict</button>
+                        </form>
+                    {% endif %}
+
+                    {% if user.is_authenticated and user.id != submission.submitted_by_id %}
+                        <form x-show="reviewMode === 'citizen'" {% if can_moderate %}x-cloak{% endif %} method="post" action="{% url 'impact:community_review' ref=submission.public_reference %}" class="space-y-3 text-xs">
+                            {% csrf_token %}
+                            <label class="block font-bold text-zinc-700 dark:text-zinc-300">Local Citizen Ground Check</label>
+                            <select name="feedback_type" required class="cg-input">
+                                <option value="confirm" {% if user_review and user_review.feedback_type == 'confirm' %}selected{% endif %}>Confirm — Issue looks resolved</option>
+                                <option value="dispute" {% if user_review and user_review.feedback_type == 'dispute' %}selected{% endif %}>Dispute — Problem persists</option>
+                            </select>
+                            <textarea name="comment" rows="3" placeholder="Share local observation..." class="cg-input resize-none">{{ user_review.comment|default:"" }}</textarea>
+                            <button type="submit" class="btn-warm w-full py-2.5 font-bold cursor-pointer">Submit Citizen Check</button>
+                        </form>
+                    {% endif %}
+                </div>
+            {% endif %}
+
+            {% if verifications %}
+                <div class="cg-panel p-5 space-y-3 text-xs">
+                    <h3 class="font-bold text-zinc-500">Moderator Inspections</h3>
+                    {% for ver in verifications %}
+                        <div class="cg-panel-muted p-3 space-y-1">
+                            <div class="flex items-center justify-between">
+                                <span class="cg-badge {% if ver.decision == 'accepted' %}bg-emerald-50 text-emerald-700{% else %}bg-rose-50 text-rose-700{% endif %}">{{ ver.get_decision_display }}</span>
+                                <span class="text-zinc-400">{{ ver.reviewed_at|date:"M d, Y" }}</span>
+                            </div>
+                            <p class="text-zinc-700 dark:text-zinc-300">{{ ver.remarks }}</p>
+                            <span class="text-[11px] text-zinc-400 block">Inspector: {{ ver.moderator.get_public_name }}</span>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        </aside>
+    </div>
+</div>
+{% endblock %}

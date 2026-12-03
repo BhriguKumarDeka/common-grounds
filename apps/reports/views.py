@@ -6,10 +6,11 @@ from django.db.models import Q
 from django.http import Http404
 from django.http import FileResponse
 import mimetypes
-from .models import ProblemReport, ReportEvidence, PUBLIC_REPORT_STATUSES
+from .models import ProblemReport, ReportEvidence, ProblemReportAddendum, PUBLIC_REPORT_STATUSES
 from .forms import ProblemReportWizardForm, QuickProblemReportForm
 from .services import submit_report
 from apps.moderation.models import ReportAppeal, AuditEvent
+from apps.authorities.models import AuthorityCase, AuthorityRepresentative
 
 
 def private_report_file_view(request, name):
@@ -36,7 +37,19 @@ def private_report_file_view(request, name):
         and evidence is not None
         and evidence.visibility == ReportEvidence.Visibility.PUBLIC
     )
-    if not (is_public or is_owner or is_reviewer):
+    is_authorized_rep = False
+    if request.user.is_authenticated and not (is_public or is_owner or is_reviewer):
+        active_reps = AuthorityRepresentative.objects.filter(
+            user=request.user,
+            is_active=True,
+            verification_status=AuthorityRepresentative.VerificationStatus.VERIFIED,
+            verified_at__isnull=False,
+        ).select_related("authority").prefetch_related("jurisdictions", "authority__jurisdictions")
+        for rep in active_reps:
+            if AuthorityCase.objects.filter(problem_report=report, authority=rep.authority).exists() and rep.has_jurisdiction_for(report.locality):
+                is_authorized_rep = True
+                break
+    if not (is_public or is_owner or is_reviewer or is_authorized_rep):
         raise Http404
 
     field_file = evidence.file if evidence else report.image
@@ -109,15 +122,36 @@ def report_tracking_view(request, ref):
     review_actions = latest_case.actions.select_related("moderator").order_by("created_at") if latest_case else []
     work_updates = latest_case.work_updates.select_related("author").prefetch_related("responses") if latest_case and report.status in PUBLIC_REPORT_STATUSES else []
 
-    if report.submitted_by == request.user and request.method == "POST" and "submitter_response" in request.POST:
-        response_text = request.POST.get("submitter_response", "").strip()
-        if response_text:
-            report.clarification_notes += f"\n[Submitter Update]: {response_text}"
+    if report.submitted_by == request.user and request.method == "POST":
+        addendum_text = (request.POST.get("addendum_content") or "").strip()
+        response_text = (request.POST.get("submitter_response") or "").strip()
+        note_body = addendum_text or response_text
+        if note_body:
+            ProblemReportAddendum.objects.create(
+                problem_report=report,
+                author=request.user,
+                content=note_body[:2500],
+            )
+            if response_text:
+                report.clarification_notes = (
+                    f"{report.clarification_notes}\n[Submitter Update]: {response_text}".strip()
+                )
             if report.status == ProblemReport.Status.NEEDS_INFO:
                 report.status = ProblemReport.Status.UNDER_REVIEW
             report.save()
-            messages.success(request, "Your clarification has been submitted to the moderation team.")
+            AuditEvent.objects.create(
+                actor=request.user,
+                action="report.addendum_created",
+                target_type="ProblemReport",
+                target_id=str(report.public_reference),
+                details={"length": len(note_body)},
+            )
+            messages.success(request, "Your immutable addendum has been recorded on this report.")
             return redirect("reports:report_tracking", ref=report.public_reference)
+
+    addenda = report.addenda.select_related("author").all()
+    authority_cases = report.authority_cases.select_related("authority", "department", "assigned_rep__user").prefetch_related("responses", "progress_logs")
+    completion_submissions = report.completion_submissions.select_related("submitted_by").prefetch_related("evidences", "verifications__moderator", "community_reviews")
 
     return render(request, "reports/report_tracking.html", {
         "report": report,
@@ -131,6 +165,9 @@ def report_tracking_view(request, ref):
         "review_actions": review_actions,
         "work_updates": work_updates,
         "latest_case": latest_case,
+        "addenda": addenda,
+        "authority_cases": authority_cases,
+        "completion_submissions": completion_submissions,
     })
 
 

@@ -2,7 +2,16 @@ from django.contrib import admin
 from django.utils import timezone
 
 from apps.moderation.models import AuditEvent
-from .models import Authority, AuthorityRepresentative, AuthorityResponse
+from .models import (
+    Authority,
+    Department,
+    InstitutionJurisdiction,
+    AuthorityRepresentative,
+    AuthorityCase,
+    AuthorityResponse,
+    AuthorityProgress,
+    AuthorityDocument,
+)
 
 
 @admin.register(Authority)
@@ -70,3 +79,25 @@ class AuthorityResponseAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+@admin.register(Department)
+class DepartmentAdmin(admin.ModelAdmin):
+    list_display = ("name", "authority", "is_active")
+    list_filter = ("authority", "is_active")
+
+
+@admin.register(InstitutionJurisdiction)
+class InstitutionJurisdictionAdmin(admin.ModelAdmin):
+    list_display = ("authority", "locality", "created_at")
+
+
+@admin.register(AuthorityCase)
+class AuthorityCaseAdmin(admin.ModelAdmin):
+    list_display = ("public_reference", "authority", "department", "locality", "status", "priority", "created_at")
+    list_filter = ("status", "priority", "authority")
+    readonly_fields = ("public_reference", "created_at", "updated_at")
+
+
+admin.site.register(AuthorityProgress)
+admin.site.register(AuthorityDocument)

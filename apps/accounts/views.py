@@ -8,8 +8,21 @@ from django.db.models import Count, Q
 from django.core.paginator import Paginator
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
-from .forms import CustomUserCreationForm, EmailLoginForm, ProfileForm
-from .models import User, Skill, UserFollow, Notification
+from .forms import (
+    CustomUserCreationForm,
+    EmailLoginForm,
+    ProfileForm,
+    VerificationRequestForm,
+    ModeratorApplicationForm,
+)
+from .models import (
+    User,
+    Skill,
+    UserFollow,
+    Notification,
+    VerificationRequest,
+    ModeratorApplication,
+)
 from .avatars import randomized_avatar
 from apps.reports.models import ProblemReport, PUBLIC_REPORT_STATUSES
 from apps.challenges.models import Challenge
@@ -29,6 +42,7 @@ def signup_view(request):
                 profile.avatar_style, profile.avatar_seed = randomized_avatar()
                 profile.save()
             auth_login(request, user)
+            request.session["start_onboarding_tour"] = True
             messages.success(request, f"Welcome to Common Grounds, {user.get_public_name()}!")
             return redirect("accounts:home")
     else:
@@ -60,6 +74,7 @@ def login_view(request):
         ("Student volunteer", "student@commongrounds.local"),
         ("Moderator", "moderator@commongrounds.local"),
         ("Appeal reviewer", "reviewer@commongrounds.local"),
+        ("SuperAdmin", "superadmin@commongrounds.local"),
     ]
     demo_role_accounts = []
     if settings.DEMO_MODE or getattr(settings, "ALLOW_LOCAL_INSECURE_SECRET", False):
@@ -116,7 +131,59 @@ def profile_view(request):
     else:
         form = ProfileForm(instance=profile)
 
-    return render(request, "accounts/profile.html", {"form": form, "profile": profile})
+    verification_requests = request.user.verification_requests.all()[:5]
+    moderator_applications = request.user.moderator_applications.select_related("locality")[:5]
+
+    return render(request, "accounts/profile.html", {
+        "form": form,
+        "profile": profile,
+        "verif_form": VerificationRequestForm(),
+        "mod_app_form": ModeratorApplicationForm(),
+        "verification_requests": verification_requests,
+        "moderator_applications": moderator_applications,
+    })
+
+
+@login_required
+@require_POST
+def request_verification_view(request):
+    form = VerificationRequestForm(request.POST, request.FILES)
+    if form.is_valid():
+        badge_type = form.cleaned_data["badge_type"]
+        if VerificationRequest.objects.filter(
+            user=request.user,
+            badge_type=badge_type,
+            status=VerificationRequest.Status.PENDING,
+        ).exists():
+            messages.info(request, "You already have a pending verification request for this badge.")
+            return redirect("accounts:profile")
+        req = form.save(commit=False)
+        req.user = request.user
+        req.save()
+        messages.success(request, f"Your {req.get_badge_type_display()} verification request was submitted for Platform Admin review.")
+    else:
+        messages.error(request, "Please provide a valid domain summary and credential details.")
+    return redirect("accounts:profile")
+
+
+@login_required
+@require_POST
+def apply_moderator_view(request):
+    if request.user.is_platform_moderator:
+        messages.info(request, "You already have Moderator privileges.")
+        return redirect("accounts:profile")
+    if ModeratorApplication.objects.filter(user=request.user, status=ModeratorApplication.Status.PENDING).exists():
+        messages.info(request, "You already have a pending Moderator application under review.")
+        return redirect("accounts:profile")
+    form = ModeratorApplicationForm(request.POST)
+    if form.is_valid():
+        app = form.save(commit=False)
+        app.user = request.user
+        app.save()
+        messages.success(request, "Your Moderator application has been submitted to the Platform Admin.")
+    else:
+        messages.error(request, "Please complete your Moderator motivation before submitting.")
+    return redirect("accounts:profile")
 
 def member_detail_view(request, user_id):
     """Public Civic Member & Steward Profile"""
@@ -126,6 +193,9 @@ def member_detail_view(request, user_id):
     )
     is_moderator = request.user.is_authenticated and (request.user.is_staff or request.user.is_moderator)
     is_self = request.user.is_authenticated and member == request.user
+    if member.is_superuser and not is_self and not (request.user.is_authenticated and request.user.is_superuser):
+        from django.http import Http404
+        raise Http404
     if not member.profile.public_profile_visibility and not is_self and not is_moderator:
         from django.http import Http404
         raise Http404
@@ -192,6 +262,9 @@ def member_connect_view(request, user_id):
     """Member Connection / Collaboration Request Action"""
     member = get_object_or_404(User.objects.select_related("profile"), id=user_id)
     is_moderator = request.user.is_staff or request.user.is_moderator
+    if member.is_superuser and member != request.user and not request.user.is_superuser:
+        from django.http import Http404
+        raise Http404
     if not member.profile.public_profile_visibility and member != request.user and not is_moderator:
         from django.http import Http404
         raise Http404
@@ -224,7 +297,7 @@ def member_connect_view(request, user_id):
 @login_required
 @require_POST
 def follow_toggle_htmx(request, user_id):
-    target_user = get_object_or_404(User, id=user_id)
+    target_user = get_object_or_404(User.objects.filter(is_superuser=False), id=user_id)
     if target_user == request.user:
         return render(request, "accounts/partials/follow_btn.html", {"member": target_user, "is_following": False, "followers_count": target_user.follower_relations.count()})
 
@@ -256,11 +329,17 @@ def discover_people_view(request):
     query = request.GET.get("q", "").strip()
     skill_slug = request.GET.get("skill", "")
     locality_id = request.GET.get("locality", "")
+    badge_filter = request.GET.get("badge", "")
 
     members = (
-        User.objects.filter(is_active=True, profile__public_profile_visibility=True)
+        User.objects.filter(is_active=True, is_superuser=False, profile__public_profile_visibility=True)
         .select_related("profile", "profile__locality")
-        .prefetch_related("profile__skills", "profile__interests")
+        .prefetch_related(
+            "profile__skills",
+            "profile__interests",
+            "verification_requests",
+            "authority_representations",
+        )
         .order_by("-date_joined")
     )
 
@@ -274,6 +353,11 @@ def discover_people_view(request):
         members = members.filter(profile__skills__slug=skill_slug)
     if locality_id:
         members = members.filter(profile__locality_id=locality_id)
+    if badge_filter in {"expert", "volunteer"}:
+        members = members.filter(
+            verification_requests__badge_type=badge_filter,
+            verification_requests__status="approved",
+        ).distinct()
 
     following_ids = set()
     if request.user.is_authenticated:
@@ -289,6 +373,7 @@ def discover_people_view(request):
         "query": query,
         "selected_skill": skill_slug,
         "selected_locality": locality_id,
+        "selected_badge": badge_filter,
     })
 
 @login_required

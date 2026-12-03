@@ -6,7 +6,7 @@ from django.views.decorators.http import require_POST
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
-from .models import Challenge, ChallengeFollow, ChallengeNeed, ChallengeSource, Milestone, OutcomeReport
+from .models import Challenge, ChallengeFollow, ChallengeSource, Milestone, OutcomeReport
 from .forms import (
     ChallengeCreateForm,
     ChallengePriorityForm,
@@ -15,10 +15,9 @@ from .forms import (
     OutcomeReportForm,
     OutcomeVerificationForm,
 )
-from apps.moderation.models import AuditEvent
-from apps.moderation.models import ModerationCase
+from apps.moderation.models import AuditEvent, ModerationCase
 from apps.reports.models import ProblemReport, ReportFolder, PUBLIC_REPORT_STATUSES
-from apps.authorities.models import Authority, AuthorityRepresentative
+from apps.authorities.models import Authority
 from apps.authorities.forms import AuthorityResponseForm
 from apps.taxonomy.models import Category
 from apps.geography.models import Locality

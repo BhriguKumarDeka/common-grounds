@@ -14,4 +14,6 @@ urlpatterns = [
     path("posts/<uuid:ref>/like/", views.toggle_post_like_htmx, name="toggle_post_like"),
     path("posts/<uuid:ref>/comment/", views.add_post_comment_htmx, name="add_post_comment"),
     path("posts/<uuid:ref>/escalate/", views.escalate_post_to_report_view, name="escalate_post"),
+    path("bookmarks/", views.bookmarks_list_view, name="bookmarks"),
+    path("bookmarks/toggle/", views.toggle_bookmark_view, name="toggle_bookmark"),
 ]

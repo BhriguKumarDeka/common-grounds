@@ -18,6 +18,18 @@ class ProblemReport(models.Model):
         RECURRING = "recurring", "Occurs periodically"
         CONTINUOUS = "continuous", "Ongoing / Constant"
 
+    class VisibilityStatus(models.TextChoices):
+        PRIVATE = "private", "Private (Intake / Restricted)"
+        PUBLIC = "public", "Public (Verified Green Flag)"
+
+    class ResolutionStatus(models.TextChoices):
+        OPEN = "open", "Open"
+        IN_PROGRESS = "in_progress", "In Progress"
+        COMPLETION_SUBMITTED = "completion_submitted", "Completion Submitted"
+        COMMUNITY_REVIEW = "community_review", "Awaiting Community Verification"
+        RESOLVED = "resolved", "Verified & Resolved"
+        DISPUTED = "disputed", "Disputed / Reopened"
+
     public_reference = models.UUIDField(
         default=uuid.uuid4,
         editable=False,
@@ -116,6 +128,19 @@ class ProblemReport(models.Model):
         default=Status.SUBMITTED,
         db_index=True
     )
+    visibility_status = models.CharField(
+        max_length=20,
+        choices=VisibilityStatus.choices,
+        default=VisibilityStatus.PRIVATE,
+        db_index=True,
+    )
+    resolution_status = models.CharField(
+        max_length=30,
+        choices=ResolutionStatus.choices,
+        default=ResolutionStatus.OPEN,
+        db_index=True,
+    )
+    tags = models.ManyToManyField("taxonomy.Tag", blank=True, related_name="problem_reports")
     clarification_notes = models.TextField(blank=True, help_text="Moderator query or submitter clarification")
     decline_reason = models.TextField(blank=True)
     
@@ -138,6 +163,21 @@ class ProblemReport(models.Model):
 
     def get_endorsements_count(self):
         return self.endorsements.count()
+
+    def sync_visibility_from_status(self):
+        if self.status in PUBLIC_REPORT_STATUSES:
+            self.visibility_status = self.VisibilityStatus.PUBLIC
+        else:
+            self.visibility_status = self.VisibilityStatus.PRIVATE
+
+    @property
+    def is_locked_for_editing(self):
+        return self.status != self.Status.DRAFT
+
+    def save(self, *args, **kwargs):
+        if not getattr(self, "_skip_visibility_sync", False):
+            self.sync_visibility_from_status()
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"[{self.get_status_display()}] {self.title}"
@@ -218,6 +258,13 @@ class ReportRelation(models.Model):
         on_delete=models.SET_NULL,
         null=True
     )
+    confirmed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="confirmed_report_relations",
+    )
     notes = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -251,3 +298,58 @@ class ReportFolder(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class ProblemReportAddendum(models.Model):
+    """Append-only clarification note added after a ProblemReport is submitted and locked."""
+    problem_report = models.ForeignKey(
+        ProblemReport,
+        on_delete=models.CASCADE,
+        related_name="addenda",
+    )
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="report_addenda",
+    )
+    content = models.TextField(max_length=2500)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]
+
+    def __str__(self):
+        return f"Addendum by {self.author.get_public_name()} on {self.problem_report.public_reference}"
+
+
+class ReportFolderItem(models.Model):
+    """Explicit join record enforcing unique folder membership without mutating report state."""
+    folder = models.ForeignKey(
+        ReportFolder,
+        on_delete=models.CASCADE,
+        related_name="items",
+    )
+    problem_report = models.ForeignKey(
+        ProblemReport,
+        on_delete=models.CASCADE,
+        related_name="folder_items",
+    )
+    added_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+    )
+    added_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("folder", "problem_report"),
+                name="unique_folder_report_item",
+            )
+        ]
+        ordering = ["-added_at"]
+
+    def __str__(self):
+        return f"{self.folder.name} <- {self.problem_report.title}"

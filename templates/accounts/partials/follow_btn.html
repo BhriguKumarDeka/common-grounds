@@ -1,32 +1,19 @@
 {% load hugeicons_stroke %}
-{% if variant == 'card' %}
+<div id="follow-member-{{ member.id }}" class="{% if variant == 'card' %}w-full{% else %}inline-flex items-center{% endif %}">
     <button type="button"
-            hx-post="{% url 'accounts:follow_toggle' user_id=member.id %}?variant=card"
-            hx-swap="outerHTML"
-            class="profile-card-btn {% if is_following %}profile-card-btn--secondary{% else %}profile-card-btn--primary{% endif %}">
-        {% if is_following %}
-            <span class="hgi-inline w-4 h-4">{% hgi_stroke name="user-check-01" size="15" color="currentColor" stroke_width="1.8" %}</span>
-            <span>Following</span>
-        {% else %}
-            <span class="hgi-inline w-4 h-4">{% hgi_stroke name="add-circle" size="15" color="currentColor" stroke_width="1.8" %}</span>
-            <span>Follow</span>
-        {% endif %}
-    </button>
-{% else %}
-<div id="follow-member-{{ member.id }}" class="flex items-center gap-2">
-    <button type="button"
-            hx-post="{% url 'accounts:follow_toggle' user_id=member.id %}"
+            hx-post="{% url 'accounts:follow_toggle' user_id=member.id %}{% if variant == 'card' %}?variant=card{% endif %}"
             hx-target="#follow-member-{{ member.id }}"
             hx-swap="outerHTML"
-            class="flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer
-                   {% if is_following %}
-                       border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 hover:bg-zinc-200 dark:hover:bg-zinc-700
-                   {% else %}
-                       border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-[#18181c] text-zinc-900 dark:text-zinc-100 hover:bg-zinc-50 dark:hover:bg-zinc-800
-                   {% endif %}">
-        <span class="hgi-inline w-3.5 h-3.5">{% hgi_stroke name="user-add-01" size="14" color="currentColor" stroke_width="1.8" %}</span>
-        <span>{% if is_following %}Following{% else %}Follow{% endif %}</span>
-        <span class="text-[10px] font-mono opacity-70 tabular-nums">({{ followers_count|default:member.follower_relations.count }})</span>
+            class="{% if is_following %}cg-btn-quiet{% else %}btn-warm{% endif %} {% if variant == 'card' %}w-full{% endif %} inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-bold whitespace-nowrap cursor-pointer">
+        {% if is_following %}
+            <span class="hgi-inline w-3.5 h-3.5">{% hgi_stroke name="user-check-01" size="14" color="currentColor" stroke_width="1.9" %}</span>
+            <span>Following</span>
+        {% else %}
+            <span class="hgi-inline w-3.5 h-3.5">{% hgi_stroke name="user-add-01" size="14" color="currentColor" stroke_width="1.9" %}</span>
+            <span>Follow</span>
+        {% endif %}
+        {% if variant != 'card' %}
+            <span class="text-[10px] font-mono opacity-80 tabular-nums">({{ followers_count|default:member.follower_relations.count }})</span>
+        {% endif %}
     </button>
 </div>
-{% endif %}
