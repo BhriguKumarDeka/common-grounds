@@ -1,8 +1,10 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
+from django.db import transaction
 from django.db.models import Q, Count
 from django.core.paginator import Paginator
+from django.http import Http404
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from datetime import timedelta
@@ -20,7 +22,7 @@ from apps.accounts.models import Notification
 from apps.moderation.models import AuditEvent
 from apps.taxonomy.models import Category
 from apps.geography.models import Locality
-from apps.reports.models import ProblemReport
+from apps.reports.models import ProblemReport, PUBLIC_REPORT_STATUSES
 from apps.reports.services import sanitize_report_image, submit_report
 from apps.challenges.models import Challenge
 
@@ -43,7 +45,14 @@ def communities_list_view(request):
     communities = (
         Community.objects.filter(is_active=True)
         .select_related("category", "locality", "created_by")
-        .annotate(num_members=Count("memberships", distinct=True), num_posts=Count("posts", distinct=True))
+        .annotate(
+            num_members=Count(
+                "memberships",
+                filter=Q(memberships__status=CommunityMembership.Status.ACTIVE),
+                distinct=True,
+            ),
+            num_posts=Count("posts", distinct=True),
+        )
         .order_by("name", "id")
     )
 
@@ -58,7 +67,10 @@ def communities_list_view(request):
     joined_ids = set()
     if request.user.is_authenticated:
         joined_ids = set(
-            CommunityMembership.objects.filter(user=request.user).values_list("community_id", flat=True)
+            CommunityMembership.objects.filter(
+                user=request.user,
+                status=CommunityMembership.Status.ACTIVE,
+            ).values_list("community_id", flat=True)
         )
 
     context = {
@@ -78,14 +90,20 @@ def community_detail_view(request, slug):
     community = get_object_or_404(Community.objects.select_related("category", "locality", "created_by"), slug=slug)
     is_owner = request.user.is_authenticated and community.created_by_id == request.user.id
     if not community.is_active and not (is_owner or getattr(request.user, "is_staff", False) or getattr(request.user, "is_moderator", False)):
-        from django.http import Http404
         raise Http404
-    posts = (
+    is_member = False
+    if request.user.is_authenticated:
+        is_member = CommunityMembership.objects.filter(
+            community=community, user=request.user, status=CommunityMembership.Status.ACTIVE
+        ).exists()
+    posts_qs = (
         community.posts.select_related("author", "category", "locality", "escalated_report")
         .prefetch_related("likes", "comments__author")
         .order_by("-created_at")
     )
-    posts = Paginator(posts, 10).get_page(request.GET.get("page"))
+    if not (is_member or is_owner or getattr(request.user, "is_platform_moderator", False)):
+        posts_qs = posts_qs.filter(visibility=Post.Visibility.PUBLIC)
+    posts = Paginator(posts_qs, 10).get_page(request.GET.get("page"))
     memberships = Paginator(
         community.memberships.filter(status=CommunityMembership.Status.ACTIVE)
         .select_related("user", "user__profile")
@@ -93,12 +111,6 @@ def community_detail_view(request, slug):
         24,
     ).get_page(request.GET.get("members_page"))
     can_delete = not community.posts.exists() and community.memberships.filter(status=CommunityMembership.Status.ACTIVE).count() <= 1
-
-    is_member = False
-    if request.user.is_authenticated:
-        is_member = CommunityMembership.objects.filter(
-            community=community, user=request.user, status=CommunityMembership.Status.ACTIVE
-        ).exists()
 
     related_challenges = Challenge.objects.filter(is_public=True).exclude(stage=Challenge.Stage.DRAFT)
     if community.category:
@@ -383,7 +395,9 @@ def delete_own_post_view(request, ref):
 @login_required
 @require_POST
 def toggle_post_like_htmx(request, ref):
-    post = get_object_or_404(Post, public_reference=ref)
+    post = get_object_or_404(Post.objects.select_related("community"), public_reference=ref)
+    if not _can_access_post(request.user, post):
+        raise Http404
     reaction_type = request.POST.get("reaction_type", PostReaction.ReactionType.LIKE)
     if reaction_type not in dict(PostReaction.ReactionType.choices):
         reaction_type = PostReaction.ReactionType.LIKE
@@ -414,6 +428,24 @@ def toggle_post_like_htmx(request, ref):
     })
 
 
+def _can_access_post(user, post):
+    if post.community_id and not post.community.is_active:
+        return user.is_authenticated and (
+            post.community.created_by_id == user.id or getattr(user, "is_platform_moderator", False)
+        )
+    if post.visibility == Post.Visibility.COMMUNITY_ONLY and post.community_id:
+        if not user.is_authenticated:
+            return False
+        if getattr(user, "is_platform_moderator", False) or post.author_id == user.id:
+            return True
+        return CommunityMembership.objects.filter(
+            community_id=post.community_id,
+            user=user,
+            status=CommunityMembership.Status.ACTIVE,
+        ).exists()
+    return True
+
+
 @login_required
 @require_POST
 def toggle_bookmark_view(request):
@@ -422,7 +454,9 @@ def toggle_bookmark_view(request):
     report_ref = request.POST.get("report_ref", "").strip()
 
     if post_ref:
-        post = get_object_or_404(Post, public_reference=post_ref)
+        post = get_object_or_404(Post.objects.select_related("community"), public_reference=post_ref)
+        if not _can_access_post(request.user, post):
+            raise Http404
         bm = PostBookmark.objects.filter(user=request.user, post=post).first()
         if bm:
             bm.delete()
@@ -432,6 +466,10 @@ def toggle_bookmark_view(request):
             messages.success(request, "Saved post to your bookmarks.")
     elif challenge_slug:
         challenge = get_object_or_404(Challenge, slug=challenge_slug)
+        if (not challenge.is_public or challenge.stage == Challenge.Stage.DRAFT) and not (
+            challenge.steward_id == request.user.id or getattr(request.user, "is_platform_moderator", False)
+        ):
+            raise Http404
         bm = PostBookmark.objects.filter(user=request.user, challenge=challenge).first()
         if bm:
             bm.delete()
@@ -441,6 +479,13 @@ def toggle_bookmark_view(request):
             messages.success(request, "Saved challenge to your bookmarks.")
     elif report_ref:
         report = get_object_or_404(ProblemReport, public_reference=report_ref)
+        can_view = (
+            report.submitted_by_id == request.user.id
+            or getattr(request.user, "is_platform_moderator", False)
+            or report.status in PUBLIC_REPORT_STATUSES
+        )
+        if not can_view:
+            raise Http404
         bm = PostBookmark.objects.filter(user=request.user, problem_report=report).first()
         if bm:
             bm.delete()
@@ -454,19 +499,37 @@ def toggle_bookmark_view(request):
 
 @login_required
 def bookmarks_list_view(request):
-    bookmarks = request.user.bookmarks.select_related(
-        "post",
-        "post__author",
-        "challenge",
-        "problem_report",
-    ).order_by("-created_at")
-    return render(request, "social/bookmarks.html", {"bookmarks": bookmarks})
+    raw_bookmarks = list(
+        request.user.bookmarks.select_related(
+            "post",
+            "post__author",
+            "post__community",
+            "challenge",
+            "problem_report",
+        ).order_by("-created_at")
+    )
+    visible_bookmarks = []
+    for bm in raw_bookmarks:
+        if bm.post_id and not _can_access_post(request.user, bm.post):
+            continue
+        if bm.challenge_id and (not bm.challenge.is_public or bm.challenge.stage == Challenge.Stage.DRAFT) and not (
+            bm.challenge.steward_id == request.user.id or getattr(request.user, "is_platform_moderator", False)
+        ):
+            continue
+        if bm.problem_report_id and bm.problem_report.status not in PUBLIC_REPORT_STATUSES and not (
+            bm.problem_report.submitted_by_id == request.user.id or getattr(request.user, "is_platform_moderator", False)
+        ):
+            continue
+        visible_bookmarks.append(bm)
+    return render(request, "social/bookmarks.html", {"bookmarks": visible_bookmarks})
 
 
 @login_required
 @require_POST
 def add_post_comment_htmx(request, ref):
-    post = get_object_or_404(Post, public_reference=ref)
+    post = get_object_or_404(Post.objects.select_related("community"), public_reference=ref)
+    if not _can_access_post(request.user, post):
+        raise Http404
     content = request.POST.get("content", "").strip()
     parent_id = request.POST.get("parent_id") or None
 
@@ -532,9 +595,10 @@ def escalate_post_to_report_view(request, ref):
         longitude=post.longitude,
         has_map_pin=post.has_map_pin,
     )
-    submit_report(report, submitted_by=post.author)
-    post.escalated_report = report
-    post.save(update_fields=["escalated_report"])
+    with transaction.atomic():
+        submit_report(report, submitted_by=post.author)
+        post.escalated_report = report
+        post.save(update_fields=["escalated_report"])
 
     Notification.notify(
         recipient=post.author,

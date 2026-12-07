@@ -35,6 +35,20 @@ def sanitize_report_image(upload):
 @transaction.atomic
 def submit_report(report, *, submitted_by, evidence_file=None, evidence_description="", evidence_public=False):
     """Persist a report and its review case through the single intake path."""
+    existing = ProblemReport.objects.filter(
+        submitted_by=submitted_by,
+        title=report.title,
+        description=report.description,
+        locality=report.locality,
+        status__in=(
+            ProblemReport.Status.SUBMITTED,
+            ProblemReport.Status.UNDER_REVIEW,
+            ProblemReport.Status.NEEDS_INFO,
+        ),
+    ).first()
+    if existing:
+        return existing
+
     report.submitted_by = submitted_by
     report.status = ProblemReport.Status.SUBMITTED
     if evidence_file and not report.image:

@@ -5,7 +5,7 @@ from django.views.decorators.http import require_POST
 from django.utils import timezone
 from django.db import transaction
 from django.db.models import Q
-from .models import SolutionProposal, Team, TeamMembership, TeamTask, DiscussionThread, Comment
+from .models import SolutionProposal, Team, TeamMembership, TeamTask, DiscussionThread, Comment, CommentUpvote
 from .forms import SolutionProposalForm, TeamTaskForm
 from apps.challenges.models import Challenge, ChallengeNeed
 from apps.moderation.models import AuditEvent
@@ -506,9 +506,11 @@ def upvote_comment_htmx(request, comment_id):
     
     if request.user in comment.upvotes.all():
         comment.upvotes.remove(request.user)
+        CommentUpvote.objects.filter(comment=comment, user=request.user).delete()
         has_upvoted = False
     else:
         comment.upvotes.add(request.user)
+        CommentUpvote.objects.get_or_create(comment=comment, user=request.user)
         has_upvoted = True
 
     return render(request, "collaboration/partials/comment_upvote_btn.html", {

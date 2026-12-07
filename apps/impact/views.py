@@ -147,6 +147,21 @@ def submit_completion_view(request):
         messages.error(request, "Attach at least one photo or field document as completion evidence.")
         return redirect("authorities:case_detail", ref=acase.public_reference) if acase else redirect("impact:archive")
 
+    open_statuses = (
+        CompletionSubmission.Status.SUBMITTED,
+        CompletionSubmission.Status.UNDER_REVIEW,
+    )
+    existing_open = None
+    if acase:
+        existing_open = CompletionSubmission.objects.filter(authority_case=acase, status__in=open_statuses).first()
+    elif challenge:
+        existing_open = CompletionSubmission.objects.filter(challenge=challenge, status__in=open_statuses).first()
+    elif report:
+        existing_open = CompletionSubmission.objects.filter(problem_report=report, status__in=open_statuses).first()
+    if existing_open:
+        messages.info(request, "A completion submission is already open for review on this record.")
+        return redirect("impact:submission_detail", ref=existing_open.public_reference)
+
     with transaction.atomic():
         submission = CompletionSubmission.objects.create(
             authority_case=acase,

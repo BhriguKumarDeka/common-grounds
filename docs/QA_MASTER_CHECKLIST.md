@@ -17,13 +17,13 @@
 **Execution record**
 | Field | Value |
 |---|---|
-| Build / commit | |
-| Environment | |
-| Tester | |
-| Date | |
-| Browser / device | |
-| Database | |
-| Test run / issue links | |
+| Build / commit | `db93d5f` + `tests/test_site_qa_suite.py` & security fixes |
+| Environment | Local `config.settings.test` (SQLite) & Docker Compose (`common_grounds_web`) |
+| Tester | Antigravity automated verification |
+| Date | `2026-12-08` |
+| Browser / device | Django `Client` / live HTTP probes |
+| Database | Isolated test DB (`pytest-django`) + seeded PostgreSQL 16 |
+| Test run / issue links | `35 passed` in `pytest -v`; `BUG-20261208-001`..`005` in [BUG_REGISTER.md](BUG_REGISTER.md) |
 
 ---
 

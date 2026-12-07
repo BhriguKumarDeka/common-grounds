@@ -224,6 +224,13 @@ class ContentFlag(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=("reporter", "target_type", "target_id"),
+                condition=models.Q(status="open"),
+                name="unique_open_content_flag_per_reporter",
+            ),
+        ]
 
     def __str__(self):
         return f"Flag ({self.get_reason_display()}) on {self.target_type}:{self.target_id}"

@@ -1314,34 +1314,82 @@ def platform_admin_authority_action(request):
     return _platform_admin_redirect("authorities")
 
 
+def _flag_target_exists(target_type, target_id):
+    from apps.social.models import Post, PostComment
+    from apps.collaboration.models import DiscussionThread, Comment
+
+    if not str(target_id).isdecimal():
+        return False
+    oid = int(target_id)
+    if target_type == ContentFlag.TargetType.POST:
+        return Post.objects.filter(id=oid).exists()
+    if target_type == ContentFlag.TargetType.POST_COMMENT:
+        return PostComment.objects.filter(id=oid).exists()
+    if target_type == ContentFlag.TargetType.THREAD:
+        return DiscussionThread.objects.filter(id=oid).exists()
+    if target_type == ContentFlag.TargetType.COMMENT:
+        return Comment.objects.filter(id=oid).exists()
+    if target_type == ContentFlag.TargetType.CHALLENGE:
+        return Challenge.objects.filter(id=oid).exists()
+    return False
+
+
 @login_required
 @require_POST
 def flag_content_view(request):
+    from django.db import IntegrityError
+    from django.utils.http import url_has_allowed_host_and_scheme
+
     target_type = request.POST.get("target_type")
     target_id = (request.POST.get("target_id") or "").strip()[:80]
     reason = request.POST.get("reason", ContentFlag.Reason.OTHER)
     details = (request.POST.get("details") or "").strip()[:1500]
-    if target_type not in dict(ContentFlag.TargetType.choices) or not target_id:
+    if target_type not in dict(ContentFlag.TargetType.choices) or not _flag_target_exists(target_type, target_id):
         messages.error(request, "Invalid content flag request.")
         return redirect("public:feed")
     if reason not in dict(ContentFlag.Reason.choices):
         reason = ContentFlag.Reason.OTHER
-    flag = ContentFlag.objects.create(
+
+    referer = request.META.get("HTTP_REFERER", "")
+    safe_target = (
+        referer
+        if referer and url_has_allowed_host_and_scheme(
+            referer, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+        )
+        else "public:feed"
+    )
+
+    if ContentFlag.objects.filter(
         reporter=request.user,
         target_type=target_type,
         target_id=target_id,
-        reason=reason,
-        details=details,
-    )
-    AuditEvent.objects.create(
-        actor=request.user,
-        action="moderation.content_flagged",
-        target_type=target_type,
-        target_id=target_id,
-        new_data={"flag_id": flag.id, "reason": reason},
-    )
+        status=ContentFlag.Status.OPEN,
+    ).exists():
+        messages.info(request, "You have already flagged this content for moderator review.")
+        return redirect(safe_target)
+
+    try:
+        with transaction.atomic():
+            flag = ContentFlag.objects.create(
+                reporter=request.user,
+                target_type=target_type,
+                target_id=target_id,
+                reason=reason,
+                details=details,
+            )
+            AuditEvent.objects.create(
+                actor=request.user,
+                action="moderation.content_flagged",
+                target_type=target_type,
+                target_id=target_id,
+                new_data={"flag_id": flag.id, "reason": reason},
+            )
+    except IntegrityError:
+        messages.info(request, "You have already flagged this content for moderator review.")
+        return redirect(safe_target)
+
     messages.success(request, "Content flagged for Moderator safety review.")
-    return redirect(request.META.get("HTTP_REFERER") or "public:feed")
+    return redirect(safe_target)
 
 
 def _attach_flag_previews(flags):

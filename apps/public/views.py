@@ -203,9 +203,15 @@ def hub_view(request):
             })
 
     if stream_type in ["all", "posts"]:
-        posts_qs = Post.objects.select_related(
-            "author", "author__profile", "category", "locality", "community", "escalated_report"
-        ).prefetch_related("likes", "comments__author")
+        from apps.social.models import Post as SocialPost
+        posts_qs = (
+            Post.objects.filter(visibility=SocialPost.Visibility.PUBLIC)
+            .filter(Q(community__isnull=True) | Q(community__is_active=True))
+            .select_related(
+                "author", "author__profile", "category", "locality", "community", "escalated_report"
+            )
+            .prefetch_related("likes", "comments__author")
+        )
         if loc_ids:
             posts_qs = posts_qs.filter(Q(locality_id__in=loc_ids) | Q(locality__isnull=True))
         if category_slug:
@@ -289,7 +295,7 @@ def hub_view(request):
     featured_communities = (
         Community.objects.filter(is_active=True)
         .select_related("category", "locality")
-        .annotate(num_members=Count("memberships", distinct=True))[:4]
+        .annotate(num_members=Count("memberships", filter=Q(memberships__status="active"), distinct=True))[:4]
     )
 
     context = {
@@ -461,9 +467,12 @@ def search_view(request):
         context["challenges"] = Challenge.objects.filter(is_public=True).exclude(
             stage=Challenge.Stage.DRAFT
         ).filter(Q(title__icontains=query) | Q(problem_statement__icontains=query)).select_related("category", "locality")[:15]
-        context["posts"] = Post.objects.filter(
-            Q(title__icontains=query) | Q(content__icontains=query)
-        ).select_related("author")[:15]
+        context["posts"] = (
+            Post.objects.filter(visibility=Post.Visibility.PUBLIC)
+            .filter(Q(community__isnull=True) | Q(community__is_active=True))
+            .filter(Q(title__icontains=query) | Q(content__icontains=query))
+            .select_related("author")[:15]
+        )
         context["communities"] = Community.objects.filter(
             is_active=True
         ).filter(Q(name__icontains=query) | Q(description__icontains=query))[:15]
