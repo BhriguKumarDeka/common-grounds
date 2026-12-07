@@ -410,6 +410,19 @@ class TestSiteWideQAAndSecurity:
         bad_proxy = client.get("/artic-image/..%2F..%2Fetc%2Fpasswd/200/")
         assert bad_proxy.status_code in (400, 404)
 
+        # Editorial landing page renders real stats, photos, journey, and no hardcoded fake testimonials
+        landing_resp = client.get(reverse("public:landing"))
+        assert landing_resp.status_code == 200
+        landing_html = landing_resp.content.decode()
+        assert "Every neighbourhood" in landing_html
+        assert "You don&rsquo;t have to" in landing_html or "You don’t have to" in landing_html
+        assert "Watch a small concern become" in landing_html
+        assert "Community needs" in landing_html
+        assert "Good work deserves" in landing_html
+        assert "volunteer.jpg" in landing_html
+        assert "handssupport.jpg" in landing_html
+        assert "Meera Nair" not in landing_html
+
         # IMPACT-006/008/010: Archive filters, duplicate completion claim guard, and no unverified receipt
         assert client.get(reverse("impact:archive") + f"?category={sample_category.slug}&locality={sample_locality.id}&q=test").status_code == 200
         assert ImpactReceipt.objects.count() == 0

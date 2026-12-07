@@ -3,6 +3,10 @@
 
 {% block title %}Common Grounds — Neighbourhoods, in motion{% endblock %}
 
+{% block extra_head %}
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,600;1,9..144,700&display=swap" rel="stylesheet">
+{% endblock %}
+
 {% block app_rail %}{% endblock %}
 {% block main_class %}app-main marketing-main{% endblock %}
 
@@ -14,9 +18,10 @@
             <span>common<br>grounds</span>
         </a>
         <nav class="marketing-nav" aria-label="Main navigation">
-            <a href="#how-it-works">How it works</a>
-            <a href="#accountability">Built for accountability</a>
-            <a href="#what-moves">What moves here</a>
+            <a href="#neighbourhood">The neighbourhood</a>
+            <a href="#journey">How it moves</a>
+            <a href="#trust">Trust</a>
+            <a href="#impact">Impact</a>
         </nav>
         <div class="marketing-actions">
             <a class="marketing-signin" href="{% url 'accounts:login' %}">Sign in</a>
@@ -25,19 +30,22 @@
     </header>
 
     <main>
+        <!-- =============================================================== -->
+        <!-- 01 — HERO (Preserved working core)                              -->
+        <!-- =============================================================== -->
         <section class="marketing-hero" aria-labelledby="hero-title">
             <div class="marketing-hero-copy">
                 <h1 id="hero-title" data-marketing-reveal="title">Good things happen when <span>we show up.</span></h1>
-                <p class="marketing-intro">A brighter way to notice what needs care, find neighbours who care too, and make your corner of the world better.</p>
+                <p class="marketing-intro">A living place where neighbours don&rsquo;t just notice what&rsquo;s wrong&mdash;they come together, find who cares, and make their street better.</p>
                 <div class="marketing-hero-actions">
                     <a class="marketing-button marketing-button-blue" href="{% url 'accounts:signup' %}">Make a little good {% hgi_stroke name="arrow-up-right-01" size="18" color="currentColor" stroke_width="2" %}</a>
-                    <a class="marketing-text-link" href="#how-it-works">See how it works {% hgi_stroke name="arrow-down-01" size="18" color="currentColor" stroke_width="2" %}</a>
+                    <a class="marketing-text-link" href="#neighbourhood">See the neighbourhood {% hgi_stroke name="arrow-down-01" size="18" color="currentColor" stroke_width="2" %}</a>
                 </div>
                 <div class="marketing-proof" aria-label="Community activity">
                     <div class="marketing-avatars" aria-hidden="true">
                         {% for steward in active_stewards|slice:":3" %}
                             {% if steward.get_avatar_url %}<img src="{{ steward.get_avatar_url }}" alt="">{% else %}<span>{{ steward.get_public_name|slice:":1"|upper }}</span>{% endif %}
-                        {% empty %}<span>+</span><span>•</span><span>↗</span>{% endfor %}
+                        {% empty %}<span>+</span><span>&bull;</span><span>&nearr;</span>{% endfor %}
                     </div>
                     <p><strong>Neighbours, not spectators.</strong><br>Small steps add up around here.</p>
                 </div>
@@ -49,191 +57,463 @@
                     <img class="marketing-illustration-slide" data-carousel-slide src="{% static 'illustrations/woman-laying-bricks.svg' %}" alt="A neighbour building an improvement">
                     <img class="marketing-illustration-slide" data-carousel-slide src="{% static 'illustrations/cleaning-planet-earth.svg' %}" alt="Community care for the environment">
                 </div>
-                <div class="marketing-note marketing-note-yellow"><span class="marketing-note-spark" aria-hidden="true">✳</span><span>Notice a thing?<br><strong>Start with that.</strong></span></div>
+                <div class="marketing-note marketing-note-yellow"><span class="marketing-note-spark" aria-hidden="true">&#10035;</span><span>Notice a thing?<br><strong>Start with that.</strong></span></div>
                 <div class="marketing-note marketing-note-blue"><span class="marketing-note-icon" aria-hidden="true">{% hgi_stroke name="arrow-up-right-01" size="20" color="currentColor" stroke_width="2" %}</span><span><strong>{{ stats.total_challenges|default:"0" }}</strong><small>ideas in motion</small></span></div>
             </div>
         </section>
 
         <section class="marketing-ribbon" aria-label="How change happens">
-            <span>Notice</span><i aria-hidden="true">✳</i><span>Find your people</span><i aria-hidden="true">✳</i><span>Make it happen</span><i aria-hidden="true">✳</i><span>Notice</span>
+            <span>Notice what matters</span><i aria-hidden="true">&#10035;</i><span>Find your neighbours</span><i aria-hidden="true">&#10035;</i><span>Build a plan</span><i aria-hidden="true">&#10035;</i><span>Verify real impact</span>
         </section>
 
-        <section class="marketing-how" id="how-it-works" aria-labelledby="how-title">
-            <div class="marketing-section-heading">
-                <h2 id="how-title" data-marketing-reveal="title">A small noticing<br>can go <em>a long way.</em></h2>
-            </div>
-            <div class="marketing-steps">
-                <article class="marketing-step" data-marketing-reveal="card">
-                    <span class="marketing-step-number">Notice</span>
-                    <div class="marketing-step-icon marketing-step-icon-blue" aria-hidden="true">◎</div>
-                    <h3>Spot a possibility</h3>
-                    <p>A broken light, a lonely park, an idea you can’t stop thinking about. Put it on the map.</p>
-                </article>
-                <article class="marketing-step" data-marketing-reveal="card">
-                    <span class="marketing-step-number">Connect</span>
-                    <div class="marketing-step-icon marketing-step-icon-yellow" aria-hidden="true">✳</div>
-                    <h3>Meet your people</h3>
-                    <p>Find local know-how, extra hands and neighbours who want to make it happen with you.</p>
-                </article>
-                <article class="marketing-step" data-marketing-reveal="card">
-                    <span class="marketing-step-number">Act</span>
-                    <div class="marketing-step-icon marketing-step-icon-green" aria-hidden="true">✓</div>
-                    <h3>Make change visible</h3>
-                    <p>Turn a shared plan into real progress—and let everyone see the difference they made.</p>
-                </article>
-            </div>
-        </section>
-
-        <section class="marketing-accountability" id="accountability" aria-labelledby="accountability-title">
-            <div class="marketing-section-heading">
-                <h2 id="accountability-title" data-marketing-reveal="title">Care for the people<br>behind the <em>work.</em></h2>
-            </div>
-            <div class="marketing-accountability-grid">
-                <article class="marketing-accountability-card" data-marketing-reveal>
-                    <span class="marketing-accountability-index">Privacy</span>
-                    <h3>Share on your terms</h3>
-                    <p>Evidence photos and exact report locations stay private unless the person who submitted them chooses to make them public.</p>
-                </article>
-                <article class="marketing-accountability-card" data-marketing-reveal>
-                    <span class="marketing-accountability-index">Review</span>
-                    <h3>Decisions have reasons</h3>
-                    <p>People can follow report decisions and appeal a decline for a fresh review by a different moderator.</p>
-                </article>
-                <article class="marketing-accountability-card" data-marketing-reveal>
-                    <span class="marketing-accountability-index">Priority</span>
-                    <h3>Urgency stays explainable</h3>
-                    <p>Human reviewers publish why a challenge needs attention. Popularity does not decide what is urgent or true.</p>
-                </article>
-                <article class="marketing-accountability-card" data-marketing-reveal>
-                    <span class="marketing-accountability-index">Delivery</span>
-                    <h3>Big work gets smaller</h3>
-                    <p>Challenges can hold focused initiatives, working teams and progress updates, so neighbours can find a practical next step.</p>
-                </article>
-                <article class="marketing-accountability-card" data-marketing-reveal>
-                    <span class="marketing-accountability-index">Outcomes</span>
-                    <h3>Results include limits</h3>
-                    <p>Teams record what changed, what remains uncertain and what should happen next. A completion claim is not automatically verified.</p>
-                </article>
-                <article class="marketing-accountability-card" data-marketing-reveal>
-                    <span class="marketing-accountability-index">Public voice</span>
-                    <h3>Official replies are labelled</h3>
-                    <p>Only manually verified institutions and representatives can post official challenge responses. Common Grounds does not imply government endorsement.</p>
-                </article>
-            </div>
-            <p class="marketing-governance-note">Moderator elections remain a proposal. Any future election rules need to be designed with the communities taking part.</p>
-        </section>
-
-        <section class="marketing-moves" id="what-moves" aria-labelledby="moves-title">
-            <div class="marketing-moves-photo" data-marketing-reveal="image">
-                <img src="{% static 'images/marketing/corner-shop.webp' %}" alt="A local shopfront with a cat resting in the window">
-                <span class="marketing-image-tag">Made of neighbours <span aria-hidden="true">♥</span></span>
-            </div>
-            <div class="marketing-moves-copy">
-                <h2 id="moves-title" data-marketing-reveal="title">Your street has<br><em>more in it.</em></h2>
-                <p data-marketing-reveal>People with ideas. People with tools. People who know who to call. Common Grounds brings them into the same conversation.</p>
-                <div class="marketing-counts">
-                    <div><strong>{{ stats.total_reports|default:"0" }}</strong><span>things noticed</span></div>
-                    <div><strong>{{ stats.total_teams|default:"0" }}</strong><span>neighbour teams</span></div>
-                    <div><strong>{{ stats.total_localities|default:"0" }}</strong><span>local areas</span></div>
+        <!-- =============================================================== -->
+        <!-- 02 — THE NEIGHBOURHOOD: Every neighbourhood has a story.        -->
+        <!-- =============================================================== -->
+        <section class="cg-ed-section cg-ed-neighbourhood" id="neighbourhood" aria-labelledby="neighbourhood-title">
+            <div class="cg-ed-container cg-ed-story-grid">
+                <div class="cg-ed-story-copy">
+                    <span class="cg-ed-kicker">01 &middot; The neighbourhood noticeboard</span>
+                    <h2 id="neighbourhood-title" class="cg-ed-display" data-marketing-reveal="title">
+                        Every neighbourhood<br>has a <em>story.</em>
+                    </h2>
+                    <p class="cg-ed-lead">
+                        A street that needs better lighting. A park that needs care. An idea that could bring people together. Here, everyday observations live alongside conversations and local hands&mdash;not buried in forgotten chat threads.
+                    </p>
+                    <div class="cg-ed-arrow-note" aria-hidden="true">
+                        <svg viewBox="0 0 180 68" fill="none" class="cg-hand-arrow">
+                            <path d="M8 50C44 12 104 8 164 36" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="5 5"/>
+                            <path d="M153 24L167 37L148 41" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                        <span>Real fragments from inside Common Grounds</span>
+                    </div>
                 </div>
-                <a class="marketing-text-link" href="{% url 'public:how_it_works' %}">A little more about us {% hgi_stroke name="arrow-up-right-01" size="18" color="currentColor" stroke_width="2" %}</a>
-            </div>
-        </section>
 
-        <section class="marketing-testimonials" id="stories" aria-labelledby="stories-title">
-            <div class="marketing-section-heading">
-                <h2 id="stories-title" data-marketing-reveal="title">Neighbours who<br><em>showed up.</em></h2>
-            </div>
-            <div class="marketing-testimonial-viewport" role="region" aria-label="Community testimonials" tabindex="0">
-                <div class="marketing-testimonial-track">
-                    <div class="marketing-testimonial-group">
-                        <article class="marketing-testimonial-card">
-                            <p class="marketing-testimonial-quote">“Three houses on our lane logged the flooded drain with photos. Within a week, someone mapped the blockages and we cleared the grate together.”</p>
-                            <footer class="marketing-testimonial-author">
-                                <span class="marketing-testimonial-avatar is-yellow" aria-hidden="true">M</span>
-                                <div><strong>Meera Nair</strong><span>Resident · South Delhi</span></div>
-                            </footer>
-                        </article>
-                        <article class="marketing-testimonial-card">
-                            <p class="marketing-testimonial-quote">“Having one place for evening lighting audits meant we didn’t lose notes across five chats. Everyone could see what changed after the walk.”</p>
-                            <footer class="marketing-testimonial-author">
-                                <span class="marketing-testimonial-avatar is-blue" aria-hidden="true">R</span>
-                                <div><strong>Rohan Kulkarni</strong><span>Community volunteer</span></div>
-                            </footer>
-                        </article>
-                        <article class="marketing-testimonial-card">
-                            <p class="marketing-testimonial-quote">“When you can inspect a moderator’s reason—or request a second review—people trust the process even when priorities shift.”</p>
-                            <footer class="marketing-testimonial-author">
-                                <span class="marketing-testimonial-avatar is-peach" aria-hidden="true">A</span>
-                                <div><strong>Ananya Sen</strong><span>Neighbourhood member</span></div>
-                            </footer>
-                        </article>
-                        <article class="marketing-testimonial-card">
-                            <p class="marketing-testimonial-quote">“Breaking a big park cleanup into three concrete tasks brought out twelve student volunteers on a Saturday morning with zero chaos.”</p>
-                            <footer class="marketing-testimonial-author">
-                                <span class="marketing-testimonial-avatar is-mint" aria-hidden="true">K</span>
-                                <div><strong>Kabir Sharma</strong><span>Student organizer</span></div>
-                            </footer>
-                        </article>
-                        <article class="marketing-testimonial-card">
-                            <p class="marketing-testimonial-quote">“The outcome log let us record what actually stayed working a month later—and which repairs still needed follow-up.”</p>
-                            <footer class="marketing-testimonial-author">
-                                <span class="marketing-testimonial-avatar is-blue" aria-hidden="true">F</span>
-                                <div><strong>Farah Siddiqui</strong><span>Street steward</span></div>
-                            </footer>
-                        </article>
-                    </div>
-                    <div class="marketing-testimonial-group" data-marquee-clone="true" aria-hidden="true">
-                        <article class="marketing-testimonial-card">
-                            <p class="marketing-testimonial-quote">“Three houses on our lane logged the flooded drain with photos. Within a week, someone mapped the blockages and we cleared the grate together.”</p>
-                            <footer class="marketing-testimonial-author">
-                                <span class="marketing-testimonial-avatar is-yellow">M</span>
-                                <div><strong>Meera Nair</strong><span>Resident · South Delhi</span></div>
-                            </footer>
-                        </article>
-                        <article class="marketing-testimonial-card">
-                            <p class="marketing-testimonial-quote">“Having one place for evening lighting audits meant we didn’t lose notes across five chats. Everyone could see what changed after the walk.”</p>
-                            <footer class="marketing-testimonial-author">
-                                <span class="marketing-testimonial-avatar is-blue">R</span>
-                                <div><strong>Rohan Kulkarni</strong><span>Community volunteer</span></div>
-                            </footer>
-                        </article>
-                        <article class="marketing-testimonial-card">
-                            <p class="marketing-testimonial-quote">“When you can inspect a moderator’s reason—or request a second review—people trust the process even when priorities shift.”</p>
-                            <footer class="marketing-testimonial-author">
-                                <span class="marketing-testimonial-avatar is-peach">A</span>
-                                <div><strong>Ananya Sen</strong><span>Neighbourhood member</span></div>
-                            </footer>
-                        </article>
-                        <article class="marketing-testimonial-card">
-                            <p class="marketing-testimonial-quote">“Breaking a big park cleanup into three concrete tasks brought out twelve student volunteers on a Saturday morning with zero chaos.”</p>
-                            <footer class="marketing-testimonial-author">
-                                <span class="marketing-testimonial-avatar is-mint">K</span>
-                                <div><strong>Kabir Sharma</strong><span>Student organizer</span></div>
-                            </footer>
-                        </article>
-                        <article class="marketing-testimonial-card">
-                            <p class="marketing-testimonial-quote">“The outcome log let us record what actually stayed working a month later—and which repairs still needed follow-up.”</p>
-                            <footer class="marketing-testimonial-author">
-                                <span class="marketing-testimonial-avatar is-blue">F</span>
-                                <div><strong>Farah Siddiqui</strong><span>Street steward</span></div>
-                            </footer>
-                        </article>
-                    </div>
+                <!-- Overlapping Living Product Fragments + Neighbourhood Street Scene -->
+                <div class="cg-ed-collage">
+                    <figure class="cg-collage-backdrop">
+                        <img src="{% static 'images/marketing/neighborhood-street.webp' %}" alt="A lively neighbourhood street at dusk" loading="lazy">
+                    </figure>
+
+                    <!-- Fragment 1: Live Report Card -->
+                    <article class="cg-ui-fragment cg-fragment-report" data-marketing-reveal="card">
+                        <div class="cg-frag-meta">
+                            <span class="cg-frag-tag is-yellow">Verified Report</span>
+                            <span>
+                                {% if sample_report %}
+                                    {{ sample_report.locality.name }}
+                                {% else %}
+                                    Neighbourhood Ward
+                                {% endif %}
+                            </span>
+                        </div>
+                        <h3>
+                            {% if sample_report %}
+                                {{ sample_report.title }}
+                            {% else %}
+                                Dark footpath outside the evening bus shelter
+                            {% endif %}
+                        </h3>
+                        <p>
+                            {% if sample_report %}
+                                {{ sample_report.description|truncatechars:105 }}
+                            {% else %}
+                                Streetlight has been dark for two weeks where evening commuters cross. Photos kept private for review.
+                            {% endif %}
+                        </p>
+                    </article>
+
+                    <!-- Fragment 2: Live Discussion Thread Note -->
+                    <article class="cg-ui-fragment cg-fragment-discuss" data-marketing-reveal="card">
+                        <div class="cg-frag-meta">
+                            <span class="cg-frag-tag is-blue">Community Discussion</span>
+                            <span>
+                                {% if sample_discussion %}
+                                    {{ sample_discussion.num_comments }} replies
+                                {% else %}
+                                    Neighbours weighing in
+                                {% endif %}
+                            </span>
+                        </div>
+                        <h3>
+                            {% if sample_discussion %}
+                                {{ sample_discussion.title }}
+                            {% else %}
+                                Should we map every unlit bend before the ward walk?
+                            {% endif %}
+                        </h3>
+                        <p class="cg-frag-quote">
+                            {% if sample_discussion and sample_discussion.description %}
+                                &ldquo;{{ sample_discussion.description|truncatechars:95 }}&rdquo;
+                            {% else %}
+                                &ldquo;I can bring a lux meter on Thursday evening if two others can walk the north lane.&rdquo;
+                            {% endif %}
+                        </p>
+                    </article>
+
+                    <!-- Fragment 3: Open Volunteer / Skill Need Chip -->
+                    <article class="cg-ui-fragment cg-fragment-need" data-marketing-reveal="card">
+                        <div class="cg-frag-meta">
+                            <span class="cg-frag-tag is-green">Looking for hands</span>
+                            <span>
+                                {% if sample_need %}
+                                    {{ sample_need.commitment|default:"Weekend sprint" }}
+                                {% else %}
+                                    Saturday morning
+                                {% endif %}
+                            </span>
+                        </div>
+                        <h3>
+                            {% if sample_need %}
+                                {{ sample_need.title }}
+                            {% else %}
+                                Neighbourhood drainage &amp; kerb check volunteers
+                            {% endif %}
+                        </h3>
+                        <span class="cg-frag-link">
+                            {% if sample_need %}
+                                For: {{ sample_need.challenge.title|truncatechars:42 }} &rarr;
+                            {% else %}
+                                Join the working team &rarr;
+                            {% endif %}
+                        </span>
+                    </article>
                 </div>
             </div>
         </section>
 
-        <section class="marketing-final" aria-labelledby="final-title">
-            <div><h2 id="final-title" data-marketing-reveal="title">Let’s make it<br><em>feel like it.</em></h2></div>
-            <a class="marketing-button marketing-button-dark" data-marketing-reveal="copy" href="{% url 'accounts:signup' %}">Come on in {% hgi_stroke name="arrow-up-right-01" size="18" color="currentColor" stroke_width="2" %}</a>
+        <!-- =============================================================== -->
+        <!-- 03 — THE PEOPLE: You don't have to do it alone.                 -->
+        <!-- =============================================================== -->
+        <section class="cg-ed-section cg-ed-people" id="people" aria-labelledby="people-title">
+            <div class="cg-ed-container">
+                <div class="cg-ed-people-layout">
+                    <div class="cg-people-photo-col" data-marketing-reveal="image">
+                        <div class="cg-people-intro">
+                            <span class="cg-ed-kicker">02 &middot; Shared purpose</span>
+                            <h2 id="people-title" class="cg-ed-display">
+                                You don&rsquo;t have to<br>do it <em>alone.</em>
+                            </h2>
+                            <p class="cg-ed-lead">
+                                Different people notice different pieces of a puzzle. Common Grounds gives every kind of neighbour a clear place to pitch in.
+                            </p>
+                        </div>
+                        <figure class="cg-editorial-photo-frame">
+                            <img src="{% static 'images/marketing/volunteer.jpg' %}" alt="Community volunteers working together outdoors on a local project" loading="lazy">
+                            <figcaption class="cg-photo-sticker">Everyone brings something useful</figcaption>
+                        </figure>
+                    </div>
+
+                    <div class="cg-people-roles">
+                        <article class="cg-role-row is-warmth" data-marketing-reveal="card">
+                            <div class="cg-role-emblem">
+                                <span class="cg-role-dot" aria-hidden="true">&#9673;</span>
+                            </div>
+                            <div class="cg-role-body">
+                                <div class="cg-role-head">
+                                    <h3>The neighbour</h3>
+                                    <span class="cg-role-verb">Reports</span>
+                                </div>
+                                <p>Notices a recurring hazard or neglected corner and brings it forward safely with photos and local context.</p>
+                            </div>
+                        </article>
+
+                        <article class="cg-role-row is-green" data-marketing-reveal="card">
+                            <div class="cg-role-emblem">
+                                <img src="{% static 'badges/volunteer.png' %}" alt="Verified Volunteer badge" class="w-10 h-10 object-contain">
+                            </div>
+                            <div class="cg-role-body">
+                                <div class="cg-role-head">
+                                    <h3>The volunteer &amp; expert</h3>
+                                    <span class="cg-role-verb">Contributes</span>
+                                </div>
+                                <p>Brings engineering know-how, research, organizing energy, or an extra pair of hands to turn plans into action.</p>
+                            </div>
+                        </article>
+
+                        <article class="cg-role-row is-blue" data-marketing-reveal="card">
+                            <div class="cg-role-emblem">
+                                <img src="{% static 'badges/moderator.png' %}" alt="Community Moderator badge" class="w-10 h-10 object-contain">
+                            </div>
+                            <div class="cg-role-body">
+                                <div class="cg-role-head">
+                                    <h3>The community steward</h3>
+                                    <span class="cg-role-verb">Supports</span>
+                                </div>
+                                <p>Reviews observations fairly with written reasons, protects private details, and keeps discussions constructive.</p>
+                            </div>
+                        </article>
+
+                        <article class="cg-role-row is-amber" data-marketing-reveal="card">
+                            <div class="cg-role-emblem">
+                                <img src="{% static 'badges/government.png' %}" alt="Municipal Representative badge" class="w-10 h-10 object-contain">
+                            </div>
+                            <div class="cg-role-body">
+                                <div class="cg-role-head">
+                                    <h3>The authority</h3>
+                                    <span class="cg-role-verb">Responds</span>
+                                </div>
+                                <p>Verified municipal teams acknowledge escalated issues, publish official work updates, and upload completion evidence.</p>
+                            </div>
+                        </article>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- 04 — THE JOURNEY: Watch a small concern become collective action -->
+        <!-- =============================================================== -->
+        <section class="cg-ed-section cg-ed-journey" id="journey" aria-labelledby="journey-title" x-data="{ stage: 0 }">
+            <div class="cg-ed-container">
+                <div class="cg-journey-head">
+                    <div>
+                        <span class="cg-ed-kicker is-yellow">03 &middot; Illustrative scenario</span>
+                        <h2 id="journey-title" class="cg-ed-display is-light">
+                            Watch a small concern become <em>collective action.</em>
+                        </h2>
+                    </div>
+                    <div class="cg-journey-premise">
+                        <span class="cg-scenario-pill">Illustrative example</span>
+                        <strong>The park needs a little love.</strong>
+                        <p>A neglected neighbourhood park becomes a shared improvement effort&mdash;not just a complaint thread, but a process neighbours can follow.</p>
+                    </div>
+                </div>
+
+                <!-- Connected 5-step interactive civic path -->
+                <div class="cg-journey-track" role="list" aria-label="Five stages from concern to verified impact">
+                    <button type="button" @click="stage = 0" :class="stage === 0 ? 'is-selected' : ''" class="cg-journey-step" role="listitem">
+                        <span class="cg-step-num">01</span>
+                        <span class="cg-step-tag">Report</span>
+                        <h3>Someone speaks up</h3>
+                        <p>A resident submits a report with details and supporting evidence. Private details stay protected during triage.</p>
+                    </button>
+
+                    <button type="button" @click="stage = 1" :class="stage === 1 ? 'is-selected' : ''" class="cg-journey-step" role="listitem">
+                        <span class="cg-step-num">02</span>
+                        <span class="cg-step-tag">Deliberate</span>
+                        <h3>The community gathers</h3>
+                        <p>Once green-flagged, neighbours discover the issue, discuss practical fixes, and contribute local observations.</p>
+                    </button>
+
+                    <button type="button" @click="stage = 2" :class="stage === 2 ? 'is-selected' : ''" class="cg-journey-step" role="listitem">
+                        <span class="cg-step-num">03</span>
+                        <span class="cg-step-tag">Organize</span>
+                        <h3>A plan takes shape</h3>
+                        <p>A challenge sparks an initiative, a working team with clear roles, and real tasks neighbours can pick up.</p>
+                    </button>
+
+                    <button type="button" @click="stage = 3" :class="stage === 3 ? 'is-selected' : ''" class="cg-journey-step" role="listitem">
+                        <span class="cg-step-num">04</span>
+                        <span class="cg-step-tag">Escalate</span>
+                        <h3>The right people get involved</h3>
+                        <p>When municipal repair is needed, an appropriate verified authority publishes official responses and work updates.</p>
+                    </button>
+
+                    <button type="button" @click="stage = 4" :class="stage === 4 ? 'is-selected' : ''" class="cg-journey-step" role="listitem">
+                        <span class="cg-step-num">05</span>
+                        <span class="cg-step-tag">Verify</span>
+                        <h3>The outcome is checked</h3>
+                        <p>Completion evidence is reviewed independently and corroborated by neighbours so everyone sees what actually changed.</p>
+                    </button>
+                </div>
+
+                <!-- Live Stage Detail Strip -->
+                <div class="cg-journey-spotlight">
+                    <div x-show="stage === 0" class="cg-spotlight-inner">
+                        <span class="cg-spotlight-badge is-yellow">Step 01 &middot; Private intake</span>
+                        <p><strong>What happens behind the scenes:</strong> Photos are re-encoded to strip camera EXIF metadata and stored privately. Only the submitter and moderators see restricted evidence.</p>
+                    </div>
+                    <div x-show="stage === 1" x-cloak class="cg-spotlight-inner">
+                        <span class="cg-spotlight-badge is-blue">Step 02 &middot; Open collaboration</span>
+                        <p><strong>What happens behind the scenes:</strong> Moderators publish a reasoned review and group related reports without erasing original observations.</p>
+                    </div>
+                    <div x-show="stage === 2" x-cloak class="cg-spotlight-inner">
+                        <span class="cg-spotlight-badge is-green">Step 03 &middot; Working teams</span>
+                        <p><strong>What happens behind the scenes:</strong> Volunteers, local experts, and stewards break big repairs into concrete tasks and milestones.</p>
+                    </div>
+                    <div x-show="stage === 3" x-cloak class="cg-spotlight-inner">
+                        <span class="cg-spotlight-badge is-amber">Step 04 &middot; Official channel</span>
+                        <p><strong>What happens behind the scenes:</strong> Escalated cases route to jurisdiction-verified municipal departments whose append-only replies stay clearly labelled.</p>
+                    </div>
+                    <div x-show="stage === 4" x-cloak class="cg-spotlight-inner">
+                        <span class="cg-spotlight-badge is-mint">Step 05 &middot; Impact receipt</span>
+                        <p><strong>What happens behind the scenes:</strong> Submitters cannot self-certify their own completion claim. Independent moderators verify proof before an Impact Receipt is issued.</p>
+                    </div>
+                    <span class="cg-journey-motto">From concern to visible impact.</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- 05 — THE TRUST: Community needs trust to grow.                  -->
+        <!-- =============================================================== -->
+        <section class="cg-ed-section cg-ed-trust" id="trust" aria-labelledby="trust-title">
+            <div class="cg-ed-container cg-ed-trust-grid">
+                <div class="cg-trust-visual" data-marketing-reveal="image">
+                    <figure class="cg-trust-photo">
+                        <img src="{% static 'images/marketing/handssupport.jpg' %}" alt="Community members joining hands in solidarity and shared trust" loading="lazy">
+                    </figure>
+                    <p class="cg-trust-caption">
+                        Trust isn&rsquo;t a compliance footer. It&rsquo;s built into how reports, decisions, and public outcomes are handled every day.
+                    </p>
+                </div>
+
+                <div class="cg-trust-principles">
+                    <span class="cg-ed-kicker">04 &middot; Values we hold onto</span>
+                    <h2 id="trust-title" class="cg-ed-display">
+                        Community needs <em>trust</em> to grow.
+                    </h2>
+
+                    <div class="cg-principle-list">
+                        <article class="cg-principle-item" data-marketing-reveal="card">
+                            <span class="cg-principle-mark">01</span>
+                            <div>
+                                <h3>People before exposure</h3>
+                                <p>Private reports and uploaded evidence photos stay protected behind permission checks unless the person who shared them chooses public visibility.</p>
+                            </div>
+                        </article>
+
+                        <article class="cg-principle-item" data-marketing-reveal="card">
+                            <span class="cg-principle-mark">02</span>
+                            <div>
+                                <h3>Fairness before popularity</h3>
+                                <p>Every moderation decision includes a written reason and can be appealed to a different moderator. Upvotes never dictate what is urgent or true.</p>
+                            </div>
+                        </article>
+
+                        <article class="cg-principle-item" data-marketing-reveal="card">
+                            <span class="cg-principle-mark">03</span>
+                            <div>
+                                <h3>Evidence before celebration</h3>
+                                <p>A completion claim isn&rsquo;t automatically treated as verified impact. Work requires proof, community review, and independent sign-off&mdash;and official replies are strictly labelled.</p>
+                            </div>
+                        </article>
+                    </div>
+
+                    <p class="cg-governance-whisper">
+                        Moderator elections remain a proposal. Any future election rules will be designed openly with the communities taking part.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- 06 — THE IMPACT: Good work deserves to be seen.                 -->
+        <!-- =============================================================== -->
+        <section class="cg-ed-section cg-ed-impact" id="impact" aria-labelledby="impact-title">
+            <div class="cg-ed-container">
+                <div class="cg-impact-grid">
+                    <div class="cg-impact-photo-col" data-marketing-reveal="image">
+                        <div class="marketing-moves-photo">
+                            <img src="{% static 'images/marketing/corner-shop.webp' %}" alt="A local neighbourhood shopfront with a cat resting in the window" loading="lazy">
+                            <span class="marketing-image-tag">Made of neighbours <span aria-hidden="true">&#9829;</span></span>
+                        </div>
+                    </div>
+
+                    <div class="cg-impact-copy">
+                        <span class="cg-ed-kicker">05 &middot; Living public ledger</span>
+                        <h2 id="impact-title" class="cg-ed-display">
+                            Good work deserves <em>to be seen.</em>
+                        </h2>
+                        <p class="cg-ed-lead">
+                            Real figures from the platform today&mdash;no inflated claims. When work is finished, everyone can inspect the proof, limits, and next steps.
+                        </p>
+
+                        <div class="cg-impact-metrics">
+                            <div>
+                                <strong>{{ stats.completed_initiatives|default:"0" }}</strong>
+                                <span>Completed initiatives</span>
+                            </div>
+                            <div>
+                                <strong>{{ stats.verified_outcomes|default:"0" }}</strong>
+                                <span>Verified outcomes</span>
+                            </div>
+                            <div>
+                                <strong>{{ stats.total_communities|default:"0" }}</strong>
+                                <span>Communities participating</span>
+                            </div>
+                            <div>
+                                <strong>{{ stats.total_localities|default:"0" }}</strong>
+                                <span>Localities represented</span>
+                            </div>
+                        </div>
+
+                        <div class="cg-impact-stories">
+                            {% for receipt in featured_receipts %}
+                                <article class="cg-receipt-preview">
+                                    <div class="cg-receipt-meta">
+                                        <span class="cg-frag-tag is-mint">Verified Impact Receipt</span>
+                                        <span>{{ receipt.published_at|date:"M j, Y" }}</span>
+                                    </div>
+                                    <h3>
+                                        {% if receipt.problem_report %}
+                                            {{ receipt.problem_report.title }}
+                                        {% elif receipt.challenge %}
+                                            {{ receipt.challenge.title }}
+                                        {% else %}
+                                            Verified community outcome
+                                        {% endif %}
+                                    </h3>
+                                    <p>{{ receipt.summary|truncatechars:140 }}</p>
+                                    <a href="{% url 'impact:receipt_detail' ref=receipt.public_reference %}" class="cg-frag-link">Inspect receipt &amp; evidence &rarr;</a>
+                                </article>
+                            {% empty %}
+                                <article class="cg-receipt-preview">
+                                    <div class="cg-receipt-meta">
+                                        <span class="cg-frag-tag is-blue">Early Neighbourhood Contributions</span>
+                                    </div>
+                                    <h3>Every verified completion is logged publicly</h3>
+                                    <p>As teams finish field repairs and independent reviewers confirm evidence, permanent Impact Receipts appear here and in the archive.</p>
+                                    <a href="{% url 'impact:archive' %}" class="cg-frag-link">Browse the Impact Archive &rarr;</a>
+                                </article>
+                            {% endfor %}
+                        </div>
+
+                        <div class="cg-impact-links">
+                            <a class="marketing-text-link" href="{% url 'impact:archive' %}">Explore the Impact Archive {% hgi_stroke name="arrow-up-right-01" size="18" color="currentColor" stroke_width="2" %}</a>
+                            <a class="marketing-text-link" href="{% url 'public:how_it_works' %}">How the platform works {% hgi_stroke name="arrow-up-right-01" size="18" color="currentColor" stroke_width="2" %}</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- 07 — THE INVITATION                                             -->
+        <!-- =============================================================== -->
+        <section class="cg-ed-invitation" aria-labelledby="final-title">
+            <div class="cg-ed-container cg-invitation-inner">
+                <div class="cg-invitation-copy">
+                    <span class="cg-invitation-sticker">Your street awaits</span>
+                    <h2 id="final-title" class="cg-ed-display" data-marketing-reveal="title">
+                        The place we share is<br><em>ours to care for.</em>
+                    </h2>
+                    <p>You don&rsquo;t need to have all the answers. You just need to care enough to start.</p>
+                </div>
+                <div class="cg-invitation-cta">
+                    <a class="marketing-button marketing-button-blue" data-marketing-reveal="copy" href="{% url 'accounts:signup' %}">
+                        Find your people &rarr;
+                    </a>
+                </div>
+            </div>
         </section>
     </main>
 
+    <!-- =================================================================== -->
+    <!-- 08 — FOOTER                                                         -->
+    <!-- =================================================================== -->
     <footer class="marketing-footer">
-        <a class="marketing-brand" href="{% url 'public:landing' %}" aria-label="Common Grounds home"><img src="{% static 'images/commongroundslogo.png' %}" alt="" width="36" height="36"><span>common<br>grounds</span></a>
+        <a class="marketing-brand" href="{% url 'public:landing' %}" aria-label="Common Grounds home">
+            <img src="{% static 'images/commongroundslogo.png' %}" alt="" width="36" height="36">
+            <span>common<br>grounds</span>
+        </a>
         <p>Make good things happen, close to home.</p>
-        <nav aria-label="Footer navigation"><a href="{% url 'public:how_it_works' %}">How it works</a><a href="{% url 'public:guidelines' %}">Guidelines</a><a href="{% url 'accounts:login' %}">Sign in</a></nav>
+        <nav aria-label="Footer navigation">
+            <a href="{% url 'public:how_it_works' %}">How it works</a>
+            <a href="{% url 'impact:archive' %}">Impact archive</a>
+            <a href="{% url 'public:guidelines' %}">Guidelines</a>
+            <a href="{% url 'accounts:login' %}">Sign in</a>
+        </nav>
     </footer>
 </div>
 {% endblock %}

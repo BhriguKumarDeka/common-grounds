@@ -64,13 +64,54 @@ def landing_view(request):
     if request.user.is_authenticated:
         return redirect("public:feed")
 
-    # Platform statistics
+    from apps.collaboration.models import DiscussionThread
+    from apps.impact.models import ImpactReceipt
+    from apps.initiatives.models import Initiative
+
+    # Platform statistics (real counts only)
     stats = {
         "total_reports": ProblemReport.objects.filter(status__in=PUBLIC_REPORT_STATUSES).count(),
-        "total_challenges": Challenge.objects.filter(is_public=True).count(),
+        "total_challenges": Challenge.objects.filter(is_public=True).exclude(stage=Challenge.Stage.DRAFT).count(),
         "total_teams": Team.objects.filter(status__in=[Team.Status.FORMING, Team.Status.ACTIVE]).count(),
         "total_localities": Locality.objects.filter(is_active=True).count(),
+        "total_communities": Community.objects.filter(is_active=True).count(),
+        "completed_initiatives": Initiative.objects.filter(status=Initiative.Status.COMPLETED).count(),
+        "verified_outcomes": ImpactReceipt.objects.count(),
     }
+
+    # Real public UI fragments for the neighbourhood story section
+    sample_report = (
+        ProblemReport.objects.filter(status__in=PUBLIC_REPORT_STATUSES)
+        .select_related("category", "locality")
+        .order_by("-submitted_at")
+        .first()
+    )
+    sample_discussion = (
+        DiscussionThread.objects.filter(challenge__is_public=True)
+        .exclude(challenge__stage=Challenge.Stage.DRAFT)
+        .select_related("challenge", "created_by")
+        .annotate(num_comments=Count("comments"))
+        .order_by("-created_at")
+        .first()
+    )
+    sample_need = (
+        ChallengeNeed.objects.filter(is_open=True, challenge__is_public=True)
+        .exclude(challenge__stage=Challenge.Stage.DRAFT)
+        .select_related("challenge", "challenge__locality")
+        .order_by("-id")
+        .first()
+    )
+    featured_receipts = list(
+        ImpactReceipt.objects.select_related(
+            "problem_report",
+            "problem_report__locality",
+            "challenge",
+            "challenge__locality",
+            "authority_case__authority",
+            "verified_by",
+        )
+        .order_by("-published_at")[:2]
+    )
 
     # Featured challenges
     featured_challenges = Challenge.objects.filter(is_public=True).exclude(
@@ -116,6 +157,10 @@ def landing_view(request):
     context = {
         "stats": stats,
         "featured_challenges": featured_challenges,
+        "sample_report": sample_report,
+        "sample_discussion": sample_discussion,
+        "sample_need": sample_need,
+        "featured_receipts": featured_receipts,
         "radar_markers_json": json.dumps(radar_markers),
         "active_stewards": active_stewards,
     }
