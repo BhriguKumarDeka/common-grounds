@@ -195,13 +195,33 @@ class TestSuperAdminPlatformGovernance:
         })
         assert User.objects.filter(email="createdmod@example.com").count() == 1
 
-        # 2. Promote created_mod to SuperAdmin then delete resident_user
+        # 2. Cannot create or promote another user to SuperAdmin via dashboard
+        client.post(create_url, {
+            "email": "rogueadmin@example.com",
+            "display_name": "Rogue Admin",
+            "password": "StrongModPass!99",
+            "role": "superadmin",
+        })
+        assert not User.objects.filter(email="rogueadmin@example.com").exists()
+
         client.post(
             reverse("moderation:platform_admin_user_action", kwargs={"user_id": created_mod.id}),
             {"action": "toggle_superadmin"},
         )
         created_mod.refresh_from_db()
-        assert created_mod.is_superuser is True
+        assert created_mod.is_superuser is False
+
+        # Cannot delete or modify another SuperAdmin via dashboard
+        other_superadmin = User.objects.create_superuser(
+            email="otherroot@example.com",
+            password="SuperCivicPass!99",
+            display_name="Other Root",
+        )
+        client.post(
+            reverse("moderation:platform_admin_user_action", kwargs={"user_id": other_superadmin.id}),
+            {"action": "delete_user"},
+        )
+        assert User.objects.filter(id=other_superadmin.id).exists()
 
         # Cannot delete self
         client.post(

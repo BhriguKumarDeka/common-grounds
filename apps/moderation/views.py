@@ -742,7 +742,11 @@ def platform_admin_create_user(request):
         messages.error(request, " ".join(exc.messages))
         return _platform_admin_redirect("users")
 
-    if role not in {"member", "moderator", "superadmin"}:
+    if role == "superadmin":
+        messages.error(request, "SuperAdmin accounts cannot be created from the dashboard.")
+        return _platform_admin_redirect("users")
+
+    if role not in {"member", "moderator"}:
         role = "member"
 
     with transaction.atomic():
@@ -750,9 +754,9 @@ def platform_admin_create_user(request):
             email=email,
             password=password,
             display_name=display_name,
-            is_moderator=role in {"moderator", "superadmin"},
-            is_staff=role in {"moderator", "superadmin"},
-            is_superuser=role == "superadmin",
+            is_moderator=role == "moderator",
+            is_staff=role == "moderator",
+            is_superuser=False,
             is_active=True,
         )
         profile = user.profile
@@ -785,6 +789,10 @@ def platform_admin_user_action(request, user_id):
         messages.error(request, "You cannot modify or delete your own active SuperAdmin session here.")
         return _platform_admin_redirect("users")
 
+    if target.is_superuser:
+        messages.error(request, "SuperAdmin accounts cannot be modified or deleted from the dashboard.")
+        return _platform_admin_redirect("users")
+
     if action == "toggle_moderator":
         new_mod = not target.is_moderator
         target.is_moderator = new_mod
@@ -800,30 +808,7 @@ def platform_admin_user_action(request, user_id):
         state_label = "granted Moderator rights to" if new_mod else "revoked Moderator rights from"
         messages.success(request, f"Successfully {state_label} {target.get_public_name()}.")
 
-    elif action == "toggle_superadmin":
-        if target.is_superuser and User.objects.filter(is_superuser=True, is_active=True).count() <= 1:
-            messages.error(request, "Cannot demote the last active SuperAdmin.")
-            return _platform_admin_redirect("users")
-        new_super = not target.is_superuser
-        target.is_superuser = new_super
-        if new_super:
-            target.is_staff = True
-            target.is_moderator = True
-        target.save(update_fields=["is_superuser", "is_staff", "is_moderator"])
-        AuditEvent.objects.create(
-            actor=request.user,
-            action="platform_admin.user.superadmin_toggled",
-            target_type="User",
-            target_id=str(target.public_reference),
-            details={"email": target.email, "is_superuser": target.is_superuser},
-        )
-        label = "promoted to SuperAdmin" if new_super else "removed from SuperAdmin"
-        messages.success(request, f"{target.get_public_name()} {label}.")
-
     elif action == "toggle_active":
-        if target.is_superuser:
-            messages.error(request, "Demote SuperAdmin status before suspending this account.")
-            return _platform_admin_redirect("users")
         target.is_active = not target.is_active
         target.save(update_fields=["is_active"])
         AuditEvent.objects.create(
@@ -837,9 +822,6 @@ def platform_admin_user_action(request, user_id):
         messages.success(request, f"Account {target.get_public_name()} has been {status_label}.")
 
     elif action == "delete_user":
-        if target.is_superuser and User.objects.filter(is_superuser=True, is_active=True).count() <= 1:
-            messages.error(request, "Cannot delete the last active SuperAdmin.")
-            return _platform_admin_redirect("users")
         target_email = target.email
         target_name = target.get_public_name()
         target_ref = str(target.public_reference)
@@ -852,6 +834,9 @@ def platform_admin_user_action(request, user_id):
         )
         target.delete()
         messages.success(request, f"Deleted user account {target_name} ({target_email}).")
+
+    elif action == "toggle_superadmin":
+        messages.error(request, "Promoting or demoting SuperAdmins is disabled in the dashboard.")
 
     else:
         messages.error(request, "Unknown user management action.")

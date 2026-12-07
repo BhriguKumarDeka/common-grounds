@@ -179,7 +179,11 @@
                                 </td>
                                 <td class="py-3.5 px-4 text-zinc-400 tabular-nums whitespace-nowrap">{{ member.date_joined|date:"M d, Y" }}</td>
                                 <td class="py-3.5 px-4">
-                                    {% if member.id != request.user.id %}
+                                    {% if member.id == request.user.id %}
+                                        <span class="block text-right text-[11px] font-semibold text-zinc-400">Current session</span>
+                                    {% elif member.is_superuser %}
+                                        <span class="block text-right text-[11px] font-semibold text-zinc-400">Protected SuperAdmin</span>
+                                    {% else %}
                                         <div class="flex items-center justify-end gap-1.5 flex-wrap">
                                             <form method="post" action="{% url 'moderation:platform_admin_user_action' user_id=member.id %}">
                                                 {% csrf_token %}
@@ -190,28 +194,17 @@
                                             </form>
                                             <form method="post" action="{% url 'moderation:platform_admin_user_action' user_id=member.id %}">
                                                 {% csrf_token %}
-                                                <input type="hidden" name="action" value="toggle_superadmin">
-                                                <button type="submit" class="px-2.5 py-1 rounded-full text-[11px] font-bold border border-[#FDE047] bg-[#FEF9C3]/70 text-[#854D0E] dark:bg-[#FFD426]/15 dark:text-[#FDE047] dark:border-[#FFD426]/30 hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap">
-                                                    {% if member.is_superuser %}Demote admin{% else %}Make admin{% endif %}
+                                                <input type="hidden" name="action" value="toggle_active">
+                                                <button type="submit" class="px-2.5 py-1 rounded-full text-[11px] font-bold {% if member.is_active %}bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300{% else %}bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300{% endif %} cursor-pointer whitespace-nowrap">
+                                                    {% if member.is_active %}Suspend{% else %}Activate{% endif %}
                                                 </button>
                                             </form>
-                                            {% if not member.is_superuser %}
-                                                <form method="post" action="{% url 'moderation:platform_admin_user_action' user_id=member.id %}">
-                                                    {% csrf_token %}
-                                                    <input type="hidden" name="action" value="toggle_active">
-                                                    <button type="submit" class="px-2.5 py-1 rounded-full text-[11px] font-bold {% if member.is_active %}bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300{% else %}bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300{% endif %} cursor-pointer whitespace-nowrap">
-                                                        {% if member.is_active %}Suspend{% else %}Activate{% endif %}
-                                                    </button>
-                                                </form>
-                                            {% endif %}
                                             <button type="button"
                                                     @click="askConfirm('Delete user account?', 'Permanently delete {{ member.get_public_name|escapejs }} ({{ member.email|escapejs }}) and all owned records?', '{% url 'moderation:platform_admin_user_action' user_id=member.id %}', { action: 'delete_user' })"
                                                     class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300 hover:bg-rose-100 cursor-pointer whitespace-nowrap">
                                                 Delete
                                             </button>
                                         </div>
-                                    {% else %}
-                                        <span class="block text-right text-[11px] font-semibold text-zinc-400">Current session</span>
                                     {% endif %}
                                 </td>
                             </tr>
@@ -917,7 +910,6 @@
                         <select name="role" class="w-full px-3 py-2.5 rounded-2xl border border-zinc-200 dark:border-zinc-700 bg-white/90 dark:bg-zinc-900 outline-none">
                             <option value="member">Member</option>
                             <option value="moderator">Moderator</option>
-                            <option value="superadmin">SuperAdmin</option>
                         </select>
                     </div>
                     <div>
